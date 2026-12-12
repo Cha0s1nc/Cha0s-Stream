@@ -46,9 +46,10 @@ const run = (cmd, args) => new Promise((resolve, reject) => {
 
 // The script that performs the swap once the app has quit. Kept to POSIX sh and
 // stock macOS tools. It gives up after a minute if the app never exits, leaving
-// the installed app untouched.
+// the installed app untouched. Once the app has quit it deletes the DMG and
+// itself, so updates stop piling up in TMPDIR.
 const SWAP_SCRIPT = `#!/bin/sh
-PID="$1"; TARGET="$2"; STAGED="$3"; BACKUP="$4"; LOG="$5"
+PID="$1"; TARGET="$2"; STAGED="$3"; BACKUP="$4"; LOG="$5"; DMG="$6"
 exec >>"$LOG" 2>&1
 echo "$(date) waiting for pid $PID to quit"
 tries=0
@@ -56,7 +57,7 @@ while kill -0 "$PID" 2>/dev/null; do
   tries=$((tries + 1))
   if [ "$tries" -gt 300 ]; then
     echo "gave up waiting; update not applied"
-    rm -rf "$STAGED"
+    rm -rf "$STAGED" "$0"
     exit 1
   fi
   sleep 0.2
@@ -75,6 +76,8 @@ else
   echo "could not move the old app aside; update not applied"
   rm -rf "$STAGED"
 fi
+# The app has quit, so nothing will open the DMG now; this script goes too.
+rm -f \${DMG:+"$DMG"} "$0"
 open "$TARGET"
 `
 
@@ -146,7 +149,7 @@ async function installInPlace({ dmgPath, appBundle, expectedVersion, pid, log = 
   const scriptPath = path.join(os.tmpdir(), `${slug}-update-${process.pid}.sh`)
   const logPath = path.join(os.tmpdir(), `${slug}-update.log`)
   fs.writeFileSync(scriptPath, SWAP_SCRIPT, { mode: 0o755 })
-  const child = spawn('/bin/sh', [scriptPath, String(pid), appBundle, staged, backup, logPath], {
+  const child = spawn('/bin/sh', [scriptPath, String(pid), appBundle, staged, backup, logPath, dmgPath], {
     detached: true,
     stdio: 'ignore',
   })
