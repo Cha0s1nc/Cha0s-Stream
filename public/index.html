@@ -1088,7 +1088,7 @@
         to?.classList.add('active');
         const dashTabs = document.getElementById('dash-tabs');
         if (dashTabs) dashTabs.classList.toggle('visible', panel === 'dashboard');
-        if (panel === 'settings') { loadSettings(); loadRedeems(); loadRedirectUris(); loadAlertConfig(); loadChatConfig(); loadSounds(); renderCommandsTable(); renderCustomCommandsTable(); loadTriggers(); }
+        if (panel === 'settings') { loadSettings(); loadRedeems(); loadAlertConfig(); loadChatConfig(); loadSounds(); renderCommandsTable(); renderCustomCommandsTable(); loadTriggers(); }
         if (panel === 'plugins') { loadPlugins(); }
         // Collapse sidenav after click
         sidenav.classList.remove('expanded');
@@ -2531,16 +2531,6 @@
       'cfg-tts-alert-types': 'TTS_ALERT_TYPES',
       'cfg-tts-chat-permission': 'TTS_CHAT_PERMISSION',
     };
-
-    async function loadRedirectUris() {
-      try {
-        const res = await fetch('/twitch/auth/info');
-        const data = await res.json();
-        const el = document.getElementById('redirect-uri-display');
-        if (el) el.textContent = data.broadcaster;
-        el.dataset.uri = data.broadcaster;
-      } catch {}
-    }
 
     function copyRedirectUri() {
       const el = document.getElementById('redirect-uri-display');
