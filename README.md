@@ -71,7 +71,7 @@ If you need a custom client ID (e.g. to change the app name in auth prompts), ex
 
 ### Spotify
 
-Click **Connect Spotify** to authorize. You will need to create a free app at [developer.spotify.com](https://developer.spotify.com/dashboard) and add `http://localhost:4455/api/spotify/callback` as a redirect URI. Paste the Client ID into **Settings → Spotify → Advanced**.
+Click **Connect Spotify** to authorize. You will need to create an app at [developer.spotify.com](https://developer.spotify.com/dashboard) and add `http://127.0.0.1:3000/api/spotify/callback` as a redirect URI, exactly as written (Spotify rejects `localhost`). Spotify requires the app owner to have Premium, and any other account has to be added under the app's User Management, five at most. Paste the Client ID into **Settings → Spotify → Advanced**.
 
 > Spotify playback controls (`!play`, `!pause`, `!skip`, `!prev`) require Spotify Premium. `!song` works without Premium.
 

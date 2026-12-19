@@ -3858,6 +3858,9 @@ setInterval(() => {
   for (const [key, val] of pendingOAuthFlows) {
     if (val.expiresAt < now) pendingOAuthFlows.delete(key);
   }
+  for (const [key, val] of spotifyPendingAuth) {
+    if (val.expiresAt < now) spotifyPendingAuth.delete(key);
+  }
 }, 600000);
 
 function generateCodeVerifier() {
@@ -4039,34 +4042,55 @@ async function handleOAuthCallback(req, res) {
 app.get('/twitch/auth/callback', handleOAuthCallback);
 
 // --- Spotify OAuth routes ---
+// PKCE, not the plain code flow: that one needs the client secret at /api/token,
+// which a desktop app can't keep. And 127.0.0.1, not localhost: Spotify refuses
+// localhost redirect URIs and matches the registered one exactly.
+const SPOTIFY_REDIRECT_URI = `http://127.0.0.1:${PORT}/api/spotify/callback`;
+const spotifyPendingAuth = new Map(); // state -> { verifier, expiresAt }
+
+// The callback page reflects Spotify's error text, and this origin can drive the
+// broadcaster socket, so nothing from the query string goes out unescaped.
+function spotifyAuthPage(message) {
+  const safe = String(message).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  return `<html><body style="font-family:sans-serif;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><h2>${safe}</h2></body></html>`;
+}
+
 app.get('/api/spotify/auth', (req, res) => {
   const clientId = process.env.SPOTIFY_CLIENT_ID;
   if (!clientId) return res.status(400).send('SPOTIFY_CLIENT_ID not set. Add it in Settings → Spotify.');
-  const redirectUri = `http://localhost:${PORT}/api/spotify/callback`;
+  const state = crypto.randomBytes(16).toString('hex');
+  const verifier = generateCodeVerifier();
+  spotifyPendingAuth.set(state, { verifier, expiresAt: Date.now() + 600000 });
   const params = new URLSearchParams({
-    client_id:     clientId,
-    response_type: 'code',
-    redirect_uri:  redirectUri,
-    scope:         SPOTIFY_SCOPES,
-    show_dialog:   'true',
+    client_id:             clientId,
+    response_type:         'code',
+    redirect_uri:          SPOTIFY_REDIRECT_URI,
+    scope:                 SPOTIFY_SCOPES,
+    state,
+    code_challenge_method: 'S256',
+    code_challenge:        generateCodeChallenge(verifier),
+    show_dialog:           'true',
   });
   res.redirect(`https://accounts.spotify.com/authorize?${params}`);
 });
 
 app.get('/api/spotify/callback', async (req, res) => {
-  const { code, error } = req.query;
-  if (error || !code) return res.send(`<script>window.close()</script>Spotify auth failed: ${error || 'no code'}`);
-  const clientId    = process.env.SPOTIFY_CLIENT_ID;
-  const redirectUri = `http://localhost:${PORT}/api/spotify/callback`;
+  const { code, error, state } = req.query;
+  const pending = spotifyPendingAuth.get(state);
+  spotifyPendingAuth.delete(state);
+  if (error || !code) return res.send(spotifyAuthPage(`Spotify auth failed: ${error || 'no code'}`));
+  if (!pending || pending.expiresAt < Date.now()) return res.send(spotifyAuthPage('Spotify auth expired or did not start here. Try Connect again.'));
+  const clientId = process.env.SPOTIFY_CLIENT_ID;
   try {
     const tokenRes = await fetch('https://accounts.spotify.com/api/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        grant_type:   'authorization_code',
+        grant_type:    'authorization_code',
         code,
-        redirect_uri:  redirectUri,
+        redirect_uri:  SPOTIFY_REDIRECT_URI,
         client_id:     clientId,
+        code_verifier: pending.verifier,
       }),
     });
     const data = await tokenRes.json();
@@ -4079,9 +4103,9 @@ app.get('/api/spotify/callback', async (req, res) => {
     addLog('system', 'spotify', 'Spotify connected');
     checkMediaConnection();
     if (mediaMode() === 'spotify') nowPlayingStartPolling();
-    res.send('<html><body style="font-family:sans-serif;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><h2>✓ Spotify connected! You can close this tab.</h2></body></html>');
+    res.send(spotifyAuthPage('✓ Spotify connected! You can close this tab.'));
   } catch (err) {
-    res.send(`<script>window.close()</script>Error: ${err.message}`);
+    res.send(spotifyAuthPage(`Spotify auth failed: ${err.message}`));
   }
 });
 
