@@ -302,6 +302,11 @@
     .ov-card-body:active { transform: scale(0.97); }
     .ov-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 12px 12px; }
     .ov-url-src { display: none; }
+    .ov-state { margin-right: auto; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text3); }
+    .ov-state .dot:not(.on) { background: var(--text3); box-shadow: none; }
+    .ov-state.live { color: var(--text); }
+    .ov-state.blank { color: var(--yellow); }
+    .ov-state.blank .dot { background: var(--yellow); }
     .settings-catbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
     .settings-cat.is-off { opacity: 0.55; }
     .settings-cat-off { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -844,22 +849,22 @@
                  without a second place that knows how an overlay URL is built. -->
             <div class="settings-cats" id="overlay-cats" style="padding:12px 14px 14px;margin-bottom:0;">
               <div class="settings-cat ov-card" id="ov-card-events">
-                <button class="ov-card-body" data-goov="events"><div class="settings-cat-icon">⚡</div><div class="settings-cat-name">Events</div><div class="settings-cat-desc">Follows, subs, cheers and raids</div></button>
-                <div class="ov-card-foot"><code id="overlay-alerts-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyUrl('overlay-alerts-url')" data-tip="Copy this overlay's browser source URL">URL</button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-events" onchange="setOverlayEnabled('events', this.checked)" /><span class="toggle-track"></span></label></div>
+                <button class="ov-card-body" data-goov="events"><div class="settings-cat-icon">⚡</div><div class="settings-cat-name">Events</div><div class="settings-cat-desc">Follows, cheers, subs, resubs and gift subs</div></button>
+                <div class="ov-card-foot"><span class="ov-state" id="ov-state-events"></span><code id="overlay-alerts-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyUrl('overlay-alerts-url')" data-tip="Copy this overlay's browser source URL">URL</button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-events" onchange="setOverlayEnabled('events', this.checked)" /><span class="toggle-track"></span></label></div>
               </div>
               <div class="settings-cat ov-card" id="ov-card-chat">
                 <button class="ov-card-body" data-goov="chat"><div class="settings-cat-icon">💬</div><div class="settings-cat-name">Chat</div><div class="settings-cat-desc">Chat messages on stream</div></button>
-                <div class="ov-card-foot"><code id="overlay-chat-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyUrl('overlay-chat-url')" data-tip="Copy this overlay's browser source URL">URL</button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-chat" onchange="setOverlayEnabled('chat', this.checked)" /><span class="toggle-track"></span></label></div>
+                <div class="ov-card-foot"><span class="ov-state" id="ov-state-chat"></span><code id="overlay-chat-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyUrl('overlay-chat-url')" data-tip="Copy this overlay's browser source URL">URL</button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-chat" onchange="setOverlayEnabled('chat', this.checked)" /><span class="toggle-track"></span></label></div>
               </div>
               <div class="settings-cat ov-card" id="ov-card-nowplaying">
                 <button class="ov-card-body" data-goov="nowplaying"><div class="settings-cat-icon">♪</div><div class="settings-cat-name">Now Playing</div><div class="settings-cat-desc">The current track, from whichever media mode is active</div></button>
-                <div class="ov-card-foot"><code id="overlay-np-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyUrl('overlay-np-url')" data-tip="Copy this overlay's browser source URL">URL</button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-nowplaying" onchange="setOverlayEnabled('nowplaying', this.checked)" /><span class="toggle-track"></span></label></div>
+                <div class="ov-card-foot"><span class="ov-state" id="ov-state-nowplaying"></span><code id="overlay-np-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyUrl('overlay-np-url')" data-tip="Copy this overlay's browser source URL">URL</button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-nowplaying" onchange="setOverlayEnabled('nowplaying', this.checked)" /><span class="toggle-track"></span></label></div>
               </div>
               <!-- No switch of its own: it renders whatever Events and Chat are
                    set to, so a third switch would only contradict them. -->
               <div class="settings-cat ov-card" id="ov-card-combined">
                 <div class="ov-card-body" style="cursor:default;"><div class="settings-cat-icon">▣</div><div class="settings-cat-name">Combined Source</div><div class="settings-cat-desc">Events and chat in one browser source, if you would rather not add two</div></div>
-                <div class="ov-card-foot"><code id="overlay-browser-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyOverlayUrl()" data-tip="Copy this overlay's browser source URL">URL</button></div>
+                <div class="ov-card-foot"><span class="ov-state" id="ov-state-combined"></span><code id="overlay-browser-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyOverlayUrl()" data-tip="Copy this overlay's browser source URL">URL</button></div>
               </div>
             </div>
 
@@ -1112,6 +1117,7 @@
           updateService('obs', data.obs.connected, data.obs.paused);
           updateService('media', data.media.connected, data.media.paused);
           updateService('twitch', data.twitch?.connected || false, data.twitch?.paused || false);
+          if (data.overlayUsage) renderOverlayStates(data.overlayUsage);
           // Pre-load emotes if Twitch is already connected on init
           if (data.twitch?.connected) { streamTwitchWasConnected = true; reloadPaneAssets(); }
           data.log.forEach(entry => renderLog(entry, false));
@@ -1145,6 +1151,8 @@
             streamTwitchWasConnected = true;
             reloadPaneAssets();
           }
+        } else if (data.event === 'overlay_states') {
+          renderOverlayStates(data);
         } else if (data.event === 'relay_status') {
           updateRelayStatus(data);
         } else if (data.event === 'overlay_config_update' && data.scope === 'chat') {
@@ -1568,6 +1576,22 @@
         const f = document.getElementById('cfg-cider-token'); if (f) f.value = '';
         updateCiderUI(false, true);
       } catch {}
+    }
+
+    // Live needs OBS to say so; anywhere else an overlay can only be loaded.
+    function renderOverlayStates({ obs, overlays }) {
+      for (const [name, o] of Object.entries(overlays || {})) {
+        const el = document.getElementById(`ov-state-${name}`);
+        if (!el) continue;
+        const blank = o.state === 'live' && o.served === false;
+        const label = blank ? 'Live, but switched off' : o.state === 'live' ? 'Live'
+          : o.state === 'loaded' ? (o.inObs ? 'Loaded, hidden' : 'Loaded')
+          : obs ? 'Not added' : 'Not loaded';
+        el.className = `ov-state ${blank ? 'blank' : o.state}`;
+        el.innerHTML = `<span class="dot${blank ? ' paused' : o.state === 'live' ? ' on' : ''}"></span>${label}`;
+        if (blank) el.dataset.tip = 'OBS has this on air, but the overlay is switched off, so it renders blank.';
+        else delete el.dataset.tip;
+      }
     }
 
     function updateSpotifyUI(connected) {

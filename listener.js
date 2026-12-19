@@ -99,6 +99,7 @@ const DEV_MODE = process.env.DEV_MODE === 'true' ||
   (() => { try { return fs.existsSync(require('path').join(__dirname, '.debug')); } catch { return false; } })();
 
 const { isLocalRequest } = require('./local-only');
+const { overlayForUrl, overlayForSocket, deriveStates: deriveOverlayStates } = require('./overlay-usage');
 
 const app = express();
 // Loopback-only, and not reachable from other web pages either: see local-only.js.
@@ -338,6 +339,7 @@ async function connectOBS() {
     state.obs.paused = false;
     broadcast({ event: 'status', service: 'obs', connected: true, paused: false });
     addLog('obs', 'connect', 'OBS WebSocket connected');
+    refreshOverlaySources();
   } catch (err) {
     state.obs.reconnecting = false;
     state.obs.connected = false;
@@ -362,6 +364,7 @@ obs.on('ConnectionClosed', () => {
   state.obs.paused = false;
   broadcast({ event: 'status', service: 'obs', connected: false, paused: false });
   addLog('obs', 'disconnect', 'OBS connection lost — reconnecting...', false);
+  refreshOverlaySources(); // OBS gone: nothing is live, only connected pages remain
   setTimeout(connectOBS, 10000);
 });
 
@@ -380,6 +383,64 @@ obs.on('RecordStateChanged', ({ outputActive }) => {
 obs.on('SceneItemEnableStateChanged', ({ sceneName, sceneItemId, sceneItemEnabled }) => {
   broadcast({ event: 'obs_source', scene: sceneName, id: sceneItemId, enabled: sceneItemEnabled });
 });
+
+// --- Overlay usage: which overlays are in OBS, loaded, or live (overlay-usage.js) ---
+const overlaySockets = new Map(); // ws -> overlay name, from the page's ?overlay= tag
+let overlayObsSources = [];       // [{ overlay, active }], last read from OBS
+let overlayStatesSent = '';
+
+function overlayStates() {
+  const counts = {};
+  for (const name of overlaySockets.values()) counts[name] = (counts[name] || 0) + 1;
+  // obs lets the dashboard say "not loaded" rather than "not added" while it
+  // cannot see OBS.
+  const overlays = deriveOverlayStates(state.obs.connected, overlayObsSources, counts);
+  // served: whether the page renders anything, the same test overlayRoute makes.
+  // Live with served false is on air but blank.
+  const e = getOverlaysEnabled();
+  const on = { events: e.events, chat: e.chat, nowplaying: e.nowplaying, combined: e.events || e.chat };
+  const master = featureOn('OVERLAYS_MASTER_ENABLED');
+  for (const [name, o] of Object.entries(overlays)) o.served = master && !!on[name];
+  return { obs: state.obs.connected, overlays };
+}
+
+function broadcastOverlayStates() {
+  const usage = overlayStates();
+  const json = JSON.stringify(usage);
+  if (json === overlayStatesSent) return;
+  overlayStatesSent = json;
+  broadcast({ event: 'overlay_states', ...usage });
+}
+
+async function refreshOverlaySources() {
+  if (!state.obs.connected) { overlayObsSources = []; return broadcastOverlayStates(); }
+  try {
+    const { inputs } = await obs.call('GetInputList', { inputKind: 'browser_source' });
+    const found = [];
+    for (const { inputName } of inputs) {
+      const { inputSettings } = await obs.call('GetInputSettings', { inputName });
+      const overlay = overlayForUrl(inputSettings.url, PORT);
+      if (!overlay) continue;
+      const { videoActive } = await obs.call('GetSourceActive', { sourceName: inputName });
+      found.push({ overlay, active: videoActive });
+    }
+    overlayObsSources = found;
+  } catch {} // keep the last answer; the next event or poll tries again
+  broadcastOverlayStates();
+}
+
+let overlayRefreshTimer = null;
+function scheduleOverlayRefresh() {
+  clearTimeout(overlayRefreshTimer);
+  overlayRefreshTimer = setTimeout(refreshOverlaySources, 250);
+}
+for (const ev of ['CurrentProgramSceneChanged', 'SceneTransitionEnded', 'SceneItemEnableStateChanged',
+  'SceneItemCreated', 'SceneItemRemoved', 'InputCreated', 'InputRemoved', 'InputNameChanged', 'InputSettingsChanged']) {
+  obs.on(ev, scheduleOverlayRefresh);
+}
+// ponytail: a 15s poll as the safety net for anything the events above miss
+// (groups, odd transitions). It is 1 + 2 calls per browser source on loopback.
+setInterval(() => { if (state.obs.connected) refreshOverlaySources(); }, 15000);
 
 // Tracks active OBS source-flash timers so rapid alerts don't conflict
 const obsAlertTimers = new Map();
@@ -3722,10 +3783,18 @@ app.post('/settings', (req, res) => {
   // ok with no reply, which reads as a working command that answered nothing.
   if (updated.includes('COMMANDS_ENABLED')) relayClient.commandsChanged();
   if (updated.length) persistSettings();
+  // An overlay switched off while OBS has it on air reads differently.
+  if (updated.some(k => k === 'OVERLAYS_ENABLED' || k === 'OVERLAYS_MASTER_ENABLED')) broadcastOverlayStates();
   res.json({ ok: true, updated });
 });
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  const overlay = overlayForSocket(req.url);
+  if (overlay) {
+    overlaySockets.set(ws, overlay);
+    ws.on('close', () => { overlaySockets.delete(ws); broadcastOverlayStates(); });
+    broadcastOverlayStates();
+  }
   // Whatever is playing right now, so a source that connected mid-song is not
   // blank until the next track change.
   ws.send(JSON.stringify(nowPlayingPayload(nowPlayingCurrent)));
@@ -3751,6 +3820,7 @@ wss.on('connection', (ws) => {
     alertBrowserSourceUrl: `http://localhost:${PORT}/alerts`,
     devMode: DEV_MODE,
     botUsername: process.env.TWITCH_BOT_USERNAME || '',
+    overlayUsage: overlayStates(),
   }));
 
   // Handle incoming commands from WebSocket clients (e.g. Macro Deck plugin)
