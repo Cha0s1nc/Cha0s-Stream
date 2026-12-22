@@ -126,7 +126,8 @@ const PORT = process.env.LISTENER_PORT || 3000;
 const relayClient = require('./relay-client');
 const { feedSubscriptions, feedEntry, createFeed, REMOVAL_TYPES, removalFor } = require('./stream-events');
 const { withoutRemoved } = require('./public/chat-removal');
-const { MOD_TYPES, OWN_TYPES, holdFor, createHolds } = require('./holds');
+const { MOD_TYPES, OWN_TYPES, holdFor, createHolds, answerHold } = require('./holds');
+const { handleCompose, runCommand, commandList } = require('./twitch-commands');
 const { createTwitchAccount } = require('./twitch-account');
 const { BROADCASTER_SCOPES } = require('./twitch-scopes');
 const OBS_HOST = process.env.OBS_HOST || 'localhost';
@@ -2776,12 +2777,43 @@ app.post('/api/chat/send', async (req, res) => {
   if (!text) return res.status(400).json({ error: 'No message' });
   if (!state.twitch.connected) return res.status(503).json({ error: 'Twitch not connected' });
   try {
-    const result = await sendChatMessage(text, sender, channel);
+    // Slash commands are dealt with here and nowhere else.
+    const result = await handleCompose(text, {
+      send: message => sendChatMessage(message, sender, channel),
+      run: parsed => runInChannel(parsed, channel),
+    });
     if (!result?.ok) return res.status(502).json({ error: result?.error || 'Send failed' });
-    res.json({ ok: true });
+    res.json({ ok: true, notice: result.message });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// A command acts in the pane's channel as the broadcaster account, whatever the
+// sender switch says: the bot's token can only send messages.
+async function commandContext(channel) {
+  const login = normalizeLogin(channel || process.env.TWITCH_CHANNEL);
+  const lookup = name => getTwitchUserId(name, process.env.TWITCH_OAUTH || '');
+  return { helix: account.helix, me: state.twitch.broadcasterId, lookup, channel: login, channelId: login && await lookup(login) };
+}
+
+async function runInChannel(parsed, channel) {
+  const ctx = await commandContext(channel);
+  if (!ctx.channelId || !ctx.me) return { ok: false, error: 'No channel to run that in' };
+  const result = await runCommand(parsed, ctx);
+  addLog('system', 'mod', `/${parsed.cmd} in #${ctx.channel}: ${result.ok ? 'done' : result.error}`, result.ok);
+  return result;
+}
+
+app.get('/api/chat/commands', (req, res) => res.json({ commands: commandList() }));
+
+app.post('/api/chat/hold', async (req, res) => {
+  const hold = holds.get(String(req.body?.id || ''));
+  if (!hold) return res.status(404).json({ error: 'That one has already been answered' });
+  const result = await answerHold(hold, req.body?.action, { helix: account.helix, me: state.twitch.broadcasterId });
+  if (result.done) holds.remove(hold.id);
+  if (!result.ok) return res.status(502).json({ error: result.error });
+  res.json({ ok: true });
 });
 
 // Which channel the chat overlays render. Empty means our own channel, so an

@@ -103,4 +103,29 @@ function createHolds({ onChange, now = Date.now }) {
   };
 }
 
-module.exports = { HOLD_TTL_MS, MOD_TYPES, OWN_TYPES, holdFor, createHolds };
+// Answers one prompt. -> { ok, done, error }; `done` means take it off the list.
+// ctx: { helix, me }.
+async function answerHold(hold, action, { helix, me }) {
+  const room = { broadcaster_id: hold.channelId, moderator_id: me };
+  let r;
+  if (hold.kind === 'automod' && (action === 'allow' || action === 'deny')) {
+    // The API reference says user_id is the MODERATOR's id, matching the token.
+    // The moderation guide says otherwise; the reference is followed here.
+    r = await helix('POST', 'moderation/automod/message', { body: { user_id: me, msg_id: hold.msgId, action: action.toUpperCase() } });
+  } else if (hold.kind === 'unban' && (action === 'approve' || action === 'deny')) {
+    r = await helix('PATCH', 'moderation/unban_requests',
+      { query: { ...room, unban_request_id: hold.requestId, status: action === 'approve' ? 'approved' : 'denied' } });
+  } else if ((hold.kind === 'restricted' || hold.kind === 'monitored') && action === 'ban') {
+    r = await helix('POST', 'moderation/bans', { query: room, body: { data: { user_id: hold.userId } } });
+  } else if (action === 'dismiss' && hold.kind !== 'automod' && hold.kind !== 'unban') {
+    return { ok: true, done: true };   // hides it here only
+  } else {
+    return { ok: false, done: false, error: 'That prompt cannot be answered that way' };
+  }
+  if (r.ok) return { ok: true, done: true };
+  // Expired or already answered elsewhere: there is nothing left to press.
+  const gone = r.status === 404 || /already|expired/i.test(r.error);
+  return { ok: false, done: gone, error: r.error };
+}
+
+module.exports = { answerHold, HOLD_TTL_MS, MOD_TYPES, OWN_TYPES, holdFor, createHolds };
