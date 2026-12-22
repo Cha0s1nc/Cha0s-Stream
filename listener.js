@@ -100,6 +100,8 @@ const DEV_MODE = process.env.DEV_MODE === 'true' ||
 
 const { isLocalRequest } = require('./local-only');
 const { overlayForUrl, overlayForSocket, deriveStates: deriveOverlayStates } = require('./overlay-usage');
+const { makeBitrateMeter, sourceKind } = require('./obs-stats');
+const obsBitrate = makeBitrateMeter();
 
 const app = express();
 // Loopback-only, and not reachable from other web pages either: see local-only.js.
@@ -422,7 +424,7 @@ async function refreshOverlaySources() {
       const overlay = overlayForUrl(inputSettings.url, PORT);
       if (!overlay) continue;
       const { videoActive } = await obs.call('GetSourceActive', { sourceName: inputName });
-      found.push({ overlay, active: videoActive });
+      found.push({ name: inputName, overlay, active: videoActive });
     }
     overlayObsSources = found;
   } catch {} // keep the last answer; the next event or poll tries again
@@ -853,6 +855,10 @@ function nowPlayingRequester() {
   return state.queue.find(e => e.id === queuePlayingId)?.user || null;
 }
 
+function proxyArt(url) {
+  return url ? (url.startsWith('/') ? url : `/api/art?u=${encodeURIComponent(url)}`) : null;
+}
+
 /**
  * The now_playing message, built in one place because it is sent from two: the
  * poller on a change, and every newly connected client.
@@ -875,9 +881,7 @@ function nowPlayingPayload(track) {
     requestedBy: nowPlayingRequester(),
     // Proxied so the overlay's canvas can read it - see /api/art. Art that is
     // already ours (Windows' thumbnail, /api/art/os) is a local path, not a URL.
-    art: track?.art
-      ? (track.art.startsWith('/') ? track.art : `/api/art?u=${encodeURIComponent(track.art)}`)
-      : null,
+    art: proxyArt(track?.art),
     durationMs: track?.durationMs ?? null,
     // Sampled at poll time, so an overlay wanting a smooth bar should tick
     // forward locally from here rather than waiting for the next poll.
@@ -1682,22 +1686,26 @@ async function jellyfinControl(action) {
   await jellyfinRequest(`/Sessions/${session.Id}/Playing/${command}`, 'POST');
 }
 
-async function jellyfinNowPlaying() {
-  const session = await getActiveSession();
-  const item = session?.NowPlayingItem;
-  if (!item) return null;
+function jellyfinArt(item) {
   const base = jellyfinBaseUrl || process.env.JELLYFIN_URL;
   // Jellyfin serves item images without a token, so the overlay can load this
   // directly - no proxy route and no credential in a browser-source URL. The
   // tag busts the cache when the artwork is replaced.
   const artId = item.AlbumId || item.Id;
   const artTag = item.AlbumPrimaryImageTag || item.ImageTags?.Primary;
+  return base && artId ? `${base}/Items/${artId}/Images/Primary?maxHeight=600${artTag ? `&tag=${artTag}` : ''}` : null;
+}
+
+async function jellyfinNowPlaying() {
+  const session = await getActiveSession();
+  const item = session?.NowPlayingItem;
+  if (!item) return null;
   return {
     id:     item.Id || null,
     title:  item.Name || '',
     artist: item.Artists?.[0] || item.AlbumArtist || 'Unknown Artist',
     album:  item.Album || '',
-    art: base && artId ? `${base}/Items/${artId}/Images/Primary?maxHeight=600${artTag ? `&tag=${artTag}` : ''}` : null,
+    art: jellyfinArt(item),
     durationMs: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000) : null,
     positionMs: session.PlayState?.PositionTicks ? Math.round(session.PlayState.PositionTicks / 10000) : null,
     isPlaying: !session.PlayState?.IsPaused,
@@ -1921,6 +1929,8 @@ async function jellyfinSearch(query) {
     name: item.Name || '',
     artist: item.Artists?.[0] || item.AlbumArtist || '',
     album: item.Album || '',
+    durationMs: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000) : null,
+    art: proxyArt(jellyfinArt(item)),
     // Jellyfin has no reliable explicit flag on audio, so nothing to filter on.
     explicit: false,
   };
@@ -1947,6 +1957,8 @@ async function ciderSearch(query) {
     name: a.name || '',
     artist: a.artistName || '',
     album: a.albumName || '',
+    durationMs: a.durationInMillis ?? null,
+    art: proxyArt(ciderArtUrl(a.artwork?.url)),
     explicit: a.contentRating === 'explicit',
   };
 }
@@ -1968,6 +1980,8 @@ async function spotifySearch(query) {
     name: t.name || '',
     artist: t.artists?.map(a => a.name).join(', ') || '',
     album: t.album?.name || '',
+    durationMs: t.duration_ms ?? null,
+    art: proxyArt(t.album?.images?.[0]?.url),
     explicit: !!t.explicit,
   };
 }
@@ -2621,8 +2635,13 @@ app.post('/run', async (req, res) => {
 app.get('/api/queue', (req, res) => res.json({ queue: state.queue, history: state.history, wishlist: state.wishlist }));
 
 app.post('/api/queue/add', async (req, res) => {
-  const { user, query, itemId, itemName, itemArtist, itemAlbum } = req.body;
-  const entry = { id: `req_${Date.now()}`, user: user || 'streamer', query: query || itemName, source: 'manual', resolvedItem: itemId ? { id: itemId, name: itemName, artist: itemArtist, album: itemAlbum } : null, status: 'pending', addedAt: new Date().toISOString() };
+  const { user, query, itemId, itemName, itemArtist, itemAlbum, itemDurationMs, itemArt } = req.body;
+  const extra = {
+    durationMs: Number.isFinite(itemDurationMs) ? itemDurationMs : null,
+    // Only our own proxy path: this lands in an <img> on the dashboard.
+    art: typeof itemArt === 'string' && itemArt.startsWith('/api/art?u=') ? itemArt : null,
+  };
+  const entry = { id: `req_${Date.now()}`, user: user || 'streamer', query: query || itemName, source: 'manual', resolvedItem: itemId ? { id: itemId, name: itemName, artist: itemArtist, album: itemAlbum, ...extra } : null, status: 'pending', addedAt: new Date().toISOString() };
   state.queue.push(entry);
   broadcast({ event: 'queue_add', entry });
   addLog('jellyfin', 'queue', `Manually queued: ${itemArtist} — ${itemName}`);
@@ -2659,7 +2678,8 @@ app.get('/api/jellyfin/search', async (req, res) => {
     const result = await jellyfinRequest(path);
     const items = (result?.Items || []).map(item => ({
       id: item.Id, name: item.Name, artist: item.Artists?.[0] || item.AlbumArtist || '',
-      album: item.Album || '', duration: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000000) : null
+      album: item.Album || '', duration: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000000) : null,
+      art: proxyArt(jellyfinArt(item))
     }));
     res.json({ items });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -3537,9 +3557,13 @@ app.get('/api/obs/sources', async (req, res) => {
     const scene = scenes.find(s => s.sceneName === currentProgramSceneName) || scenes[scenes.length - 1];
     if (!scene) return res.json({ sources: [], scene: null });
     const { sceneItems } = await obs.call('GetSceneItemList', { sceneName: scene.sceneName });
+    const overlayNames = new Set(overlayObsSources.map(s => s.name));
     res.json({
       scene: scene.sceneName,
-      sources: sceneItems.map(i => ({ id: i.sceneItemId, name: i.sourceName, enabled: i.sceneItemEnabled }))
+      sources: sceneItems.map(i => {
+        const overlay = overlayNames.has(i.sourceName);
+        return { id: i.sceneItemId, name: i.sourceName, enabled: i.sceneItemEnabled, kind: overlay ? 'Stream overlay' : sourceKind(i), overlay };
+      })
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -3558,11 +3582,18 @@ app.post('/api/obs/source', async (req, res) => {
 app.get('/api/obs/status', async (req, res) => {
   if (!state.obs.connected) return res.status(503).json({ error: 'OBS not connected' });
   try {
-    const [streamStatus, recordStatus] = await Promise.all([
+    const [streamStatus, recordStatus, stats] = await Promise.all([
       obs.call('GetStreamStatus'),
       obs.call('GetRecordStatus'),
+      obs.call('GetStats').catch(() => null), // nice to have; the rest must still come back
     ]);
     res.json({
+      fps: stats?.activeFps ?? null,
+      cpu: stats?.cpuUsage ?? null,
+      // Frames the stream output dropped, which is what OBS's own status bar calls dropped.
+      droppedPercent: streamStatus.outputActive && streamStatus.outputTotalFrames
+        ? streamStatus.outputSkippedFrames / streamStatus.outputTotalFrames * 100 : null,
+      bitrateKbps: obsBitrate(streamStatus, Date.now()),
       streaming: streamStatus.outputActive,
       streamTime: streamStatus.outputTimecode,
       recording: recordStatus.outputActive,
@@ -3652,7 +3683,8 @@ app.get('/api/plugins', (req, res) => {
     author:      manifest.author   || '',
     panel:       manifest.panel    || null,
     enabled,
-    file:        require('path').basename(filePath)
+    file:        require('path').basename(filePath),
+    commands:    Object.keys(state.pluginCommands).filter(c => state.pluginCommands[c].pluginId === manifest.id)
   }));
   res.json({ plugins });
 });

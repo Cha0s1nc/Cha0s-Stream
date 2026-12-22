@@ -269,35 +269,72 @@
     .pane-add:hover { border-color: var(--accent); color: var(--text); }
     .pane-toolbar-hint { font-size: 11px; color: var(--text3); margin-left: auto; }
     .stream-event { font-size: 12px; padding: 6px 8px; background: var(--surface); border-radius: 6px; border-left: 2px solid var(--accent); }
-    /* OBS panel */
-    .obs-panel { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0; }
-    .obs-panel::-webkit-scrollbar { width: 4px; }
-    .obs-panel::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
-    .obs-section { border-bottom: 1px solid var(--border); padding: 14px 16px; }
-    .obs-section-title { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
-    .obs-status-bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface2); flex-shrink: 0; }
-    .obs-status-pill { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 20px; border: 1px solid var(--border); color: var(--text3); background: var(--surface); }
-    .obs-status-pill.active { border-color: var(--green-edge); color: var(--green); background: var(--green-tint); }
-    .obs-status-pill.active .dot { background: var(--green); }
-    .obs-status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text3); flex-shrink: 0; }
-    .obs-status-pill .timecode { font-family: var(--font-mono); font-size: 10px; opacity: 0.8; }
-    .obs-ctrl-row { display: flex; gap: 6px; }
+    /* OBS column in a chat pane */
     .obs-ctrl-btn { flex: 1; font-family: var(--font); font-size: 12px; font-weight: 600; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text2); cursor: pointer; transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), opacity var(--dur-base), transform var(--dur-fast) var(--ease-out); text-align: center; }
     .obs-ctrl-btn:hover { border-color: var(--accent); color: var(--text); }
     .obs-ctrl-btn.danger:hover { border-color: var(--red); color: var(--red); }
     .obs-ctrl-btn.active { background: var(--green-tint); border-color: var(--green-edge); color: var(--green); }
     .obs-ctrl-btn.active.danger, .obs-ctrl-btn.active.danger:hover { background: var(--red-tint); border-color: var(--red-edge); color: var(--red); }
-    .scene-grid { display: flex; flex-direction: column; gap: 4px; }
     .scene-btn { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text2); cursor: pointer; font-family: var(--font); font-size: 12px; font-weight: 500; transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), opacity var(--dur-base), transform var(--dur-fast) var(--ease-out); text-align: left; width: 100%; }
     .scene-btn:hover { border-color: var(--accent); color: var(--text); }
     .scene-btn.active { border-color: var(--accent); background: var(--accent-glow); color: var(--text); font-weight: 600; }
     .scene-btn .scene-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); flex-shrink: 0; }
     .scene-btn.active .scene-dot { background: var(--accent); }
-    .source-list { display: flex; flex-direction: column; gap: 4px; }
-    .source-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border-strong); font-size: 12px; color: var(--text2); gap: 8px; }
-    .source-row.enabled { color: var(--text); }
-    .source-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    /* OBS column in stream splitscreen */
+    .obs-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; margin: 0 32px 32px; }
+    .obs-error { margin: 0; color: var(--red); font: var(--calm-type-regular); flex-shrink: 0; }
+    .card.obs-off { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; flex-shrink: 0; }
+    .obs-off div { display: flex; flex-direction: column; gap: 4px; }
+    .obs-off span { color: var(--text2); }
+    .card.obs-strip { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 40px; padding: 14px 20px; flex-shrink: 0; overflow: visible; }
+    .obs-stat { display: flex; flex-direction: column; gap: 4px; }
+    .obs-stat strong { font: var(--calm-type-strong); font-variant-numeric: tabular-nums; }
+    .obs-live { flex-direction: row; align-items: center; gap: 14px; }
+    .obs-live > div { display: flex; flex-direction: column; gap: 4px; min-width: 52px; }
+    .obs-strip .dot { background: var(--text3); }
+    .obs-strip .dot.live { background: var(--red); }
+    .obs-actions { display: flex; gap: 8px; margin-left: auto; }
+    .obs-actions .btn i { width: 9px; height: 9px; background: currentColor; flex-shrink: 0; }
+    .obs-actions .btn i.rec { border-radius: 50%; }
+    .obs-grid { flex: 1; min-height: 420px; display: grid; grid-template-columns: minmax(220px, 360px) minmax(0, 1fr); grid-template-rows: minmax(150px, 1fr) auto; gap: 16px; }
+    .obs-scenes { grid-row: span 2; }
+    .obs-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+    #obs-scene-list { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+    #obs-scene-list .scene-btn { flex-direction: column; align-items: flex-start; gap: 3px; border-color: transparent; background: none; padding: 9px 12px; border-radius: var(--calm-radius-md); flex-shrink: 0; }
+    #obs-scene-list .scene-btn:hover { background: var(--hover); border-color: transparent; }
+    #obs-scene-list .scene-btn.active { background: var(--hover); }
+    .scene-title { font: var(--calm-type-row); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .scene-hint { font: var(--calm-type-small); color: var(--text3); }
+    .scene-btn .tag { background: var(--red-tint); color: var(--red); }
+    .scene-btn:not(.active) .tag, .scene-btn.active .scene-hint { display: none; }
+    .source-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--border); }
+    .source-row:last-child { border-bottom: none; }
+    .source-name, .source-kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .source-row:not(.enabled) .source-name { color: var(--text3); }
+    .source-kind { font: var(--calm-type-small); color: var(--text3); }
+    .source-kind.overlay { color: var(--accent); }
+    .source-vis { min-width: 76px; }
+    .obs-overlays { max-height: 340px; }
+    .obs-ov { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto; align-items: center; gap: 4px 16px; padding: 10px 20px; border-bottom: 1px solid var(--border); }
+    .obs-ov:last-child { border-bottom: none; }
+    .obs-ov-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font: var(--calm-type-strong); }
+    .obs-ov-name .ov-state { margin: 0; font-weight: 400; }
+    .obs-ov-hint { grid-column: 1; grid-row: 2; font: var(--calm-type-small); color: var(--text3); }
+    .obs-ov code { grid-column: 2; grid-row: 1 / span 2; font: var(--calm-type-small); color: var(--text3); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .obs-ov .btn { grid-column: 3; grid-row: 1 / span 2; }
+    .obs-page .scene-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .obs-page.off .obs-needs { display: none; }
+    .obs-page.off .obs-grid { display: flex; flex-direction: column; flex: none; min-height: 0; }
+    @media (max-width: 1000px) {
+      .obs-page { margin: 0 16px 16px; }
+      .obs-strip { gap: 12px 24px; }
+      .obs-actions { margin-left: 0; width: 100%; }
+      .obs-grid { display: flex; flex-direction: column; flex: none; min-height: 0; }
+      .obs-scenes, .obs-sources { flex-shrink: 0; max-height: 260px; }
+      .obs-overlays { flex-shrink: 0; max-height: none; }
+      .obs-ov { grid-template-columns: minmax(0, 1fr) auto; }
+      .obs-ov code { display: none; }
+      .obs-ov .btn { grid-column: 2; }
+    }
     .filter-group { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 32px 20px; flex-shrink: 0; }
     .filter-btn { font: var(--calm-type-small); padding: 4px 10px; border-radius: var(--calm-radius-pill); border: none; background: var(--surface2); color: var(--text2); cursor: pointer; transition: background var(--dur-base), color var(--dur-base), transform var(--dur-fast); }
     .filter-btn:hover { color: var(--text); }
@@ -403,9 +440,6 @@
     .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 0 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
     .caps { font: var(--calm-type-caps); letter-spacing: 0.88px; text-transform: uppercase; color: var(--text3); }
     .tag { display: inline-block; padding: 3px 8px; border-radius: var(--calm-radius-xs); background: var(--hover); color: var(--text2); font: var(--calm-type-caps); letter-spacing: 0.88px; text-transform: uppercase; white-space: nowrap; }
-    .btn-approve { background: var(--green-tint); color: var(--green); border: 1px solid var(--green-edge); }
-    .queue-approved { font-size: 11px; font-weight: 600; color: var(--green); white-space: nowrap; padding: 0 4px; }
-    .btn-approve:hover { background: color-mix(in srgb, var(--calm-success) 22%, transparent); }
     .save-status { font-size: 12px; color: var(--green); opacity: 0; transition: opacity 0.3s; }
     .save-status.visible { opacity: 1; }
     .jellyfin-only { transition: opacity var(--dur-slow); }
@@ -419,28 +453,72 @@
     .seg-control { display: inline-flex; flex-shrink: 0; border: 1px solid var(--border); border-radius: var(--calm-radius-sm); padding: 2px; gap: 2px; }
     .seg-btn { font: var(--calm-type-regular); padding: 5px 12px; border-radius: var(--calm-radius-xs); border: none; background: transparent; color: var(--text2); cursor: pointer; transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), opacity var(--dur-base), transform var(--dur-fast) var(--ease-out); }
     .seg-btn.active { background: var(--accent-glow); color: var(--text); font-weight: 500; }
-    .requests-view { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
-    .requests-toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
-    .search-wrap { position: relative; flex: 1; max-width: 400px; }
-    .search-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-family: var(--font); font-size: 12px; padding: 6px 10px 6px 30px; outline: none; transition: border-color var(--dur-base); }
-    .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-    .search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text3); font-size: 13px; pointer-events: none; }
-    .requests-body { flex: 1; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr 1fr; }
-    .requests-panel { display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); }
-    .requests-panel:last-child { border-right: none; }
-    .requests-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
-    .requests-panel-title { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; }
-    .requests-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-    .requests-list::-webkit-scrollbar { width: 4px; }
-    .requests-list::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
-    .search-results { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin: 0 16px 8px; overflow: hidden; max-height: 280px; overflow-y: auto; display: none; }
+    .req-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; margin: 0 32px 32px; }
+    .req-page > * { flex-shrink: 0; }
+    .req-error { margin: 0; color: var(--red); font: var(--calm-type-regular); }
+    .card.req-now { flex-direction: row; align-items: center; gap: 20px; padding: 15px; }
+    .req-now-art { width: 88px; height: 88px; border-radius: var(--calm-radius-md); background: var(--surface2); object-fit: cover; flex-shrink: 0; }
+    .req-now-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .req-now-info > div, .req-now-info > p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #req-now-title { font: 600 20px/1.3 var(--font-display); }
+    #req-now-sub { color: var(--text2); }
+    .req-progress { display: flex; align-items: center; gap: 12px; font: var(--calm-type-small); color: var(--text3); font-variant-numeric: tabular-nums; }
+    .req-progress progress { flex: 1; min-width: 0; height: 4px; appearance: none; border: none; }
+    .req-progress progress::-webkit-progress-bar { background: var(--border-strong); border-radius: 2px; }
+    .req-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 2px; }
+    .req-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 2px; }
+    .req-now-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .req-grid { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 364px); gap: 16px; }
+    .req-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .req-col > .card { flex-shrink: 0; overflow: visible; }
+    .req-col > .card.req-grow { flex: 1 0 auto; }
+    .card-head .card-sub { margin-right: auto; font: var(--calm-type-small); color: var(--text3); }
+    .card-head .caps + .tag { margin-right: auto; }
+    .search-wrap { position: relative; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+    .search-wrap .setting-input { width: 100%; }
+    .search-results { position: absolute; z-index: 20; left: 20px; right: 20px; top: calc(100% - 6px); max-height: 280px; overflow-y: auto; display: none; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--calm-radius-md); box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
     .search-results.visible { display: block; }
     .search-result-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--border); gap: 8px; }
     .search-result-item:last-child { border-bottom: none; }
-    .search-result-item:hover { background: var(--surface2); }
+    .search-result-item:hover { background: var(--hover); }
     .search-result-info { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow: hidden; }
-    .search-result-name { font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .search-result-meta { font-size: 11px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-result-name, .search-result-meta, .req-title, .req-sub, .req-user { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-result-name { color: var(--text); }
+    .search-result-meta { font: var(--calm-type-small); color: var(--text3); }
+    .requests-list { display: flex; flex-direction: column; overflow-y: auto; max-height: 420px; }
+    .requests-list > .empty-state { padding: 24px 20px; }
+    #history-list { max-height: 360px; }
+    #wishlist-list { max-height: 260px; }
+    .req-settings { margin: 0; padding: 4px 20px; }
+    .req-settings div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .req-settings div:last-child { border-bottom: none; }
+    .req-settings dd { margin: 0; color: var(--text2); text-align: right; }
+    .req-settings-link { padding: 0 20px 14px; align-self: flex-start; }
+    .queue-item, .wishlist-item { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; animation: fadeIn 0.15s ease; }
+    .queue-item:last-child, .wishlist-item:last-child { border-bottom: none; }
+    .queue-item.pending { background: var(--yellow-tint); }
+    .req-art { width: 40px; height: 40px; border-radius: var(--calm-radius-xs); background: var(--surface2); object-fit: cover; flex-shrink: 0; }
+    .req-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .req-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .req-title { font: var(--calm-type-strong); }
+    .req-head .tag { background: var(--yellow-tint); color: var(--yellow); flex-shrink: 0; }
+    .req-sub, .req-user, .req-time { font: var(--calm-type-small); color: var(--text3); }
+    .req-user { width: 130px; flex-shrink: 0; }
+    .req-narrow { display: none; }
+    .req-time { min-width: 36px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .req-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
+    .queue-approved { font: var(--calm-type-small); color: var(--green); white-space: nowrap; }
+    .queue-item.played { align-items: flex-start; border-bottom: none; padding-top: 6px; padding-bottom: 6px; }
+    @media (max-width: 1000px) {
+      .req-page { margin: 0 16px 16px; }
+      .card.req-now { flex-wrap: wrap; gap: 12px; }
+      .req-now-art { width: 64px; height: 64px; }
+      .req-now-info { flex-basis: calc(100% - 76px); }
+      .req-grid { grid-template-columns: minmax(0, 1fr); }
+      #queue-list .req-user, #queue-list .req-time { display: none; }
+      .req-narrow { display: inline; }
+      .queue-item { flex-wrap: wrap; }
+    }
     /* Leaving a request list. transform and opacity composite; height and padding
        do not, but this runs once per human action on a single row, which is what
        the compositor rule is meant to allow. The row's height has to collapse or
@@ -451,20 +529,14 @@
       opacity: 0;
       pointer-events: none;
       overflow: hidden;
+      border-bottom-width: 0;
+      flex-wrap: nowrap;
       transition: transform var(--dur-slow) var(--ease-in),
                   opacity var(--dur-base) var(--ease-in),
                   height var(--dur-slow) var(--ease-in),
                   margin var(--dur-slow) var(--ease-in),
                   padding var(--dur-slow) var(--ease-in);
     }
-    .queue-item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; display: flex; align-items: center; gap: 8px; animation: fadeIn 0.15s ease; }
-    .queue-item-info { flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
-    .queue-item-title { font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-    .queue-item-meta { font-size: 11px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .queue-item-actions { display: flex; gap: 4px; flex-shrink: 0; }
-    .queue-item.played { opacity: 0.6; }
-    .wishlist-item { background: var(--surface); border: 1px solid color-mix(in srgb, var(--calm-error) 25%, transparent); border-radius: 8px; padding: 9px 11px; display: flex; align-items: center; gap: 8px; animation: fadeIn 0.15s ease; }
-    .sr-mode-badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 8px; background: var(--accent-glow); color: var(--accent); }
     .redeem-list { padding: 0; }
     .redeem-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
     .redeem-item:last-child { border-bottom: none; }
@@ -510,17 +582,27 @@
     .source-check-row:hover { background: var(--surface2); }
     .source-check-row input[type=checkbox] { accent-color: var(--accent); width: 13px; height: 13px; cursor: pointer; flex-shrink: 0; }
     .source-check-row label { font-size: 12px; color: var(--text2); cursor: pointer; }
-    .plugin-card { border-bottom: 1px solid var(--border); padding: 14px 16px; }
-    .plugin-card:last-child { border-bottom: none; }
-    .plugin-header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
-    .plugin-name { font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--text); }
-    .plugin-version { font-size: 11px; color: var(--text3); background: var(--surface2); padding: 1px 6px; border-radius: 4px; }
-    .plugin-author { font-size: 11px; color: var(--text3); }
-    .plugin-desc { font-size: 12px; color: var(--text2); margin-bottom: 8px; }
-    .plugin-actions { display: flex; gap: 8px; align-items: center; }
-    .plugin-panel { margin-top: 12px; padding: 12px; background: var(--surface2); border-radius: 8px; border: 1px solid var(--border); font-size: 13px; }
-    .btn-danger-sm { font-size: 11px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--red-edge); color: var(--red); background: transparent; cursor: pointer; }
-    .btn-danger-sm:hover { background: var(--red-tint); }
+    .plugin-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; margin: 0 32px 32px; }
+    .plugin-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px 13px 20px; border: 1px dashed var(--border-strong); border-radius: var(--calm-radius-lg); background: var(--surface); color: var(--text2); flex-shrink: 0; }
+    #tab-plugins.dragging .plugin-drop { border-color: var(--accent); background: var(--accent-glow); color: var(--text); }
+    .plugin-drop svg { width: 18px; height: 18px; fill: var(--text3); flex-shrink: 0; }
+    .plugin-drop span { flex: 1; min-width: 200px; }
+    .plugin-title .tag { text-transform: none; letter-spacing: 0; }
+    .plugin-error { margin: 0; color: var(--red); font: var(--calm-type-regular); }
+    #plugin-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 16px; }
+    #plugin-list > .empty-state { grid-column: 1 / -1; padding: 40px 0; }
+    .plugin-card { flex-shrink: 0; gap: 12px; padding: 18px 20px; align-items: flex-start; overflow: visible; }
+    .plugin-header { display: flex; align-items: center; gap: 12px; align-self: stretch; }
+    .plugin-title { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; overflow-wrap: anywhere; }
+    .plugin-name { font: var(--calm-type-strong); }
+    .plugin-author, .plugin-state, .plugin-none { font: var(--calm-type-small); color: var(--text3); }
+    .plugin-card.off .plugin-name { color: var(--text3); }
+    .plugin-desc { color: var(--text2); overflow-wrap: anywhere; }
+    .plugin-commands { display: flex; flex-wrap: wrap; gap: 8px; }
+    .plugin-commands .tag { text-transform: none; letter-spacing: 0; color: var(--text); }
+    .plugin-panel { align-self: stretch; padding: 16px; background: var(--surface2); border-radius: var(--calm-radius-md); overflow: auto; }
+    .plugin-card.off .plugin-panel { color: var(--text3); }
+    @media (max-width: 1000px) { .plugin-page { margin: 0 16px 16px; } }
     .settings-group-subtitle { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; padding: 10px 14px 6px; border-top: 1px solid var(--border); background: var(--surface2); }
     .alert-type-row { display: grid; grid-template-columns: 110px 36px 36px 1fr 150px; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--border); }
     .alert-type-row:last-child { border-bottom: none; }
@@ -735,28 +817,62 @@
       </div>
       <div class="panel-view" id="tab-obs">
         <h1 class="page-title">OBS</h1>
-        <div class="page-card">
-          <div class="obs-status-bar">
-            <div class="obs-status-pill" id="obs-stream-pill"><span class="dot"></span><span id="obs-stream-label">Not Streaming</span><span class="timecode" id="obs-stream-time" style="display:none"></span></div>
-            <div class="obs-status-pill" id="obs-record-pill"><span class="dot"></span><span id="obs-record-label">Not Recording</span><span class="timecode" id="obs-record-time" style="display:none"></span></div>
-            <button class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="loadObsPanel()">↻ Refresh</button>
+        <div class="obs-page" id="obs-page">
+          <p class="obs-error" id="obs-error" role="alert" hidden></p>
+          <div class="card obs-off" id="obs-off" hidden>
+            <div><strong>OBS is not connected</strong><span>Open OBS and check that its WebSocket server is on.</span></div>
+            <button class="btn btn-primary" onclick="reconnectService('obs')">Reconnect</button>
           </div>
-          <div class="obs-panel" id="obs-panel-inner">
-            <div class="obs-section">
-              <div class="obs-section-title">Stream &amp; Recording</div>
-              <div class="obs-ctrl-row">
-                <button class="obs-ctrl-btn" id="obs-btn-stream" onclick="obsStreamToggle()">▶ Start Stream</button>
-                <button class="obs-ctrl-btn danger" id="obs-btn-record" onclick="obsRecordToggle()">⏺ Start Recording</button>
+          <div class="card obs-strip obs-needs">
+            <div class="obs-stat obs-live"><span class="dot" id="obs-live-dot"></span><div><span class="caps" id="obs-stream-label">Stream</span><strong id="obs-stream-time">n/a</strong></div></div>
+            <div class="obs-stat"><span class="caps">Recording</span><strong id="obs-record-time">n/a</strong></div>
+            <div class="obs-stat"><span class="caps">Frame rate</span><strong id="obs-fps">n/a</strong></div>
+            <div class="obs-stat"><span class="caps">CPU</span><strong id="obs-cpu">n/a</strong></div>
+            <div class="obs-stat"><span class="caps">Dropped</span><strong id="obs-dropped">n/a</strong></div>
+            <div class="obs-stat"><span class="caps">Bitrate</span><strong id="obs-bitrate">n/a</strong></div>
+            <div class="obs-actions">
+              <button class="btn btn-secondary" id="obs-btn-record" onclick="obsRecordToggle()" disabled><i class="rec" aria-hidden="true"></i><span>Start recording</span></button>
+              <button class="btn btn-secondary" id="obs-btn-stream" onclick="obsStreamToggle()" disabled><i aria-hidden="true"></i><span>Start stream</span></button>
+            </div>
+          </div>
+          <div class="obs-grid">
+            <section class="card obs-scenes obs-needs" aria-labelledby="obs-scenes-title">
+              <div class="card-head"><h2 class="caps" id="obs-scenes-title">Scenes</h2></div>
+              <div class="obs-scroll" id="obs-scene-list"><div class="empty-state">Loading…</div></div>
+            </section>
+            <section class="card obs-sources obs-needs" aria-labelledby="obs-sources-title">
+              <div class="card-head"><h2 class="caps" id="obs-sources-title">Sources</h2><span class="tag" id="obs-source-count" hidden></span></div>
+              <div class="obs-scroll" id="obs-source-list"><div class="empty-state">Loading…</div></div>
+            </section>
+            <section class="card obs-overlays" aria-labelledby="obs-overlays-title">
+              <div class="card-head"><h2 class="caps" id="obs-overlays-title">Stream overlays</h2></div>
+              <div class="obs-scroll">
+              <div class="obs-ov">
+                <div class="obs-ov-name">Now playing<span class="ov-state" data-ov-state="nowplaying"></span></div>
+                <span class="obs-ov-hint" data-ov-hint="nowplaying"></span>
+                <code id="obs-url-nowplaying">loading…</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyUrl('obs-url-nowplaying')" aria-label="Copy Now playing overlay URL">Copy URL</button>
               </div>
-            </div>
-            <div class="obs-section">
-              <div class="obs-section-title">Scenes</div>
-              <div class="scene-grid" id="obs-scene-list"><div class="empty-state" style="padding:8px 0;font-size:12px">Loading…</div></div>
-            </div>
-            <div class="obs-section">
-              <div class="obs-section-title">Sources <span id="obs-sources-scene-label" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text2);font-size:11px;"></span></div>
-              <div class="source-list" id="obs-source-list"><div class="empty-state" style="padding:8px 0;font-size:12px">Loading…</div></div>
-            </div>
+              <div class="obs-ov">
+                <div class="obs-ov-name">Chat<span class="ov-state" data-ov-state="chat"></span></div>
+                <span class="obs-ov-hint" data-ov-hint="chat"></span>
+                <code id="obs-url-chat">loading…</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyUrl('obs-url-chat')" aria-label="Copy Chat overlay URL">Copy URL</button>
+              </div>
+              <div class="obs-ov">
+                <div class="obs-ov-name">Events<span class="ov-state" data-ov-state="events"></span></div>
+                <span class="obs-ov-hint" data-ov-hint="events"></span>
+                <code id="obs-url-events">loading…</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyUrl('obs-url-events')" aria-label="Copy Events overlay URL">Copy URL</button>
+              </div>
+              <div class="obs-ov">
+                <div class="obs-ov-name">Combined<span class="ov-state" data-ov-state="combined"></span></div>
+                <span class="obs-ov-hint" data-ov-hint="combined"></span>
+                <code id="obs-url-combined">loading…</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyUrl('obs-url-combined')" aria-label="Copy Combined overlay URL">Copy URL</button>
+              </div>
+              </div>
+            </section>
           </div>
         </div>
       </div>
@@ -777,35 +893,63 @@
       </div>
       <div class="panel-view" id="tab-requests">
         <h1 class="page-title">Requests</h1>
-        <div class="requests-view page-card">
-          <div class="requests-toolbar">
-            <div class="search-wrap"><span class="search-icon">🔍</span><input class="search-input" id="jf-search" type="text" placeholder="Search Jellyfin library..." autocomplete="off" /></div>
-            <span class="sr-mode-badge" id="sr-mode-badge">chat: !sr</span>
-          </div>
-          <div class="search-results" id="search-results"></div>
-          <div class="requests-body">
-            <div class="requests-panel">
-              <div class="requests-panel-header"><span class="requests-panel-title">Queue</span><button class="btn btn-secondary btn-sm" id="btn-clear-queue">Clear</button></div>
-              <div class="requests-list" id="queue-list"><div class="empty-state" style="padding:20px 0">No requests yet</div></div>
+        <div class="req-page">
+          <p class="req-error" id="req-error" role="alert" hidden></p>
+          <section class="card req-now" aria-label="Now playing">
+            <img class="req-now-art" id="req-now-art" alt="" hidden><div class="req-now-art" id="req-now-noart"></div>
+            <div class="req-now-info">
+              <span class="caps">Now playing</span>
+              <div id="req-now-title">Nothing playing</div>
+              <p id="req-now-sub" hidden></p>
+              <div class="req-progress" id="req-progress" hidden><progress id="req-bar" max="1" value="0" aria-label="Track progress"></progress><span id="req-time"></span></div>
             </div>
-            <div class="requests-panel">
-              <div class="requests-panel-header"><span class="requests-panel-title">History</span><button class="btn btn-secondary btn-sm" id="btn-clear-history">Clear</button></div>
-              <div class="requests-list" id="history-list"><div class="empty-state" style="padding:20px 0">Nothing played yet</div></div>
+            <div class="req-now-actions">
+              <button class="btn btn-secondary" id="req-toggle" onclick="playerControl(nowPlayingState.isPlaying ? 'pause' : 'play')">Play</button>
+              <button class="btn btn-secondary" onclick="playerControl('next')">Skip</button>
             </div>
-            <div class="requests-panel">
-              <div class="requests-panel-header"><span class="requests-panel-title">Download Wishlist</span><button class="btn btn-secondary btn-sm" id="btn-clear-wishlist">Clear</button></div>
-              <div class="requests-list" id="wishlist-list"><div class="empty-state" style="padding:20px 0">No wishlist items</div></div>
+          </section>
+          <div class="req-grid">
+            <div class="req-col">
+              <section class="card req-grow" aria-labelledby="req-next-title">
+                <div class="card-head"><h2 class="caps" id="req-next-title">Up next</h2><span class="card-sub" id="req-total"></span><button class="link-btn" id="btn-clear-queue">Clear all</button></div>
+                <div class="search-wrap"><input class="setting-input" id="jf-search" type="search" placeholder="Search Jellyfin library..." aria-label="Search Jellyfin library" autocomplete="off" /><div class="search-results" id="search-results"></div></div>
+                <div class="requests-list" id="queue-list"><div class="empty-state">No requests yet</div></div>
+              </section>
+              <section class="card" aria-labelledby="req-wish-title">
+                <div class="card-head"><h2 class="caps" id="req-wish-title">Download wishlist</h2><span class="tag" id="req-wish-count">0</span><button class="link-btn" id="btn-clear-wishlist">Clear all</button></div>
+                <div class="requests-list" id="wishlist-list"><div class="empty-state">No wishlist items</div></div>
+              </section>
+            </div>
+            <div class="req-col">
+              <section class="card" aria-labelledby="req-set-title">
+                <div class="card-head"><h2 class="caps" id="req-set-title">Request settings</h2></div>
+                <dl class="req-settings">
+                  <div><dt>Song requests</dt><dd id="req-set-enabled">n/a</dd></div>
+                  <div><dt>Handling</dt><dd id="req-set-handling">n/a</dd></div>
+                  <div><dt>Mode</dt><dd id="sr-mode-badge">n/a</dd></div>
+                  <div><dt>Explicit</dt><dd id="req-set-explicit">n/a</dd></div>
+                </dl>
+                <button class="link-btn req-settings-link" onclick="openRequestSettings()">Change in Settings</button>
+              </section>
+              <section class="card req-grow" aria-labelledby="req-hist-title">
+                <div class="card-head"><h2 class="caps" id="req-hist-title">Played tonight</h2><span class="tag" id="req-hist-count">0</span><button class="link-btn" id="btn-clear-history">Clear all</button></div>
+                <div class="requests-list" id="history-list"><div class="empty-state">Nothing played yet</div></div>
+              </section>
             </div>
           </div>
         </div>
       </div>
       <div class="panel-view" id="tab-plugins">
         <h1 class="page-title">Plugins</h1>
-        <div class="settings-view">
-          <div class="settings-group">
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);"><span style="font-size:13px;color:var(--text2);">Drop a <code style="background:var(--surface2);padding:2px 6px;border-radius:4px;font-size:12px;">.js</code> plugin file to install it.</span><label class="btn-secondary" style="cursor:pointer;padding:6px 14px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-weight:600;">＋ Import Plugin<input type="file" id="plugin-file-input" accept=".js" style="display:none;" onchange="importPlugin(this)"></label></div>
-            <div id="plugin-list" style="padding:8px 0;"><div style="padding:24px;text-align:center;color:var(--text3);font-size:13px;">No plugins installed.</div></div>
+        <div class="plugin-page">
+          <div class="plugin-drop">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z"/></svg>
+            <span>Drop a .js plugin file anywhere on this page to install it.</span>
+            <button class="btn btn-primary" onclick="document.getElementById('plugin-file-input').click()">Import plugin</button>
+            <input type="file" id="plugin-file-input" accept=".js" hidden onchange="importPlugin(this)">
           </div>
+          <p class="plugin-error" id="plugin-error" role="alert" hidden></p>
+          <div id="plugin-list"><div class="empty-state">No plugins installed.</div></div>
         </div>
       </div>
       <div class="panel-view" id="tab-settings">
@@ -1140,6 +1284,7 @@
         if (panel === 'obs') { loadObsPanel(); startObsStatusPoll(); }
         if (panel === 'settings') { loadSettings(); loadRedeems(); loadAlertConfig(); loadChatConfig(); loadSounds(); renderCommandsTable(); renderCustomCommandsTable(); loadTriggers(); }
         if (panel === 'plugins') { loadPlugins(); }
+        if (panel === 'requests') { loadRequestSettings(); }
       });
     });
 
@@ -1165,7 +1310,9 @@
           if (data.commands) { commandsConfig = data.commands; renderCommandsTable(); }
           if (data.customCommands) { customCommandsConfig = data.customCommands; renderCustomCommandsTable(); }
           loadTriggers();
-          if (data.plugins) { renderPlugins(data.plugins); }
+          loadObsPanel();
+          loadRequestSettings();
+          loadPlugins();   // init's own list has no commands
           // Apply modes from server
           if (data.mediaMode) setMediaModeUI(data.mediaMode);
           if (data.srMode) setSrModeUI(data.srMode);
@@ -1185,6 +1332,7 @@
           setPaneBotName(data.botUsername || '');
         } else if (data.event === 'status') {
           updateService(data.service, data.connected, data.paused || false);
+          if (data.service === 'obs') loadObsPanel();
           // Load 7TV emotes when Twitch first connects (broadcasterId is now set)
           if (data.service === 'twitch' && data.connected && !streamTwitchWasConnected) {
             streamTwitchWasConnected = true;
@@ -1272,14 +1420,7 @@
           addStreamEvent(data);
         } else if (['obs_scene','obs_stream_state','obs_record_state','obs_source'].includes(data.event)) {
           applyObsWsEvent(data);
-          // Keep an OBS pane in sync too, if one is open
-          if (document.querySelector('#stream-wrap [data-kind="obs"]')) {
-            const sb = document.getElementById('obs-split-stream-btn');
-            const rb = document.getElementById('obs-split-record-btn');
-            if (data.event === 'obs_stream_state') { if (sb) sb.textContent = data.streaming ? '⏹ Stop' : '▶ Stream'; }
-            if (data.event === 'obs_record_state') { if (rb) rb.textContent = data.recording ? '⏹ Stop' : '⏺ Record'; }
-            if (data.event === 'obs_scene') syncObsSplitCol();
-          }
+          if (data.event === 'obs_scene' && document.querySelector('#stream-wrap [data-kind="obs"]')) syncObsSplitCol();
         }
       };
     }
@@ -1300,7 +1441,8 @@
       }
     }
 
-    function updateNowPlaying({ track, title, artist, requestedBy, art }) {
+    function updateNowPlaying(data) {
+      const { track, title, artist, requestedBy, art } = data;
       document.getElementById('np-track').textContent = title || track || 'Nothing playing';
       const sub = document.getElementById('np-sub');
       sub.textContent = [title && artist, requestedBy && `for @${requestedBy}`].filter(Boolean).join(' · ');
@@ -1308,6 +1450,7 @@
       const img = document.getElementById('np-art');
       img.hidden = !art;
       if (art) img.src = art; else img.removeAttribute('src');
+      renderRequestsNow(data);
     }
     document.getElementById('np-art').addEventListener('error', e => { e.target.hidden = true; });
 
@@ -1385,116 +1528,184 @@
     let obsCurrentScene = null;
     let obsStreaming = false;
     let obsRecording = false;
+    let obsKnown = false;           // false until OBS has said what it is doing
     let obsSourcesScene = null;
     let obsStatusInterval = null;
 
+    const obsTabActive = () => document.getElementById('tab-obs').classList.contains('active');
+
     async function loadObsPanel() {
-      if (!document.getElementById('tab-obs')?.classList.contains('active') &&
-          !document.querySelector('#stream-wrap [data-kind="obs"]')) return;
+      if (!obsTabActive() && !document.querySelector('#stream-wrap [data-kind="obs"]')) return;
+      refreshObsOverlayUrls();
       await Promise.all([loadObsScenes(), loadObsSources(), loadObsStatus()]);
     }
 
+    function setObsOff(off) {
+      document.getElementById('obs-page').classList.toggle('off', off);
+      document.getElementById('obs-off').hidden = !off;
+    }
+
+    let obsErrorTimer = null;
+    function showObsError(msg) {
+      const el = document.getElementById('obs-error');
+      el.textContent = msg;
+      el.hidden = false;
+      paneHint(msg);   // the chat page's OBS pane has no line of its own
+      clearTimeout(obsErrorTimer);
+      obsErrorTimer = setTimeout(() => { el.hidden = true; }, 6000);
+    }
+
+    async function obsPost(path, body, failed) {
+      try {
+        const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (r.ok) return true;
+        showObsError(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
+      } catch { showObsError(`${failed}. Cha0s Stream is not answering.`); }
+      return false;
+    }
+
+    // Saved settings, read without touching the Settings form.
+    async function readSavedSettings() {
+      if (isElectron) return window.electronAPI.getSettings();
+      const r = await fetch('/settings');
+      return r.ok ? r.json() : {};
+    }
+
+    async function refreshObsOverlayUrls() {
+      for (const [key, from] of [['chat', 'overlay-chat-url'], ['events', 'overlay-alerts-url'], ['combined', 'overlay-browser-url']]) {
+        document.getElementById(`obs-url-${key}`).textContent = document.getElementById(from).textContent;
+      }
+      let cfg = {};
+      try { cfg = JSON.parse((await readSavedSettings()).NOWPLAYING_CONFIG || '{}'); } catch {}
+      document.getElementById('obs-url-nowplaying').textContent = buildNowPlayingUrl({ ...NP_DEFAULTS, ...cfg });
+    }
+
     async function loadObsScenes() {
+      const list = document.getElementById('obs-scene-list');
       try {
         const r = await fetch('/api/obs/scenes');
-        if (!r.ok) { renderObsScenesError(); return; }
+        if (!r.ok) throw new Error();
         const { scenes, current } = await r.json();
         obsCurrentScene = current;
-        const list = document.getElementById('obs-scene-list');
-        if (!list) return;
         list.innerHTML = scenes.map(s => `
-          <button class="scene-btn ${s === current ? 'active' : ''}" data-scene="${escHtml(s)}">
-            <span class="scene-dot"></span>${escHtml(s)}
-          </button>`).join('');
+          <button class="scene-btn ${s === current ? 'active' : ''}" data-scene="${escHtml(s)}" ${s === current ? 'aria-current="true"' : ''}>
+            <span class="scene-title">${escHtml(s)}</span><span class="tag">On air</span><span class="scene-hint">Click to go live</span>
+          </button>`).join('') || '<div class="empty-state">No scenes</div>';
         list.querySelectorAll('.scene-btn').forEach(btn => {
           btn.addEventListener('click', () => obsSetScene(btn.dataset.scene));
         });
-      } catch { renderObsScenesError(); }
-    }
-
-    function renderObsScenesError() {
-      const list = document.getElementById('obs-scene-list');
-      if (list) list.innerHTML = '<div class="empty-state" style="padding:8px 0;font-size:12px;color:var(--red)">OBS not connected</div>';
+      } catch { list.innerHTML = '<div class="empty-state">Could not load scenes</div>'; }
     }
 
     async function loadObsSources() {
+      const list = document.getElementById('obs-source-list');
+      const count = document.getElementById('obs-source-count');
       try {
         const r = await fetch('/api/obs/sources');
-        if (!r.ok) return;
+        if (!r.ok) throw new Error();
         const { scene, sources } = await r.json();
         obsSourcesScene = scene;
-        const label = document.getElementById('obs-sources-scene-label');
-        if (label) label.textContent = scene ? `— ${scene}` : '';
-        const list = document.getElementById('obs-source-list');
-        if (!list) return;
-        if (!sources.length) { list.innerHTML = '<div class="empty-state" style="padding:8px 0;font-size:12px">No sources in scene</div>'; return; }
+        document.getElementById('obs-sources-title').textContent = scene ? `Sources in ${scene}` : 'Sources';
+        count.textContent = sources.length;
+        count.hidden = false;
+        // A reload replaces the rows, so put keyboard focus back where it was.
+        const focused = list.contains(document.activeElement) ? document.activeElement.closest('.source-row')?.id : null;
         list.innerHTML = sources.map(src => `
-          <div class="source-row ${src.enabled ? 'enabled' : ''}" id="src-row-${src.id}">
+          <div class="source-row ${src.enabled ? 'enabled' : ''}" id="src-row-${Number(src.id)}">
             <span class="source-name" title="${escHtml(src.name)}">${escHtml(src.name)}</span>
-            <label class="toggle"><input type="checkbox" ${src.enabled ? 'checked' : ''} onchange="obsToggleSource(${src.id}, this.checked)" /><span class="toggle-track"></span></label>
-          </div>`).join('');
-      } catch {}
+            <span class="source-kind ${src.overlay ? 'overlay' : ''}">${escHtml(src.kind || '')}</span>
+            <button class="btn btn-secondary btn-sm source-vis" aria-pressed="${!!src.enabled}" aria-label="Show ${escHtml(src.name)}" onclick="obsToggleSource(${Number(src.id)}, this.getAttribute('aria-pressed') !== 'true')">${src.enabled ? 'Shown' : 'Hidden'}</button>
+          </div>`).join('') || '<div class="empty-state">No sources in this scene</div>';
+        if (focused) document.querySelector(`#${focused} button`)?.focus();
+      } catch {
+        count.hidden = true;
+        list.innerHTML = '<div class="empty-state">Could not load sources</div>';
+      }
+    }
+
+    function setSourceRow(id, enabled) {
+      const row = document.getElementById(`src-row-${id}`);
+      if (!row) return;
+      row.classList.toggle('enabled', enabled);
+      const btn = row.querySelector('.source-vis');
+      btn.setAttribute('aria-pressed', !!enabled);
+      btn.textContent = enabled ? 'Shown' : 'Hidden';
     }
 
     async function loadObsStatus() {
+      let d = null;
       try {
         const r = await fetch('/api/obs/status');
-        if (!r.ok) { updateObsStatusPills(false, false, null, null); return; }
-        const d = await r.json();
-        updateObsStatusPills(d.streaming, d.recording, d.streamTime, d.recordTime);
-      } catch { updateObsStatusPills(false, false, null, null); }
-    }
-
-    function updateObsStatusPills(streaming, recording, streamTime, recordTime) {
-      obsStreaming = streaming;
-      obsRecording = recording;
-
-      const sp = document.getElementById('obs-stream-pill');
-      const sl = document.getElementById('obs-stream-label');
-      const st = document.getElementById('obs-stream-time');
-      if (sp && sl) {
-        sp.classList.toggle('active', streaming);
-        sl.textContent = streaming ? 'Live' : 'Not Streaming';
-        if (st) { st.style.display = streaming && streamTime ? '' : 'none'; st.textContent = streamTime ? streamTime.split('.')[0] : ''; }
-      }
-
-      const rp = document.getElementById('obs-record-pill');
-      const rl = document.getElementById('obs-record-label');
-      const rt = document.getElementById('obs-record-time');
-      if (rp && rl) {
-        rp.classList.toggle('active', recording);
-        rl.textContent = recording ? 'Recording' : 'Not Recording';
-        if (rt) { rt.style.display = recording && recordTime ? '' : 'none'; rt.textContent = recordTime ? recordTime.split('.')[0] : ''; }
-      }
-
-      const sb = document.getElementById('obs-btn-stream');
-      if (sb) { sb.textContent = streaming ? '⏹ Stop Stream' : '▶ Start Stream'; sb.classList.toggle('active', streaming); }
-      const rb = document.getElementById('obs-btn-record');
-      if (rb) { rb.textContent = recording ? '⏹ Stop Recording' : '⏺ Start Recording'; rb.classList.toggle('active', recording); }
-    }
-
-    async function obsSetScene(scene) {
-      try {
-        await fetch('/api/obs/scene', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene }) });
+        if (r.status === 503) {
+          setObsOff(true);
+          obsKnown = false;
+          updateObsStatusPills({});
+          return;
+        }
+        if (r.ok) d = await r.json();
       } catch {}
+      const wasOff = !document.getElementById('obs-off').hidden;
+      setObsOff(false);
+      obsKnown = !!d;
+      updateObsStatusPills(d || {});
+      if (wasOff && d) loadObsPanel();
+    }
+
+    // "01:42:10.123" reads as 1:42:10.
+    const obsClock = t => t ? t.split('.')[0].replace(/^0(\d)/, '$1') : '';
+
+    function updateObsStatusPills(d) {
+      obsStreaming = !!d.streaming;
+      obsRecording = !!d.recording;
+      const set = (id, text) => { document.getElementById(id).textContent = text; };
+      set('obs-stream-label', !obsKnown ? 'Stream' : obsStreaming ? 'Live' : 'Stream');
+      set('obs-stream-time', !obsKnown ? 'n/a' : obsStreaming ? obsClock(d.streamTime) || 'On' : 'Offline');
+      set('obs-record-time', !obsKnown ? 'n/a' : obsRecording ? obsClock(d.recordTime) || 'On' : 'Off');
+      set('obs-fps', d.fps != null ? `${Math.round(d.fps)} fps` : 'n/a');
+      set('obs-cpu', d.cpu != null ? `${Math.round(d.cpu)}%` : 'n/a');
+      set('obs-dropped', d.droppedPercent != null ? `${d.droppedPercent.toFixed(1)}%` : 'n/a');
+      set('obs-bitrate', d.bitrateKbps != null ? `${d.bitrateKbps.toLocaleString('en-US')} kbps` : 'n/a');
+      document.getElementById('obs-live-dot').classList.toggle('live', obsStreaming);
+
+      const button = (id, text, danger) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.querySelector('span').textContent = text;
+        b.classList.toggle('btn-danger', danger);
+        b.classList.toggle('btn-secondary', !danger);
+        b.disabled = !obsKnown;
+      };
+      button('obs-btn-stream', obsStreaming ? 'End stream' : 'Start stream', obsStreaming);
+      button('obs-btn-record', obsRecording ? 'Stop recording' : 'Start recording', false);
+      updateObsSplitButtons();
+    }
+
+    function updateObsSplitButtons() {
+      const sb = document.getElementById('obs-split-stream-btn');
+      const rb = document.getElementById('obs-split-record-btn');
+      if (sb) { sb.textContent = obsStreaming ? '⏹ Stop' : '▶ Stream'; sb.disabled = !obsKnown; }
+      if (rb) { rb.textContent = obsRecording ? '⏹ Stop' : '⏺ Record'; rb.disabled = !obsKnown; }
+    }
+
+    function obsSetScene(scene) {
+      obsPost('/api/obs/scene', { scene }, 'Could not switch scene');
     }
 
     async function obsToggleSource(id, enabled) {
       if (!obsSourcesScene) return;
-      try {
-        await fetch('/api/obs/source', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene: obsSourcesScene, id, enabled }) });
-        const row = document.getElementById(`src-row-${id}`);
-        if (row) row.classList.toggle('enabled', enabled);
-      } catch {}
+      if (await obsPost('/api/obs/source', { scene: obsSourcesScene, id, enabled }, 'Could not change that source')) setSourceRow(id, enabled);
     }
 
-    async function obsStreamToggle() {
-      if (!obsStreaming && !confirm('Start stream? This will go live on Twitch.')) return;
-      try { await fetch('/api/obs/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'toggle' }) }); } catch {}
+    // Start or stop, never toggle: a screen that is behind must not end a live stream.
+    function obsStreamToggle() {
+      const action = obsStreaming ? 'stop' : 'start';
+      if (action === 'start' && !confirm('Start stream? This will go live on Twitch.')) return;
+      obsPost('/api/obs/stream', { action }, `Could not ${action} the stream`);
     }
 
-    async function obsRecordToggle() {
-      try { await fetch('/api/obs/record', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'toggle' }) }); } catch {}
+    function obsRecordToggle() {
+      const action = obsRecording ? 'stop' : 'start';
+      obsPost('/api/obs/record', { action }, `Could not ${action} recording`);
     }
 
     function applyObsWsEvent(data) {
@@ -1503,22 +1714,14 @@
         document.querySelectorAll('.scene-btn').forEach(b => {
           const active = b.dataset.scene === data.scene;
           b.classList.toggle('active', active);
+          b.toggleAttribute('aria-current', active);
         });
-        // Sources will change when scene changes — reload
+        // Sources will change when scene changes, so reload
         loadObsSources();
-      } else if (data.event === 'obs_stream_state') {
-        updateObsStatusPills(data.streaming, obsRecording, null, null);
-        if (data.streaming) loadObsStatus(); // get timecodes
-      } else if (data.event === 'obs_record_state') {
-        updateObsStatusPills(obsStreaming, data.recording, null, null);
-        if (data.recording) loadObsStatus();
+      } else if (data.event === 'obs_stream_state' || data.event === 'obs_record_state') {
+        loadObsStatus();
       } else if (data.event === 'obs_source') {
-        const row = document.getElementById(`src-row-${data.id}`);
-        if (row) {
-          row.classList.toggle('enabled', data.enabled);
-          const cb = row.querySelector('input[type=checkbox]');
-          if (cb) cb.checked = data.enabled;
-        }
+        if (data.scene === obsSourcesScene) setSourceRow(data.id, data.enabled);
       }
     }
 
@@ -1526,7 +1729,7 @@
     function syncObsSplitCol() {
       const col = document.querySelector('#stream-wrap [data-role="obs"]');
       if (!col) return;
-      // Render a lightweight version — scene buttons only
+      // Render a lightweight version: scene buttons only
       fetch('/api/obs/scenes').then(r => r.ok ? r.json() : null).then(d => {
         if (!d) return;
         col.innerHTML = `
@@ -1534,22 +1737,22 @@
             ${d.scenes.map(s => `<button class="scene-btn ${s === d.current ? 'active' : ''}" data-scene="${escHtml(s)}" style="font-size:11px;padding:6px 8px;"><span class="scene-dot"></span>${escHtml(s)}</button>`).join('')}
           </div>
           <div style="padding:6px 8px;border-top:1px solid var(--border);display:flex;gap:5px;flex-shrink:0;">
-            <button class="obs-ctrl-btn" id="obs-split-stream-btn" style="font-size:11px;padding:5px 6px;" onclick="obsStreamToggle()">${obsStreaming ? '⏹ Stop' : '▶ Stream'}</button>
-            <button class="obs-ctrl-btn danger" id="obs-split-record-btn" style="font-size:11px;padding:5px 6px;" onclick="obsRecordToggle()">${obsRecording ? '⏹ Stop' : '⏺ Record'}</button>
+            <button class="obs-ctrl-btn" id="obs-split-stream-btn" style="font-size:11px;padding:5px 6px;" onclick="obsStreamToggle()"></button>
+            <button class="obs-ctrl-btn danger" id="obs-split-record-btn" style="font-size:11px;padding:5px 6px;" onclick="obsRecordToggle()"></button>
           </div>`;
         col.querySelectorAll('.scene-btn').forEach(btn => {
           btn.addEventListener('click', () => obsSetScene(btn.dataset.scene));
         });
+        updateObsSplitButtons();
+        loadObsStatus();
       }).catch(() => {});
     }
 
 
-    // Poll status every 5s while OBS tab is active
+    // Poll status every 2s while OBS tab is active, for the uptime and bitrate
     function startObsStatusPoll() {
       if (obsStatusInterval) return;
-      obsStatusInterval = setInterval(() => {
-        if (document.getElementById('tab-obs').classList.contains('active')) loadObsStatus();
-      }, 5000);
+      obsStatusInterval = setInterval(() => { if (obsTabActive()) loadObsStatus(); }, 2000);
     }
 
     // --- Spotify ---
@@ -1630,16 +1833,22 @@
     // Live needs OBS to say so; anywhere else an overlay can only be loaded.
     function renderOverlayStates({ obs, overlays }) {
       for (const [name, o] of Object.entries(overlays || {})) {
-        const el = document.getElementById(`ov-state-${name}`);
-        if (!el) continue;
+        // Settings and the OBS page each show this.
+        const els = document.querySelectorAll(`#ov-state-${name}, [data-ov-state="${name}"]`);
+        if (!els.length) continue;
         const blank = o.state === 'live' && o.served === false;
         const label = blank ? 'Live, but switched off' : o.state === 'live' ? 'Live'
           : o.state === 'loaded' ? (o.inObs ? 'Loaded, hidden' : 'Loaded')
           : obs ? 'Not added' : 'Not loaded';
-        el.className = `ov-state ${blank ? 'blank' : o.state}`;
-        el.innerHTML = `<span class="dot${blank ? ' paused' : o.state === 'live' ? ' on' : ''}"></span>${label}`;
-        if (blank) el.dataset.tip = 'OBS has this on air, but the overlay is switched off, so it renders blank.';
-        else delete el.dataset.tip;
+        const why = 'OBS has this on air, but the overlay is switched off, so it renders blank.';
+        for (const el of els) {
+          el.className = `ov-state ${blank ? 'blank' : o.state}`;
+          el.innerHTML = `<span class="dot${blank ? ' paused' : o.state === 'live' ? ' on' : ''}"></span>${label}`;
+          if (blank) el.dataset.tip = why;
+          else delete el.dataset.tip;
+        }
+        const hint = document.querySelector(`[data-ov-hint="${name}"]`);
+        if (hint) hint.textContent = blank ? why : label === 'Not added' ? 'Not in OBS yet. Copy the URL into a Browser source.' : '';
       }
     }
 
@@ -1723,6 +1932,7 @@
       badge.textContent = n;
       badge.hidden = !n;
       badge.setAttribute('aria-label', `${n} waiting for approval`);
+      updateRequestTotals();
     }
 
     // --- Tooltips ---
@@ -2457,85 +2667,121 @@
     }
 
     // --- Plugin system ---
-    let pluginsData = [];
-
     function renderPlugins(plugins) {
-      pluginsData = plugins;
       const el = document.getElementById('plugin-list');
       if (!el) return;
       if (!plugins.length) {
-        el.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text3);font-size:13px;">No plugins installed.</div>';
+        el.innerHTML = '<div class="empty-state">No plugins installed.</div>';
         return;
       }
+      // A reload replaces the cards, so put keyboard focus back where it was.
+      const focused = el.contains(document.activeElement)
+        ? [document.activeElement.closest('.plugin-card')?.id, document.activeElement.type] : null;
+      // p.panel is the plugin's own HTML and is meant to be raw; nothing else is.
       el.innerHTML = plugins.map(p => `
-        <div class="plugin-card" id="plugin-card-${p.id}">
+        <section class="card plugin-card ${p.enabled ? '' : 'off'}" id="plugin-card-${escHtml(p.id)}">
           <div class="plugin-header">
-            <span class="plugin-name">${p.name}</span>
-            <span class="plugin-version">v${p.version}</span>
-            ${p.author ? `<span class="plugin-author">by ${p.author}</span>` : ''}
-          </div>
-          ${p.description ? `<div class="plugin-desc">${p.description}</div>` : ''}
-          <div class="plugin-actions">
-            <div style="display:flex;align-items:center;gap:6px;">
-              <label class="toggle" title="${p.enabled ? 'Enabled' : 'Disabled'}">
-                <input type="checkbox" ${p.enabled ? 'checked' : ''}
-                  onchange="togglePlugin('${p.id}', this.checked)">
-                <span class="toggle-track"></span>
-              </label>
-              <span id="plugin-status-${p.id}" style="font-size:12px;color:var(--text2);">${p.enabled ? 'Enabled' : 'Disabled'}</span>
+            <div class="plugin-title">
+              <h2 class="plugin-name">${escHtml(p.name)}</h2>
+              <span class="tag">v${escHtml(p.version)}</span>
+              ${p.author ? `<span class="plugin-author">by ${escHtml(p.author)}</span>` : ''}
             </div>
-            <button class="btn-danger-sm" onclick="deletePlugin('${p.id}', '${p.name}')">Remove</button>
+            <span class="plugin-state" aria-hidden="true">${p.enabled ? 'On' : 'Off'}</span>
+            <label class="toggle"><input type="checkbox" role="switch" aria-label="${escHtml(p.name)}" ${p.enabled ? 'checked' : ''}><span class="toggle-track"></span></label>
           </div>
-          ${p.panel ? `<div class="plugin-panel" id="plugin-panel-${p.id}">${p.panel}</div>` : ''}
-        </div>
+          ${p.description ? `<p class="plugin-desc">${escHtml(p.description)}</p>` : ''}
+          ${!p.enabled ? '' : p.commands?.length
+            ? `<div class="plugin-commands">${p.commands.map(c => `<span class="tag">!${escHtml(c.replace(/^!/, ''))}</span>`).join('')}</div>`
+            : '<span class="plugin-none">No commands</span>'}
+          ${!p.enabled ? '<div class="plugin-panel">Turned off. Its panel shows up again when you turn it on.</div>'
+            : p.panel ? `<div class="plugin-panel" id="plugin-panel-${escHtml(p.id)}">${p.panel}</div>` : ''}
+          <button type="button" class="btn btn-secondary btn-sm">Remove</button>
+        </section>
       `).join('');
-      plugins.forEach(p => {
-        if (!p.panel) return;
-        const container = document.getElementById(`plugin-panel-${p.id}`);
-        if (!container) return;
-        container.querySelectorAll('script').forEach(s => {
+      plugins.forEach((p, i) => {
+        const card = el.children[i];
+        card.querySelector('.plugin-header input').addEventListener('change', () => togglePlugin(p.id));
+        card.querySelector(':scope > button').addEventListener('click', () => deletePlugin(p.id, p.name));
+        if (!p.panel || !p.enabled) return;
+        card.querySelectorAll('.plugin-panel script').forEach(s => {
           try { new Function(s.textContent)(); } catch(e) { console.warn('Plugin panel script error:', e); }
           s.remove();
         });
       });
+      if (focused) {
+        const [id, type] = focused;
+        document.getElementById(id)?.querySelector(type === 'checkbox' ? 'input[role=switch]' : ':scope > button')?.focus();
+      }
     }
 
     async function loadPlugins() {
       try {
         const r = await fetch('/api/plugins');
-        const data = await r.json();
-        renderPlugins(data.plugins || []);
-      } catch {}
+        if (!r.ok) throw new Error();
+        renderPlugins((await r.json()).plugins || []);
+      } catch { showPluginError('Could not load plugins.'); }
     }
 
-    async function togglePlugin(id, enabled) {
-      await fetch(`/api/plugins/${id}/toggle`, { method: 'POST' });
-      const statusEl = document.getElementById(`plugin-status-${id}`);
-      if (statusEl) statusEl.textContent = enabled ? 'Enabled' : 'Disabled';
+    let pluginErrorTimer = null;
+    function showPluginError(msg) {
+      const el = document.getElementById('plugin-error');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(pluginErrorTimer);
+      pluginErrorTimer = setTimeout(() => { el.hidden = true; }, 6000);
+    }
+
+    async function pluginWrite(path, failed, init) {
+      try {
+        const r = await fetch(path, init);
+        if (r.ok) return true;
+        showPluginError(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
+      } catch { showPluginError(`${failed}. Cha0s Stream is not answering.`); }
+      return false;
+    }
+
+    async function togglePlugin(id) {
+      await pluginWrite(`/api/plugins/${encodeURIComponent(id)}/toggle`, 'Could not switch that plugin', { method: 'POST' });
+      await loadPlugins();   // shows what the server ended up with, either way
     }
 
     async function deletePlugin(id, name) {
       if (!confirm(`Remove plugin "${name}"?`)) return;
-      await fetch(`/api/plugins/${id}`, { method: 'DELETE' });
-      await loadPlugins();
+      if (await pluginWrite(`/api/plugins/${encodeURIComponent(id)}`, 'Could not remove that plugin', { method: 'DELETE' })) await loadPlugins();
+    }
+
+    async function installPlugin(file) {
+      if (!file.name.endsWith('.js')) { showPluginError(`${file.name} is not a .js file.`); return; }
+      const content = await file.text();
+      const ok = await pluginWrite('/api/plugins/upload', `Could not install ${file.name}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: file.name, content })
+      });
+      if (ok) await loadPlugins();
     }
 
     async function importPlugin(input) {
       const file = input.files[0];
-      if (!file) return;
-      const content = await file.text();
-      try {
-        const r = await fetch('/api/plugins/upload', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filename: file.name, content })
-        });
-        const data = await r.json();
-        if (!r.ok) { alert(data.error || 'Failed to load plugin'); return; }
-        await loadPlugins();
-      } catch (err) { alert('Import failed: ' + err.message); }
+      if (file) await installPlugin(file);
       input.value = '';
     }
+
+    const pluginPage = document.getElementById('tab-plugins');
+    for (const type of ['dragenter', 'dragover']) pluginPage.addEventListener(type, e => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      pluginPage.classList.add('dragging');
+    });
+    pluginPage.addEventListener('dragleave', e => {
+      if (!pluginPage.contains(e.relatedTarget)) pluginPage.classList.remove('dragging');
+    });
+    pluginPage.addEventListener('drop', async e => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      pluginPage.classList.remove('dragging');
+      for (const file of [...e.dataTransfer.files]) await installPlugin(file);
+    });
 
     function dispatchPluginData(pluginId, data) {
       window.dispatchEvent(new CustomEvent('plugin_data', { detail: { pluginId, data } }));
@@ -2970,7 +3216,7 @@
             <div class="search-result-name">${escHtml(item.name)}</div>
             <div class="search-result-meta">${escHtml(item.artist)}${item.album ? ' · ' + escHtml(item.album) : ''}${dur ? ' · ' + dur : ''}</div>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="addToQueue(lastSearchResults[${i}])">+ Queue</button>
+          <button class="btn btn-primary btn-sm" onclick="addToQueue(lastSearchResults[${i}])">Add to queue</button>
         </div>`;
       }).join('');
       el.classList.add('visible');
@@ -2985,36 +3231,119 @@
     async function addToQueue(item) {
       document.getElementById('search-results').classList.remove('visible');
       document.getElementById('jf-search').value = '';
-      await fetch('/api/queue/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user: 'streamer', query: item.name, itemId: item.id, itemName: item.name, itemArtist: item.artist, itemAlbum: item.album })
-      });
+      await requestWrite('/api/queue/add', 'Could not add that song', 'POST', { user: 'streamer', query: item.name, itemId: item.id, itemName: item.name, itemArtist: item.artist, itemAlbum: item.album, itemDurationMs: item.duration ? item.duration * 1000 : null, itemArt: item.art });
+    }
+
+    // --- Now playing card and request settings ---
+    let nowPlayingState = { isPlaying: false };
+    let nowPlayingAt = 0;
+
+    function renderRequestsNow(data) {
+      nowPlayingState = data;
+      nowPlayingAt = Date.now();
+      const { track, title, artist, requestedBy, art, isPlaying } = data;
+      document.getElementById('req-now-title').textContent = title || track || 'Nothing playing';
+      const sub = document.getElementById('req-now-sub');
+      sub.textContent = [title && artist, requestedBy && `requested by @${requestedBy}`].filter(Boolean).join(' · ');
+      sub.hidden = !sub.textContent;
+      setArt(art);
+      document.getElementById('req-toggle').textContent = isPlaying ? 'Pause' : 'Play';
+      tickProgress();
+    }
+
+    function setArt(art) {
+      const img = document.getElementById('req-now-art');
+      img.hidden = !art;
+      document.getElementById('req-now-noart').hidden = !!art;
+      if (art) img.src = art; else img.removeAttribute('src');
+    }
+    document.getElementById('req-now-art').addEventListener('error', () => setArt(null));
+
+    const songClock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+    // The server only sends a new position when the track or play state changes,
+    // so count forward from the last one.
+    function tickProgress() {
+      const { durationMs, positionMs, isPlaying } = nowPlayingState;
+      const box = document.getElementById('req-progress');
+      box.hidden = !(durationMs > 0 && positionMs != null);
+      if (box.hidden) return;
+      const at = Math.min(durationMs, positionMs + (isPlaying ? Date.now() - nowPlayingAt : 0));
+      document.getElementById('req-bar').value = at / durationMs;
+      document.getElementById('req-time').textContent = `${songClock(at)} / ${songClock(durationMs)}`;
+    }
+    setInterval(tickProgress, 1000);
+
+    let reqErrorTimer = null;
+    function showRequestError(msg) {
+      const el = document.getElementById('req-error');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(reqErrorTimer);
+      reqErrorTimer = setTimeout(() => { el.hidden = true; }, 6000);
+    }
+
+    async function requestWrite(path, failed, method = 'POST', body) {
+      try {
+        const r = await fetch(path, { method, headers: body && { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+        if (r.ok) return true;
+        showRequestError(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
+      } catch { showRequestError(`${failed}. Cha0s Stream is not answering.`); }
+      return false;
+    }
+
+    function playerControl(action) {
+      requestWrite('/media', 'The player did not respond', 'POST', { action });
+    }
+
+    async function loadRequestSettings() {
+      let saved, explicit = true;
+      try { saved = await readSavedSettings(); } catch { return; }
+      try { explicit = JSON.parse(saved.SONG_REQUEST_FILTERS || '{}').allowExplicit !== false; } catch {}
+      const set = (id, text) => { document.getElementById(id).textContent = text; };
+      set('req-set-enabled', saved.SONG_REQUEST_ENABLED === 'false' ? 'Off' : 'On');
+      set('req-set-handling', saved.SONG_REQUEST_APPROVAL === 'open' ? 'Open' : 'Approve first');
+      set('sr-mode-badge', saved.SONG_REQUEST_MODE === 'channel_points' ? 'Channel points' : 'Chat (!sr)');
+      set('req-set-explicit', explicit ? 'Allowed' : 'Blocked');
+    }
+
+    function openRequestSettings() {
+      document.querySelector('.nav-item[data-panel=settings]').click();
+      showSettingsCat('requests');
     }
 
     // --- Queue rendering ---
+    // resolvedItem.art is our own proxy path; anything else gets the placeholder.
+    const reqArt = art => typeof art === 'string' && art.startsWith('/api/art')
+      ? `<img class="req-art" src="${escHtml(art)}" alt="">` : '<div class="req-art"></div>';
+
     function addQueueItem(entry) {
       const list = document.getElementById('queue-list');
       const empty = list.querySelector('.empty-state');
       if (empty) empty.remove();
+      const item = entry.resolvedItem;
+      const pending = entry.status !== 'approved';
+      const title = item ? item.name : entry.query;
+      const user = `@${entry.user}${entry.source ? ' · ' + entry.source : ''}`;
       const el = document.createElement('div');
-      el.className = 'queue-item';
+      el.className = `queue-item ${pending ? 'pending' : ''}`;
       el.id = `qi-${entry.id}`;
-      const title = entry.resolvedItem
-        ? `${escHtml(entry.resolvedItem.artist)} — ${escHtml(entry.resolvedItem.name)}`
-        : escHtml(entry.query);
-      const meta = `requested by ${escHtml(entry.user)}${entry.source ? ' · ' + escHtml(entry.source) : ''}`;
+      el.dataset.ms = item?.durationMs || '';
       el.innerHTML = `
-        <div class="queue-item-info">
-          <div class="queue-item-title">${title}</div>
-          <div class="queue-item-meta">${meta}</div>
+        ${reqArt(item?.art)}
+        <div class="req-info">
+          <div class="req-head"><span class="req-title" title="${escHtml(title)}">${escHtml(title)}</span>${pending ? '<span class="tag">Waiting on you</span>' : ''}</div>
+          <div class="req-sub">${escHtml(item ? item.artist : 'Not found in the library')}<span class="req-narrow"> · ${escHtml(user)}</span></div>
         </div>
-        <div class="queue-item-actions">
-          ${entry.resolvedItem && entry.status !== 'approved'
-            ? `<button class="btn btn-approve btn-sm" onclick="approveRequest('${entry.id}')">Approve</button>`
-            : entry.status === 'approved' ? '<span class="queue-approved">✓ Queued</span>' : ''}
-          <button class="btn btn-danger btn-sm" onclick="skipRequest('${entry.id}')">✕</button>
+        <span class="req-user" title="${escHtml(user)}">${escHtml(user)}</span>
+        <span class="req-time">${item?.durationMs ? songClock(item.durationMs) : ''}</span>
+        <div class="req-actions">
+          ${pending && item ? '<button class="btn btn-primary btn-sm btn-approve">Approve</button>' : ''}
+          ${pending ? '' : '<span class="queue-approved">Queued</span>'}
+          <button class="btn btn-secondary btn-sm req-deny" aria-label="${pending ? 'Deny' : 'Remove'} ${escHtml(title)}">${pending ? 'Deny' : 'Remove'}</button>
         </div>`;
+      el.querySelector('.btn-approve')?.addEventListener('click', () => approveRequest(entry.id));
+      el.querySelector('.req-deny').addEventListener('click', () => skipRequest(entry.id));
       list.appendChild(el);
       updateSidebarCounts();
     }
@@ -3023,13 +3352,29 @@
     // offering the button, so a second click sent the same track to the player again.
     function markQueueItemApproved(entry) {
       if (!entry || entry.status !== 'approved') return;
-      const actions = document.querySelector(`#qi-${entry.id} .queue-item-actions .btn-approve`);
-      if (!actions) return;
+      const row = document.getElementById(`qi-${entry.id}`);
+      const approve = row?.querySelector('.btn-approve');
+      if (!approve) return;
       const badge = document.createElement('span');
       badge.className = 'queue-approved';
-      badge.textContent = '\u2713 Queued';
-      actions.replaceWith(badge);
+      badge.textContent = 'Queued';
+      approve.replaceWith(badge);
+      row.classList.remove('pending');
+      row.querySelector('.tag')?.remove();
+      const deny = row.querySelector('.req-deny');
+      deny.textContent = 'Remove';
+      deny.setAttribute('aria-label', `Remove ${entry.resolvedItem?.name || entry.query}`);
       updateSidebarCounts();
+    }
+
+    function updateRequestTotals() {
+      const rows = [...document.querySelectorAll('#queue-list .queue-item')];
+      // A total only when every song has a length, or it would read short.
+      const ms = rows.every(r => r.dataset.ms) ? rows.reduce((n, r) => n + Number(r.dataset.ms), 0) : 0;
+      document.getElementById('req-total').textContent = rows.length
+        ? `${rows.length} ${rows.length === 1 ? 'song' : 'songs'}${ms ? ` · ${Math.round(ms / 60000)} min` : ''}` : '';
+      document.getElementById('req-wish-count').textContent = document.querySelectorAll('#wishlist-list .wishlist-item').length;
+      document.getElementById('req-hist-count').textContent = document.querySelectorAll('#history-list .queue-item').length;
     }
 
     // Slide a request row out instead of having it blink out of existence. The
@@ -3048,7 +3393,7 @@
       el.classList.add('leaving');
       requestAnimationFrame(() => {
         el.style.height = '0px';
-        el.style.marginBottom = '-4px';           // cancels .requests-list gap
+        el.style.minHeight = '0';
         el.style.paddingTop = '0';
         el.style.paddingBottom = '0';
       });
@@ -3066,22 +3411,20 @@
     async function approveRequest(id) {
       const btn = document.querySelector(`#qi-${id} .btn-approve`);
       if (btn) { btn.disabled = true; btn.textContent = 'Queuing\u2026'; }
-      const res = await fetch(`/api/queue/${id}/approve`, { method: 'POST' }).catch(() => null);
       // The broadcast normally repaints this; on failure put the button back so the
       // request is not stranded looking half-done.
-      if ((!res || !res.ok) && btn) { btn.disabled = false; btn.textContent = 'Approve'; }
+      if (!await requestWrite(`/api/queue/${encodeURIComponent(id)}/approve`, 'Could not approve') && btn) { btn.disabled = false; btn.textContent = 'Approve'; }
     }
 
     async function skipRequest(id) {
-      await fetch(`/api/queue/${id}/skip`, { method: 'POST' });
-      removeRowAnimated(document.getElementById(`qi-${id}`), flingX());
+      if (await requestWrite(`/api/queue/${encodeURIComponent(id)}/skip`, 'Could not remove that request')) {
+        removeRowAnimated(document.getElementById(`qi-${id}`), flingX());
+      }
     }
 
     document.getElementById('btn-clear-queue').addEventListener('click', async () => {
       for (const el of document.querySelectorAll('[id^="qi-"]')) {
-        const id = el.id.replace('qi-', '');
-        await fetch(`/api/queue/${id}/skip`, { method: 'POST' });
-        removeRowAnimated(el, flingX());
+        await skipRequest(el.id.replace('qi-', ''));
       }
       // Deliberately not stamping the empty state in here: the rows are still on
       // their way out, and overwriting the list would delete them mid-flight.
@@ -3099,7 +3442,7 @@
       for (const [id, text] of Object.entries(REQUEST_EMPTY)) {
         const list = document.getElementById(id);
         if (!list || list.children.length) continue;
-        list.innerHTML = `<div class="empty-state" style="padding:20px 0">${text}</div>`;
+        list.innerHTML = `<div class="empty-state">${text}</div>`;
       }
       updateSidebarCounts();
     }
@@ -3114,18 +3457,20 @@
       const el = document.createElement('div');
       el.className = 'queue-item played';
       el.id = `hi-${entry.id}`;
-      const title = entry.resolvedItem
-        ? `${escHtml(entry.resolvedItem.artist)} \u2014 ${escHtml(entry.resolvedItem.name)}`
-        : escHtml(entry.query);
+      const item = entry.resolvedItem;
+      const title = item ? item.name : entry.query;
+      const by = [item?.artist, `@${entry.user}`].filter(Boolean).join(' · ');
       const when = entry.playedAt
         ? new Date(entry.playedAt).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' })
         : '';
       el.innerHTML = `
-        <div class="queue-item-info">
-          <div class="queue-item-title">${title}</div>
-          <div class="queue-item-meta">${escHtml(entry.user)}${when ? ' \u00b7 ' + when : ''}</div>
-        </div>`;
+        <div class="req-info">
+          <div class="req-title" title="${escHtml(title)}">${escHtml(title)}</div>
+          <div class="req-sub">${escHtml(by)}</div>
+        </div>
+        <span class="req-time">${when}</span>`;
       prepend ? list.prepend(el) : list.appendChild(el);
+      updateRequestTotals();
     }
 
     document.getElementById('btn-clear-history').addEventListener('click', () => {
@@ -3141,28 +3486,30 @@
       const el = document.createElement('div');
       el.className = 'wishlist-item';
       el.id = `wi-${entry.id}`;
+      const when = entry.addedAt
+        ? new Date(entry.addedAt).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' })
+        : '';
       el.innerHTML = `
-        <div class="queue-item-info">
-          <div class="queue-item-title">${escHtml(entry.query)}</div>
-          <div class="queue-item-meta">requested by ${escHtml(entry.user)} · not in library</div>
+        <div class="req-info">
+          <div class="req-title" title="${escHtml(entry.query)}">"${escHtml(entry.query)}"</div>
+          <div class="req-sub">@${escHtml(entry.user)} · nothing playable matched</div>
         </div>
-        <div class="queue-item-actions">
-          <button class="btn btn-danger btn-sm" onclick="removeWishlist('${entry.id}')">✕</button>
-        </div>`;
+        <span class="req-time">${when}</span>
+        <button class="link-btn" aria-label="Remove ${escHtml(entry.query)} from the wishlist">Remove</button>`;
+      el.querySelector('button').addEventListener('click', () => removeWishlist(entry.id));
       list.appendChild(el);
       updateSidebarCounts();
     }
 
     async function removeWishlist(id) {
-      await fetch(`/api/wishlist/${id}`, { method: 'DELETE' });
-      removeRowAnimated(document.getElementById(`wi-${id}`), flingX());
+      if (await requestWrite(`/api/wishlist/${encodeURIComponent(id)}`, 'Could not remove that item', 'DELETE')) {
+        removeRowAnimated(document.getElementById(`wi-${id}`), flingX());
+      }
     }
 
     document.getElementById('btn-clear-wishlist').addEventListener('click', async () => {
       for (const el of document.querySelectorAll('[id^="wi-"]')) {
-        const id = el.id.replace('wi-', '');
-        await fetch(`/api/wishlist/${id}`, { method: 'DELETE' });
-        removeRowAnimated(el, flingX());
+        await removeWishlist(el.id.replace('wi-', ''));
       }
       setTimeout(refreshRequestEmptyStates, 450);
     });
