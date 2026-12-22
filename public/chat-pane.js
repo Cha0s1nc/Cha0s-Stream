@@ -428,6 +428,23 @@ async function loadStreamEvents() {
   } catch { /* the feed fills from live events */ }
 }
 
+// ── Moderated messages ────────────────────────────────────────────────────────
+// Removed, not struck through, in every tab. Kept for a while so a backfill that
+// was already on its way cannot put them back.
+let paneRemovals = [];
+
+function removeModerated(removal) {
+  paneRemovals = [...paneRemovals, removal].slice(-100);
+  document.querySelectorAll('#stream-wrap .chat-msg').forEach(row => {
+    if (rowRemoved(row, removal)) row.remove();
+  });
+  // A cheer or redemption in the feed must not keep the text either.
+  if (removal.channel === paneHome) {
+    for (const e of paneEvents) if (!removal.userId || e.userId === removal.userId) delete e.message;
+    eventBoxes().forEach(renderEventBox);
+  }
+}
+
 // ── Channel notes ─────────────────────────────────────────────────────────────
 // How each guest channel is connected. Said quietly inside its pane.
 let paneChannelState = [];
@@ -528,9 +545,7 @@ function buildChatRow(data, emotes, badges) {
   el.className = 'chat-msg';
   // Stamped for filtering in a later phase, and useful for moderation tooling.
   el.dataset.user = (data.login || data.user || '').toLowerCase();
-  el.dataset.channel = data.channel || '';
-  if (data.id) el.dataset.msgId = data.id;
-  if (data.userId) el.dataset.userId = data.userId;
+  stampRow(el, data);
   queueSevenTvBadge(data.userId);
   el.innerHTML =
     `${renderBadges(data.badges, badges, seventvBadges[data.userId])}${source}` +
@@ -993,7 +1008,7 @@ async function backfillPane(col, login) {
   if (!messages.length) return;
 
   const frag = document.createDocumentFragment();
-  for (const m of messages) {
+  for (const m of withoutRemoved(messages, paneRemovals)) {
     if (applyRules(paneCompiled, m).hide) continue;
     const row = buildChatRow(m, paneEmotes[login] || {}, paneBadges[login] || {});
     row.classList.add('chat-historical');

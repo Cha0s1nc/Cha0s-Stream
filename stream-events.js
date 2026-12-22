@@ -72,6 +72,20 @@ function feedEntry(type, e = {}, { hasModerate = false } = {}) {
   }
 }
 
+// The chat notices that take messages away. user:read:chat covers all three, so
+// they work for home and guest channels with any token.
+const REMOVAL_TYPES = ['channel.chat.message_delete', 'channel.chat.clear_user_messages', 'channel.chat.clear'];
+
+// `ts` is Twitch's own clock, the same one message timestamps come from.
+function removalFor(type, e = {}, ts = Date.now()) {
+  if (!REMOVAL_TYPES.includes(type)) return null;
+  const channel = String(e.broadcaster_user_login || '').toLowerCase();
+  if (!channel) return null;
+  if (type === 'channel.chat.message_delete') return { channel, kind: 'message', id: e.message_id || '', userId: e.target_user_id || '', ts };
+  if (type === 'channel.chat.clear_user_messages') return { channel, kind: 'user', userId: e.target_user_id || '', ts };
+  return { channel, kind: 'clear', ts };
+}
+
 function createFeed(max = EVENT_FEED_MAX) {
   const list = [];   // oldest first
   let seq = 0;
@@ -92,4 +106,4 @@ function createFeed(max = EVENT_FEED_MAX) {
   };
 }
 
-module.exports = { EVENT_FEED_MAX, feedSubscriptions, feedEntry, createFeed };
+module.exports = { EVENT_FEED_MAX, REMOVAL_TYPES, removalFor, feedSubscriptions, feedEntry, createFeed };

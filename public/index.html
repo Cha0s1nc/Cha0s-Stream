@@ -1108,6 +1108,7 @@
 <input type="file" id="sound-upload-trigger-input" accept=".mp3,.wav,.ogg,.flac" style="display:none;">
 <script src="/chat-render.js"></script>
 <script src="/chat-filter.js"></script>
+<script src="/chat-removal.js"></script>
 <script src="/chat-pane.js"></script>
 <script>
     let ws, activeFilter = 'all';
@@ -1271,6 +1272,8 @@
           updateSpotifyUI(false);
         } else if (data.event === 'chat') {
           routeChatToPanes(data);
+        } else if (data.event === 'chat_remove') {
+          removeModerated(data);
         } else if (data.event === 'chat_channels') {
           setPaneChannels(data.channels);
         } else if (data.event === 'stream_event') {

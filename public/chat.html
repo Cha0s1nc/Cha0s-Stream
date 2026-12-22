@@ -81,6 +81,7 @@
 </head>
 <body>
 <script src="/chat-render.js"></script>
+<script src="/chat-removal.js"></script>
 <script>
   // ── 7TV emote map (name → cdn url) ───────────────────────────────
   let sevenTvEmotes = {};
@@ -180,6 +181,7 @@
     }
 
     el.innerHTML = html;
+    stampRow(el, data);
     document.body.prepend(el);
 
     const timer = setTimeout(() => dismiss(entry), CFG.lifetime);
@@ -193,6 +195,18 @@
     clearTimeout(entry.timer);
     entry.el.classList.add('leaving');
     entry.el.addEventListener('animationend', () => entry.el.remove(), { once: true });
+  }
+
+  // Deleted, timed out or banned: off the stream at once, with no exit animation.
+  function removeMessages(removal) {
+    for (const entry of [...active]) {
+      if (!rowRemoved(entry.el, removal)) continue;
+      active.splice(active.indexOf(entry), 1);
+      clearTimeout(entry.timer);
+      entry.el.remove();
+    }
+    // Ones already fading out too.
+    document.querySelectorAll('.chat-msg.leaving').forEach(el => { if (rowRemoved(el, removal)) el.remove(); });
   }
 
   // ── Config fetch ──────────────────────────────────────────────────
@@ -233,6 +247,7 @@
       // broadcast on this socket, and someone else's chat must never appear on
       // stream just because a pane is open for it in the dashboard.
       if (data.event === 'chat' && isTrackedChannel(data)) addMessage(data);
+      if (data.event === 'chat_remove') removeMessages(data);
       if (data.event === 'overlay_config_update' && data.scope === 'chat') loadConfig().then(loadEmotes);
       // Re-fetch emotes once broadcasterId is resolved on the server
       if (data.event === 'seventv_ready') loadEmotes();

@@ -66,6 +66,7 @@
 <div class="stream-wrap" id="stream-wrap"></div>
 <script src="/chat-render.js"></script>
 <script src="/chat-filter.js"></script>
+<script src="/chat-removal.js"></script>
 <script src="/chat-pane.js"></script>
 <script>
   // Same origin as the dashboard, so the theme choice carries over for free.
@@ -100,6 +101,7 @@
       if (d.event === 'chat') routeChatToPanes(d);
       else if (d.event === 'stream_event') addStreamEvent(d.entry);
       else if (d.event === 'init') { setPaneBotName(d.botUsername || ''); loadStreamEvents(); loadPaneChannels(); }
+      else if (d.event === 'chat_remove') removeModerated(d);
       else if (d.event === 'chat_channels') setPaneChannels(d.channels);
       else if (d.event === 'oauth_bot_token' && d.username) setPaneBotName(d.username);
     };

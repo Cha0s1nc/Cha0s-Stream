@@ -124,7 +124,8 @@ const PORT = process.env.LISTENER_PORT || 3000;
 // Guard <-> Stream relay client. init() is called near the mod server block once
 // its dependencies exist; every method is a no-op until then / until connected.
 const relayClient = require('./relay-client');
-const { feedSubscriptions, feedEntry, createFeed } = require('./stream-events');
+const { feedSubscriptions, feedEntry, createFeed, REMOVAL_TYPES, removalFor } = require('./stream-events');
+const { withoutRemoved } = require('./public/chat-removal');
 const { BROADCASTER_SCOPES } = require('./twitch-scopes');
 const OBS_HOST = process.env.OBS_HOST || 'localhost';
 const OBS_PORT = process.env.OBS_PORT || 4455;
@@ -832,7 +833,7 @@ const { parseAllowlist, hostAllowed, pathAllowed } = require('./script-allowlist
 const { isHomeChannel, normalizeLogin } = require('./chat-channels');
 const { createGuestChannels } = require('./guest-channels');
 const { createIrcReader } = require('./irc-guest');
-const { parseIrcMessage } = require('./irc-parse');
+const { parseIrcMessage, parseIrcModeration } = require('./irc-parse');
 
 let queuePlayingId = null;
 const HISTORY_MAX = 50;
@@ -982,10 +983,21 @@ const ircReader = createIrcReader({
 // free and what user:read:chat authorizes. Never fatal, so one refused channel
 // cannot tear down ingest for our own chat.
 async function subscribeGuest(id) {
-  const home = state.twitch.broadcasterId;
+  const condition = { broadcaster_user_id: id, user_id: state.twitch.broadcasterId };
   const { sub, status, message } = await subscribeEventSub(twitchSessionId, 'channel.chat.message',
-    { broadcaster_user_id: id, user_id: home }, '1', { fatal: false });
-  return sub ? { subIds: [sub.id] } : { status, message };
+    condition, '1', { fatal: false });
+  if (!sub) return { status, message };
+  return { subIds: [sub.id, ...await subscribeRemovals(condition)] };
+}
+
+// Deletes, timeouts, bans and clears, so those messages leave the screen.
+async function subscribeRemovals(condition) {
+  const ids = [];
+  for (const type of REMOVAL_TYPES) {
+    const { sub } = await subscribeEventSub(twitchSessionId, type, condition, '1', { fatal: false });
+    if (sub) ids.push(sub.id);
+  }
+  return ids;
 }
 
 const guests = createGuestChannels({
@@ -1003,7 +1015,15 @@ const guests = createGuestChannels({
   log: (detail, ok) => addLog('system', 'twitch', detail, ok),
 });
 
+// Gone everywhere a copy is kept or shown: panes and overlays by broadcast,
+// cached and later history, and the text on any of the feed's lines.
+const recentRemovals = [];
 function removeFromChat(removal) {
+  recentRemovals.push(removal);
+  if (recentRemovals.length > 200) recentRemovals.shift();
+  const cached = historyCache.get(removal.channel);
+  if (cached) cached.messages = withoutRemoved(cached.messages, [removal]);
+  if (removal.channel === normalizeLogin(process.env.TWITCH_CHANNEL)) feed.scrub(removal.userId);
   broadcast({ event: 'chat_remove', ...removal });
 }
 
@@ -1087,6 +1107,7 @@ function attachTwitchHandlers(socket) {
             await subscribeEventSub(twitchSessionId, 'channel.chat.message', {
               broadcaster_user_id: broadcasterId, user_id: broadcasterId
             });
+            await subscribeRemovals({ broadcaster_user_id: broadcasterId, user_id: broadcasterId });
             // Guest channels we also read. Inside the !wasReconnect guard on
             // purpose — Twitch migrates these itself on session_reconnect.
             guests.seed(process.env.CHAT_CHANNELS);
@@ -1131,6 +1152,8 @@ function attachTwitchHandlers(socket) {
       const subType = msg.metadata?.subscription_type;
       const event = msg.payload?.event;
       // Before anything below: alerts wait on their sound, the feed must not.
+      const removal = removalFor(subType, event, Date.parse(msg.metadata?.message_timestamp) || Date.now());
+      if (removal) removeFromChat(removal);
       addFeedEvent(subType, event);
       if (subType === 'channel.channel_points_custom_reward_redemption.add') {
         const redeemTitle = event?.reward?.title;
@@ -2762,13 +2785,18 @@ app.get('/api/chat/history', async (req, res) => {
 
   try {
     const r = await fetch(
-      `https://recent-messages.robotty.de/api/v2/recent-messages/${encodeURIComponent(login)}?limit=200`,
+      `https://recent-messages.robotty.de/api/v2/recent-messages/${encodeURIComponent(login)}?limit=200&hide_moderated_messages=true`,
       { headers: { 'User-Agent': 'Cha0sStream/1.0' }, signal: AbortSignal.timeout(6000) });
     if (!r.ok) return res.json({ messages: [] });
     const body = await r.json();
-    const messages = (body?.messages || [])
+    const lines = body?.messages || [];
+    // The service is asked to leave moderated messages out; any CLEARCHAT or
+    // CLEARMSG line that still comes back is applied too, as is anything removed
+    // here while this request was out.
+    const removals = [...lines.map(parseIrcModeration).filter(Boolean), ...recentRemovals];
+    const messages = withoutRemoved(lines
       .map(parseIrcMessage)
-      .filter(m => m && m.channel === login);
+      .filter(m => m && m.channel === login), removals);
     historyCache.set(login, { at: Date.now(), messages });
     res.json({ messages: messages.slice(-limit) });
   } catch (err) {
