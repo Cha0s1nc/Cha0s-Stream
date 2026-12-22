@@ -233,8 +233,8 @@ function paneHeaderHtml(pane) {
 }
 
 const trackHtml = channel => channel === paneTracked
-  ? '<span class="tag">On overlay</span>'
-  : '<button type="button" class="link-btn pane-track" title="Send this channel to the OBS chat overlay">Show on overlay</button>';
+  ? '<span class="tag"><span class="wide">On </span>overlay</span>'
+  : '<button type="button" class="link-btn pane-track" title="Send this channel to the OBS chat overlay" aria-label="Show on overlay"><span class="wide">Show on </span>overlay</button>';
 
 function buildPane(pane, index) {
   const el = document.createElement('div');
