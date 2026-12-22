@@ -141,9 +141,9 @@ const OBS_PASSWORD = process.env.OBS_PASSWORD;
 // permission: one of PERMISSION_LEVELS, lowest to highest
 const PERMISSION_LEVELS = ['everyone', 'subscriber', 'vip', 'moderator', 'lead_moderator', 'broadcaster'];
 // sources: any combination of 'chat' | 'whisper' | 'redemption_input'
-// response: chat reply template — supports {user}, {song}, {result}, {query}. Empty = no reply.
+// response: chat reply template — supports {user}, {song}, {link}, {result}, {query}. Empty = no reply.
 const DEFAULT_COMMANDS = {
-  song:      { enabled: true,  permission: 'everyone',    sources: ['chat','whisper'],                    response: 'Now playing: {song}',                          description: "Show what's currently playing" },
+  song:      { enabled: true,  permission: 'everyone',    sources: ['chat','whisper'],                    response: 'Now playing: {song} {link}',                   description: "Show what's currently playing" },
   sr:        { enabled: true,  permission: 'everyone',    sources: ['chat','whisper','redemption_input'], response: '@{user} — {result}',                           description: 'Request a song (!sr <query>)' },
   play:      { enabled: true,  permission: 'moderator',   sources: ['chat','whisper'],                    response: '{result}',                                     description: 'Resume playback' },
   pause:     { enabled: true,  permission: 'moderator',   sources: ['chat','whisper'],                    response: '{result}',                                     description: 'Pause playback' },
@@ -726,6 +726,7 @@ async function spotifyGetCurrentTrack() {
       artist:    data.item.artists?.map(a => a.name).join(', ') || 'Unknown',
       album:     data.item.album?.name || '',
       id:        data.item.id,
+      url:       data.item.external_urls?.spotify,
       // images[0] is the largest Spotify offers; the overlay scales it down.
       art:        data.item.album?.images?.[0]?.url || null,
       durationMs: data.item.duration_ms ?? null,
@@ -825,7 +826,7 @@ function nowPlayingStartPolling() {
     try { track = await adapter.nowPlaying(); } catch { track = null; }
     const now = formatTrack(track);
     const playing = track?.isPlaying ?? false;
-    const changed = now !== formatTrack(nowPlayingCurrent) || playing !== (nowPlayingCurrent?.isPlaying ?? false);
+    const changed = now !== formatTrack(nowPlayingCurrent) || track?.url !== nowPlayingCurrent?.url || playing !== (nowPlayingCurrent?.isPlaying ?? false);
     nowPlayingCurrent = track;
     // Before the broadcast, so the payload below carries this track's requester
     // rather than the previous one's.
@@ -848,6 +849,7 @@ const { isHomeChannel, normalizeLogin } = require('./chat-channels');
 const { createGuestChannels } = require('./guest-channels');
 const { createIrcReader } = require('./irc-guest');
 const { parseIrcMessage, parseIrcModeration } = require('./irc-parse');
+const { webLink, catalogId } = require('./cider');
 
 let queuePlayingId = null;
 const HISTORY_MAX = 50;
@@ -900,6 +902,7 @@ function nowPlayingPayload(track) {
     // already ours (Windows' thumbnail, /api/art/os) is a local path, not a URL.
     art: proxyArt(track?.art),
     durationMs: track?.durationMs ?? null,
+    link: webLink(track?.url),
     // Sampled at poll time, so an overlay wanting a smooth bar should tick
     // forward locally from here rather than waiting for the next poll.
     positionMs: track?.positionMs ?? null,
@@ -1717,10 +1720,14 @@ async function sendChatMessage(text, sender = 'auto', channel = process.env.TWIT
 function fillTemplate(template, vars) {
   if (!template) return '';
   return template
+    // With no link, take the space or separator in front of {link} with it.
+    // First, so a song title containing "{link}" is left alone.
+    .replace(vars.link ? /\{link\}/g : /[\s|:,\u00b7\u2013\u2014-]*\{link\}/g, () => vars.link || '')
     .replace(/\{user\}/g, vars.user || '')
     .replace(/\{song\}/g, vars.song || '')
     .replace(/\{result\}/g, vars.result || '')
-    .replace(/\{query\}/g, vars.query || '');
+    .replace(/\{query\}/g, vars.query || '')
+    .trim();
 }
 
 // --- Media control modes ---
@@ -1974,6 +1981,8 @@ async function ciderNowPlaying() {
     if (!info?.name) return null;
     const isPlaying = playRes ? (await playRes.json())?.is_playing ?? true : true;
     return {
+      id:     catalogId(info.playParams),
+      url:    webLink(info.url),
       title:  info.name,
       artist: info.artistName || '',
       album:  info.albumName || '',
@@ -2182,7 +2191,8 @@ function cmdFailed(source, cmd, user, reason) {
 async function cmdSong(user) {
   const { label, nowPlaying } = mediaAdapter();
   try {
-    const song = formatTrack(await nowPlaying());
+    const track = await nowPlaying();
+    const song = formatTrack(track);
     if (!song) {
       addLog('system', '!song', `${user} — nothing playing`);
       await sendChatMessage(`@${user} — Nothing is playing right now.`);
@@ -2190,7 +2200,7 @@ async function cmdSong(user) {
     }
     addLog('system', '!song', `${user} → ${song} [${label}]`);
     const tmpl = state.commands.song?.response;
-    if (tmpl) await sendChatMessage(fillTemplate(tmpl, { user, song }));
+    if (tmpl) await sendChatMessage(fillTemplate(tmpl, { user, song, link: webLink(track.url) }));
   } catch (err) { cmdFailed('system', 'song', user, err.message); }
 }
 async function cmdSongRequest(user, query) {

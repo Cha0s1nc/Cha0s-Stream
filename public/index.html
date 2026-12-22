@@ -769,6 +769,7 @@
               <div class="req-progress" id="req-progress" hidden><progress id="req-bar" max="1" value="0" aria-label="Track progress"></progress><span id="req-time"></span></div>
             </div>
             <div class="req-now-actions">
+              <button class="btn btn-secondary" id="req-copy" onclick="copyUrl('req-link')" hidden>Copy link</button><span id="req-link" hidden></span>
               <button class="btn btn-secondary" id="req-toggle" onclick="playerControl(nowPlayingState.isPlaying ? 'pause' : 'play')">Play</button>
               <button class="btn btn-secondary" onclick="playerControl('next')">Skip</button>
             </div>
@@ -839,7 +840,7 @@
 <div class="chips set-tabs" role="group" aria-label="Command type"><button type="button" class="seg-btn active" data-cmdtab="builtin" aria-pressed="true">Built-in</button><button type="button" class="seg-btn" data-cmdtab="custom" aria-pressed="false">Custom</button><button type="button" class="seg-btn" data-cmdtab="triggers" aria-pressed="false">Event triggers</button><button type="button" class="seg-btn" data-cmdtab="redeems" aria-pressed="false">Channel point redeems</button></div>
 <div data-cmdpane="builtin">
 <div class="tbl tbl-builtin"><div class="tbl-head caps" aria-hidden="true"><span>On</span><span>Command</span><span>Who can use it</span><span>From</span><span>Response</span></div><div id="commands-list"></div></div>
-<div class="set-savebar"><p class="set-hint">Responses can use {user}, {song} and {result}. !run and !killswitch can never drop below Moderators+.</p><span class="save-status" id="cmd-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" id="btn-save-commands">Save commands</button></div>
+<div class="set-savebar"><p class="set-hint">Responses can use {user}, {song}, {link} and {result}. !run and !killswitch can never drop below Moderators+.</p><span class="save-status" id="cmd-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" id="btn-save-commands">Save commands</button></div>
 </div>
 <div data-cmdpane="custom" hidden>
 <div class="set-add"><button type="button" class="btn btn-secondary btn-sm" id="btn-add-custom-cmd" aria-expanded="false" aria-controls="custom-cmd-add-form">Add a command</button>
@@ -2032,7 +2033,7 @@
       // Restore whatever the button said rather than assuming "Copy": the
       // overlay cards label theirs "URL".
       const btn = event.target;
-      const label = btn.textContent;
+      const label = btn.dataset.label ||= btn.textContent; // so a second quick click cannot save "Copied" as the label
       navigator.clipboard.writeText(url).then(() => {
         btn.textContent = '✓ Copied';
         setTimeout(() => btn.textContent = label, 2000);
@@ -2095,7 +2096,7 @@
           <input class="setting-input" type="text" placeholder="No reply" aria-label="Response for !${n}"
             value="${escHtml(cfg.response || '')}"
             oninput="setCommandResponse('${n}', this.value)"
-            title="Variables: {user} {song} {result} {query}" />
+            title="Variables: {user} {song} {link} {result} {query}" />
         </div>
       `; }).join('');
     }
@@ -2922,7 +2923,9 @@
     function renderRequestsNow(data) {
       nowPlayingState = data;
       nowPlayingAt = Date.now();
-      const { track, title, artist, requestedBy, art, isPlaying } = data;
+      const { track, title, artist, requestedBy, art, isPlaying, link } = data;
+      document.getElementById('req-link').textContent = link || '';
+      document.getElementById('req-copy').hidden = !link;
       document.getElementById('req-now-title').textContent = title || track || 'Nothing playing';
       const sub = document.getElementById('req-now-sub');
       sub.textContent = [title && artist, requestedBy && `requested by @${requestedBy}`].filter(Boolean).join(' · ');
