@@ -280,6 +280,7 @@ function renderPanes() {
   eventBoxes().forEach(renderEventBox);
   renderTabStrip();
   refreshTrackButtons();
+  renderChannelNotes();
   // OBS panes reuse the existing dashboard renderer.
   if (paneTabs.some(t => t.panes.some(p => p.kind === 'obs')) && typeof syncObsSplitCol === 'function') syncObsSplitCol();
   refreshSenderButtons();
@@ -425,6 +426,57 @@ async function loadStreamEvents() {
     paneEvents = [...events, ...paneEvents.filter(e => !ids.has(e.id))].sort((a, b) => a.ts - b.ts).slice(-100);
     eventBoxes().forEach(renderEventBox);
   } catch { /* the feed fills from live events */ }
+}
+
+// ── Channel notes ─────────────────────────────────────────────────────────────
+// How each guest channel is connected. Said quietly inside its pane.
+let paneChannelState = [];
+
+function channelNote(c) {
+  if (!c) return null;
+  if (c.error) return { text: c.error, retry: true };
+  if (c.pending) return { text: 'Waiting for Twitch to reconnect' };
+  if (c.fallback) {
+    return { text: `Read-only connection (Twitch said: ${c.reason || 'no'}). AutoMod and moderation notices won't show here, and Twitch may refuse your messages.` };
+  }
+  return null;
+}
+
+function setPaneChannels(channels) {
+  paneChannelState = channels || [];
+  renderChannelNotes();
+}
+
+function renderChannelNotes() {
+  document.querySelectorAll('#stream-wrap .stream-col[data-kind="chat"]').forEach(col => {
+    col.querySelector('.pane-note')?.remove();
+    const note = channelNote(paneChannelState.find(c => c.login === col.dataset.channel));
+    if (!note) return;
+    const el = document.createElement('div');
+    el.className = 'pane-note';
+    el.textContent = note.text;
+    if (note.retry) {
+      const btn = document.createElement('button');
+      btn.className = 'pane-retry link-btn';
+      btn.textContent = 'Try again';
+      el.append(' ', btn);
+    }
+    col.querySelector('.stream-col-header').after(el);
+  });
+}
+
+async function loadPaneChannels() {
+  try {
+    setPaneChannels((await (await fetch('/api/chat/channels')).json()).channels);
+  } catch { /* no notes */ }
+}
+
+async function retryChannel(channel) {
+  const r = await fetch('/api/chat/channels', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel }),
+  });
+  if (!r.ok) paneHint((await r.json().catch(() => ({}))).error || 'Could not join that channel');
+  loadPaneChannels();
 }
 
 // ── 7TV badges ────────────────────────────────────────────────────────────────
@@ -649,6 +701,7 @@ function wirePaneEvents() {
     const col = e.target.closest('.stream-col');
     if (!col) return;
     const ti = Number(col.closest('.cpane-group')?.dataset.tab ?? paneActiveTab);
+    if (e.target.closest('.pane-retry')) return void retryChannel(col.dataset.channel);
     if (e.target.closest('.pane-track')) return void setTracked(col.dataset.channel);
     if (e.target.closest('.pane-close')) return closePane(ti, Number(col.dataset.index));
     if (e.target.closest('.pane-detach')) {
@@ -719,6 +772,7 @@ async function initPanes() {
   }
   renderPanes();
   loadStreamEvents();
+  loadPaneChannels();
 }
 
 // Drops every cached channel map and refetches for the panes currently open.
@@ -912,6 +966,7 @@ async function initSinglePane() {
   document.title = kind === 'chat' ? channel : kind;
   renderPanes();
   loadStreamEvents();
+  loadPaneChannels();
 }
 
 // Guarded so node:test can require this file for the pure helpers above.

@@ -268,6 +268,7 @@
     .pane-add { font-family: var(--font); font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text2); cursor: pointer; transition: border-color var(--dur-base), color var(--dur-base); }
     .pane-add:hover { border-color: var(--accent); color: var(--text); }
     .pane-toolbar-hint { font-size: 11px; color: var(--text3); margin-left: auto; }
+    .pane-note { font-size: 11px; color: var(--text3); padding: 6px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
     .stream-event { font-size: 12px; padding: 6px 8px; background: var(--surface); border-radius: 6px; border-left: 2px solid var(--accent); }
     /* OBS panel */
     .obs-panel { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0; }
@@ -1182,6 +1183,7 @@
           // Dev mode: show the hidden dev nav item if .debug file is present
           if (data.devMode) { const devNav = document.getElementById('nav-item-dev'); if (devNav) devNav.style.display = ''; }
           loadStreamEvents();
+          loadPaneChannels();
           // Sender toggle: show bot option if bot credentials are configured
           setPaneBotName(data.botUsername || '');
         } else if (data.event === 'status') {
@@ -1269,6 +1271,8 @@
           updateSpotifyUI(false);
         } else if (data.event === 'chat') {
           routeChatToPanes(data);
+        } else if (data.event === 'chat_channels') {
+          setPaneChannels(data.channels);
         } else if (data.event === 'stream_event') {
           addStreamEvent(data.entry);
         } else if (['obs_scene','obs_stream_state','obs_record_state','obs_source'].includes(data.event)) {

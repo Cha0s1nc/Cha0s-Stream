@@ -98,7 +98,9 @@ function parseIrcMessage(line) {
   // :nick!user@host PRIVMSG #channel :text
   const m = rest.match(/^:([^!]+)![^ ]+ PRIVMSG #([^ ]+) :([\s\S]*)$/);
   if (!m) return null;
-  const [, login, channel, text] = m;
+  const [, login, channel, body] = m;
+  // /me arrives wrapped in CTCP ACTION; emote positions count from inside it.
+  const text = body.replace(/^\x01ACTION ([\s\S]*)\x01$/, '$1');
 
   const ts = Number(tags['tmi-sent-ts']);
   return {
@@ -119,4 +121,24 @@ function parseIrcMessage(line) {
   };
 }
 
-module.exports = { parseIrcTags, parseBadges, parseEmotePositions, buildFragments, parseIrcMessage };
+// CLEARCHAT (ban, timeout, or the whole room) and CLEARMSG (one message) -> the
+// same removal shape the EventSub notices are turned into, or null.
+function parseIrcModeration(line) {
+  const raw = String(line || '');
+  if (!raw.startsWith('@')) return null;
+  const sp = raw.indexOf(' ');
+  if (sp === -1) return null;
+  const m = raw.slice(sp + 1).match(/^:tmi\.twitch\.tv (CLEARCHAT|CLEARMSG) #([^ ]+)/);
+  if (!m) return null;
+  const tags = parseIrcTags(raw.slice(1, sp));
+  const channel = m[2];
+  const ts = Number(tags['tmi-sent-ts']) || Date.now();
+  if (m[1] === 'CLEARMSG') {
+    return tags['target-msg-id'] ? { channel, kind: 'message', id: tags['target-msg-id'], ts } : null;
+  }
+  return tags['target-user-id']
+    ? { channel, kind: 'user', userId: tags['target-user-id'], ts }
+    : { channel, kind: 'clear', ts };
+}
+
+module.exports = { parseIrcModeration, parseIrcTags, parseBadges, parseEmotePositions, buildFragments, parseIrcMessage };

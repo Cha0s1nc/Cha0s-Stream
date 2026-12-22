@@ -829,7 +829,9 @@ function nowPlayingStartPolling() {
 // half is the bit with the side effects.
 const { reconcile: reconcileQueue } = require('./queue-lifecycle');
 const { parseAllowlist, hostAllowed, pathAllowed } = require('./script-allowlist');
-const { isHomeChannel, normalizeLogin, parseChannelList } = require('./chat-channels');
+const { isHomeChannel, normalizeLogin } = require('./chat-channels');
+const { createGuestChannels } = require('./guest-channels');
+const { createIrcReader } = require('./irc-guest');
 const { parseIrcMessage } = require('./irc-parse');
 
 let queuePlayingId = null;
@@ -926,7 +928,7 @@ async function getTwitchUserId(channelName, token) {
 // `fatal` is for the home channel: a rejected token there means nothing works, so
 // we latch and stop reconnecting. Guest channels pass fatal:false — one banned or
 // suspended channel must not take down ingest for every other one.
-// Returns the created subscription (we need its id to unsubscribe), or null.
+// Returns { sub } (we need its id to unsubscribe) or { sub: null, status, message }.
 async function subscribeEventSub(sessionId, type, condition, version = '1', { fatal = true } = {}) {
   const token = (process.env.TWITCH_OAUTH || '').replace(/^oauth:/i, '');
   const clientId = getEffectiveClientId();
@@ -941,15 +943,16 @@ async function subscribeEventSub(sessionId, type, condition, version = '1', { fa
       twitchAuthFailed = true;
       addLog('system', 'twitch',
         `Token rejected (${res.status}) — check Twitch settings. Auto-reconnect paused.`, false);
-      // Close the WebSocket — the close handler will skip reconnect because twitchAuthFailed is set
-      if (twitchWs) { twitchWs.removeAllListeners(); twitchWs.terminate(); twitchWs = null; }
+      // The listeners come off before the close, so say it is paused here.
+      state.twitch.paused = true;
+      dropTwitchSocket();
     } else {
       addLog('system', 'twitch', `Subscription failed (${type}): ${err.message || res.status}`, false);
     }
-    return null;
+    return { sub: null, status: res.status, message: err.message || '' };
   }
   const data = await res.json().catch(() => ({}));
-  return data.data?.[0] || null;
+  return { sub: data.data?.[0] || null };
 }
 
 async function unsubscribeEventSub(subId) {
@@ -966,92 +969,65 @@ async function unsubscribeEventSub(subId) {
   }
 }
 
-// Subscribes to a guest channel's chat on the session we already have open.
-// user_id is us — that is what makes the subscription free and what our
-// user:read:chat scope authorizes.
-async function subscribeGuestChannel(login) {
+// Guest channels: guest-channels.js decides, these are its ways to reach Twitch.
+const ircReader = createIrcReader({
+  WebSocket,
+  // Straight to the dashboard and nowhere else: display only, like any guest.
+  onChat: msg => broadcast(msg),
+  onRemove: removal => removeFromChat(removal),
+  log: (detail, ok) => addLog('system', 'twitch', detail, ok),
+});
+
+// The chat subscription for one guest room. user_id is us: that is what makes it
+// free and what user:read:chat authorizes. Never fatal, so one refused channel
+// cannot tear down ingest for our own chat.
+async function subscribeGuest(id) {
   const home = state.twitch.broadcasterId;
-  if (!twitchSessionId || !home) return { ok: false, error: 'Twitch not connected' };
-
-  let id;
-  try {
-    id = await getTwitchUserId(login, process.env.TWITCH_OAUTH || '');
-  } catch (err) {
-    return { ok: false, error: `Lookup failed: ${err.message}` };
-  }
-  if (!id) return { ok: false, error: `No Twitch channel called "${login}"` };
-
-  // fatal:false — a banned, suspended or otherwise refused guest channel must not
-  // latch twitchAuthFailed and tear down ingest for our own chat.
-  const sub = await subscribeEventSub(twitchSessionId, 'channel.chat.message',
+  const { sub, status, message } = await subscribeEventSub(twitchSessionId, 'channel.chat.message',
     { broadcaster_user_id: id, user_id: home }, '1', { fatal: false });
-  if (!sub) return { ok: false, error: `Twitch refused a chat subscription for "${login}"` };
-
-  state.twitch.channels[login] = { id, subId: sub.id, error: null };
-  return { ok: true, login, id };
+  return sub ? { subIds: [sub.id] } : { status, message };
 }
 
-function persistChannels() {
-  process.env.CHAT_CHANNELS = JSON.stringify(Object.keys(state.twitch.channels));
-  persistSettings();
+const guests = createGuestChannels({
+  channels: () => state.twitch.channels,
+  session: () => twitchSessionId,
+  homeId: () => state.twitch.broadcasterId,
+  homeLogin: () => process.env.TWITCH_CHANNEL,
+  reconnecting: () => !!process.env.TWITCH_OAUTH && !state.twitch.paused && !twitchAuthFailed,
+  lookupId: login => getTwitchUserId(login, process.env.TWITCH_OAUTH || ''),
+  subscribe: subscribeGuest,
+  unsubscribe: unsubscribeEventSub,
+  irc: ircReader,
+  persist: () => { process.env.CHAT_CHANNELS = JSON.stringify(Object.keys(state.twitch.channels)); persistSettings(); },
+  changed: channels => broadcast({ event: 'chat_channels', channels }),
+  log: (detail, ok) => addLog('system', 'twitch', detail, ok),
+});
+
+function removeFromChat(removal) {
+  broadcast({ event: 'chat_remove', ...removal });
 }
 
-async function joinChannel(input) {
-  const login = normalizeLogin(input);
-  if (!login) return { ok: false, error: 'That is not a valid Twitch channel name' };
-  if (login === normalizeLogin(process.env.TWITCH_CHANNEL)) {
-    return { ok: false, error: 'Your own channel is always shown' };
+// Every way of giving up on a socket goes through here, so a dead session id can
+// never be used and the status never claims a connection that is gone.
+function dropTwitchSocket() {
+  if (twitchKeepaliveTimer) { clearTimeout(twitchKeepaliveTimer); twitchKeepaliveTimer = null; }
+  if (twitchWs) {
+    twitchWs.removeAllListeners();
+    twitchWs.on('error', () => {});   // terminating mid-handshake emits one
+    twitchWs.terminate();
+    twitchWs = null;
   }
-  if (state.twitch.channels[login]) return { ok: true, login, already: true };
-
-  const result = await subscribeGuestChannel(login);
-  if (!result.ok) return result;
-  persistChannels();
-  addLog('system', 'twitch', `Joined #${login}`);
-  broadcast({ event: 'chat_channels', channels: listChannels() });
-  return result;
-}
-
-async function leaveChannel(input) {
-  const login = normalizeLogin(input);
-  const entry = state.twitch.channels[login];
-  if (!entry) return { ok: false, error: 'Not joined' };
-  delete state.twitch.channels[login];
-  persistChannels();
-  await unsubscribeEventSub(entry.subId);
-  addLog('system', 'twitch', `Left #${login}`);
-  broadcast({ event: 'chat_channels', channels: listChannels() });
-  return { ok: true, login };
-}
-
-function listChannels() {
-  return Object.entries(state.twitch.channels)
-    .map(([login, v]) => ({ login, id: v.id, error: v.error || null }));
-}
-
-// Re-join everything in CHAT_CHANNELS. Called only on a fresh EventSub session:
-// Twitch migrates subscriptions itself across a session_reconnect, so running
-// this on a reconnect would double every subscription.
-async function resubscribeSavedChannels() {
-  const saved = parseChannelList(process.env.CHAT_CHANNELS, process.env.TWITCH_CHANNEL);
-  state.twitch.channels = {};
-  for (const login of saved) {
-    const result = await subscribeGuestChannel(login);
-    if (!result.ok) {
-      // Keep the tab, mark it broken. Dropping it silently would lose the channel
-      // from the user's saved layout because of one bad reconnect.
-      state.twitch.channels[login] = { id: null, subId: null, error: result.error };
-      addLog('system', 'twitch', `Could not rejoin #${login}: ${result.error}`, false);
-    }
+  twitchSessionId = null;
+  if (state.twitch.connected) {
+    state.twitch.connected = false;
+    broadcast({ event: 'status', service: 'twitch', connected: false, paused: !!state.twitch.paused });
   }
-  if (saved.length) broadcast({ event: 'chat_channels', channels: listChannels() });
 }
 
 function resetKeepaliveWatchdog() {
   if (twitchKeepaliveTimer) clearTimeout(twitchKeepaliveTimer);
   twitchKeepaliveTimer = setTimeout(() => {
     addLog('system', 'twitch', 'Keepalive timeout — reconnecting', false);
-    if (twitchWs) { twitchWs.removeAllListeners(); twitchWs.terminate(); twitchWs = null; }
     connectTwitchEventSub();
   }, twitchKeepaliveTimeout + 5000);
 }
@@ -1091,6 +1067,9 @@ function attachTwitchHandlers(socket) {
       twitchIsReconnect = false;
       addLog('system', 'twitch', wasReconnect ? 'EventSub reconnected (subscriptions migrated)' : 'EventSub connected');
 
+      // Channels asked for while the socket was down. Twitch migrates the rest.
+      if (wasReconnect) await guests.resubscribe({ fresh: false });
+
       // Only subscribe on the initial connection — Twitch migrates subscriptions
       // automatically during session_reconnect, so re-subscribing creates duplicates.
       const channel = process.env.TWITCH_CHANNEL;
@@ -1110,7 +1089,8 @@ function attachTwitchHandlers(socket) {
             });
             // Guest channels we also read. Inside the !wasReconnect guard on
             // purpose — Twitch migrates these itself on session_reconnect.
-            await resubscribeSavedChannels();
+            guests.seed(process.env.CHAT_CHANNELS);
+            await guests.resubscribe({ fresh: true });
             // Only the home chat subscription above is fatal. Everything below is
             // optional: an older token is missing permissions and keeps the rest.
             await subscribeEventSub(twitchSessionId, 'user.whisper.message', {
@@ -1121,7 +1101,7 @@ function attachTwitchHandlers(socket) {
             }, '1', { fatal: false });
             feedHasModerate = false;
             for (const [subType, version, condition] of feedSubscriptions(broadcasterId)) {
-              const sub = await subscribeEventSub(twitchSessionId, subType, condition, version, { fatal: false });
+              const { sub } = await subscribeEventSub(twitchSessionId, subType, condition, version, { fatal: false });
               if (subType === 'channel.moderate') feedHasModerate = !!sub;
             }
           }
@@ -1223,6 +1203,7 @@ function attachTwitchHandlers(socket) {
 
   socket.on('close', () => {
     if (socket !== twitchWs) return;
+    twitchSessionId = null;
     if (twitchKeepaliveTimer) { clearTimeout(twitchKeepaliveTimer); twitchKeepaliveTimer = null; }
     state.twitch.connected = false;
     broadcast({ event: 'status', service: 'twitch', connected: false });
@@ -1256,10 +1237,12 @@ function attachTwitchHandlers(socket) {
 function connectTwitchEventSub() {
   if (twitchReconnectTimer) { clearTimeout(twitchReconnectTimer); twitchReconnectTimer = null; }
   if (!process.env.TWITCH_OAUTH) return;
+  dropTwitchSocket();   // Twitch allows 3 per user; a leaked one ends in a 429
   twitchWs = new WebSocket('wss://eventsub.wss.twitch.tv/ws');
   attachTwitchHandlers(twitchWs);
 }
 
+guests.seed(process.env.CHAT_CHANNELS);
 if (process.env.TWITCH_OAUTH) {
   connectTwitchEventSub();
 }
@@ -2810,19 +2793,19 @@ app.post('/api/chat/filters', (req, res) => {
 
 // Guest chat channels. The home channel is implicit and never listed here.
 app.get('/api/chat/channels', (req, res) => {
-  res.json({ home: normalizeLogin(process.env.TWITCH_CHANNEL), channels: listChannels() });
+  res.json({ home: normalizeLogin(process.env.TWITCH_CHANNEL), channels: guests.list() });
 });
 
 app.post('/api/chat/channels', async (req, res) => {
-  const result = await joinChannel(req.body?.channel);
+  const result = await guests.join(req.body?.channel);
   if (!result.ok) return res.status(400).json({ error: result.error });
-  res.json({ ok: true, login: result.login, channels: listChannels() });
+  res.json({ ok: true, login: result.login, channels: guests.list() });
 });
 
 app.delete('/api/chat/channels/:login', async (req, res) => {
-  const result = await leaveChannel(req.params.login);
+  const result = await guests.leave(req.params.login);
   if (!result.ok) return res.status(404).json({ error: result.error });
-  res.json({ ok: true, login: result.login, channels: listChannels() });
+  res.json({ ok: true, login: result.login, channels: guests.list() });
 });
 
 app.post('/api/chat/config', (req, res) => {
@@ -3771,8 +3754,7 @@ app.post('/settings', (req, res) => {
   if (updated.some(k => k.startsWith('JELLYFIN_') || k === 'MEDIA_CONTROL_MODE' || k === 'CIDER_TOKEN')) checkMediaConnection();
   if (updated.some(k => k.startsWith('TWITCH_'))) {
     twitchAuthFailed = false;  // clear auth-failure latch so reconnect is allowed with new credentials
-    if (twitchWs) { twitchWs.removeAllListeners(); twitchWs.terminate(); twitchWs = null; }
-    if (twitchKeepaliveTimer) { clearTimeout(twitchKeepaliveTimer); twitchKeepaliveTimer = null; }
+    dropTwitchSocket();
     if (process.env.TWITCH_OAUTH) setTimeout(connectTwitchEventSub, 500);
   }
   if (updated.some(k => ['SEVENTV_ENABLED','BTTV_ENABLED','FFZ_ENABLED'].includes(k))) {
@@ -4089,8 +4071,7 @@ async function handleOAuthCallback(req, res) {
       addLog('system', 'twitch', `OAuth token acquired${username ? ` (${username})` : ''}`);
       broadcast({ event: 'oauth_token', token: oauthToken, username });
       // Reconnect EventSub with the fresh token
-      if (twitchWs) { twitchWs.removeAllListeners(); twitchWs.terminate(); twitchWs = null; }
-      if (twitchKeepaliveTimer) { clearTimeout(twitchKeepaliveTimer); twitchKeepaliveTimer = null; }
+      dropTwitchSocket();
       setTimeout(connectTwitchEventSub, 500);
       res.send(page('✅', 'Authorized!', `Logged in as <strong>${username || 'unknown'}</strong>. You can close this tab.`));
     }
@@ -4184,8 +4165,7 @@ app.post('/api/twitch/disconnect/:which', (req, res) => {
     process.env.TWITCH_OAUTH = '';
     persistSettings();
     // Drop the socket rather than waiting for Twitch to reject the dead token.
-    if (twitchWs) { twitchWs.removeAllListeners(); twitchWs.terminate(); twitchWs = null; }
-    if (twitchKeepaliveTimer) { clearTimeout(twitchKeepaliveTimer); twitchKeepaliveTimer = null; }
+    dropTwitchSocket();
     state.twitch.connected = false;
     broadcast({ event: 'status', service: 'twitch', connected: false, paused: false });
     broadcast({ event: 'twitch_disconnected', which });
