@@ -84,7 +84,8 @@ test('every dashboard panel is a direct child of .main', () => {
   assert.ok(panels.length >= 5, `expected the five panels, found ${panels.join(', ')}`);
   // One panel per sidebar row, so a nav button can never point at nothing.
   const rows = [...html.matchAll(/data-panel="([a-z]+)"/g)].map(m => `tab-${m[1]}`);
-  assert.deepEqual([...panels].sort(), [...rows].sort());
+  // The Overlay editor has no row: it is opened from Settings, which stays lit.
+  assert.deepEqual([...panels].sort(), [...rows, 'tab-editor'].sort());
 });
 
 test('no id is used twice in the dashboard markup', () => {
