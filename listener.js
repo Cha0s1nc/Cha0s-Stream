@@ -126,6 +126,8 @@ const PORT = process.env.LISTENER_PORT || 3000;
 const relayClient = require('./relay-client');
 const { feedSubscriptions, feedEntry, createFeed, REMOVAL_TYPES, removalFor } = require('./stream-events');
 const { withoutRemoved } = require('./public/chat-removal');
+const { MOD_TYPES, OWN_TYPES, holdFor, createHolds } = require('./holds');
+const { createTwitchAccount } = require('./twitch-account');
 const { BROADCASTER_SCOPES } = require('./twitch-scopes');
 const OBS_HOST = process.env.OBS_HOST || 'localhost';
 const OBS_PORT = process.env.OBS_PORT || 4455;
@@ -987,7 +989,34 @@ async function subscribeGuest(id) {
   const { sub, status, message } = await subscribeEventSub(twitchSessionId, 'channel.chat.message',
     condition, '1', { fatal: false });
   if (!sub) return { status, message };
-  return { subIds: [sub.id, ...await subscribeRemovals(condition)] };
+  const subIds = [sub.id, ...await subscribeRemovals(condition), ...await subscribeHolds(id)];
+  await loadUnbanRequests(id);
+  return { subIds };
+}
+
+// Prompts: our own held messages everywhere, the rest where we moderate.
+async function subscribeHolds(id) {
+  const me = state.twitch.broadcasterId;
+  const wanted = [
+    ...OWN_TYPES.map(([type, version]) => [type, version, { broadcaster_user_id: id, user_id: me }]),
+    ...(id === me || account.canModerate(id) ? MOD_TYPES.map(([type, version]) => [type, version, { broadcaster_user_id: id, moderator_user_id: me }]) : []),
+  ];
+  const ids = [];
+  for (const [type, version, condition] of wanted) {
+    const { sub } = await subscribeEventSub(twitchSessionId, type, condition, version, { fatal: false });
+    if (sub) ids.push(sub.id);
+  }
+  return ids;
+}
+
+// Unban requests that were already waiting before we connected.
+async function loadUnbanRequests(id) {
+  if (id !== state.twitch.broadcasterId && !account.canModerate(id)) return;
+  const r = await account.helix('GET', 'moderation/unban_requests',
+    { query: { broadcaster_id: id, moderator_id: state.twitch.broadcasterId, status: 'pending', first: 100 } });
+  for (const req of r.data) {
+    holds.add(holdFor('channel.unban_request.create', { ...req, broadcaster_user_id: id, broadcaster_user_login: req.broadcaster_login }).add);
+  }
 }
 
 // Deletes, timeouts, bans and clears, so those messages leave the screen.
@@ -1012,8 +1041,25 @@ const guests = createGuestChannels({
   irc: ircReader,
   persist: () => { process.env.CHAT_CHANNELS = JSON.stringify(Object.keys(state.twitch.channels)); persistSettings(); },
   changed: channels => broadcast({ event: 'chat_channels', channels }),
+  left: login => holds.removeChannel(login),
   log: (detail, ok) => addLog('system', 'twitch', detail, ok),
 });
+
+// --- Moderation: what the token may do, and what is waiting ---
+const account = createTwitchAccount({
+  fetch: (...args) => fetch(...args),
+  token: () => process.env.TWITCH_OAUTH,
+  clientId: getEffectiveClientId,
+});
+const holds = createHolds({ onChange: list => broadcast({ event: 'chat_holds', holds: list }) });
+setInterval(() => holds.expire(), 15000).unref();
+
+// Which rooms get message buttons, and which features need a new sign-in.
+function chatModInfo() {
+  const home = normalizeLogin(process.env.TWITCH_CHANNEL);
+  return { moderates: [home, ...account.moderatedLogins()].filter(Boolean), missing: account.missing() };
+}
+app.get('/api/chat/mod', (req, res) => res.json({ ...chatModInfo(), holds: holds.list() }));
 
 // Gone everywhere a copy is kept or shown: panes and overlays by broadcast,
 // cached and later history, and the text on any of the feed's lines.
@@ -1025,6 +1071,7 @@ function removeFromChat(removal) {
   if (cached) cached.messages = withoutRemoved(cached.messages, [removal]);
   if (removal.channel === normalizeLogin(process.env.TWITCH_CHANNEL)) feed.scrub(removal.userId);
   broadcast({ event: 'chat_remove', ...removal });
+  if (removal.kind === 'user') holds.removeUser(removal.channel, removal.userId);
 }
 
 // Every way of giving up on a socket goes through here, so a dead session id can
@@ -1104,10 +1151,14 @@ function attachTwitchHandlers(socket) {
             invalidateEmoteCache();
             // Tell all connected clients to re-fetch emotes now that we have the broadcaster ID
             broadcast({ event: 'seventv_ready' });
+            await account.refresh();
+            broadcast({ event: 'chat_mod', ...chatModInfo() });
             await subscribeEventSub(twitchSessionId, 'channel.chat.message', {
               broadcaster_user_id: broadcasterId, user_id: broadcasterId
             });
             await subscribeRemovals({ broadcaster_user_id: broadcasterId, user_id: broadcasterId });
+            await subscribeHolds(broadcasterId);
+            await loadUnbanRequests(broadcasterId);
             // Guest channels we also read. Inside the !wasReconnect guard on
             // purpose — Twitch migrates these itself on session_reconnect.
             guests.seed(process.env.CHAT_CHANNELS);
@@ -1155,6 +1206,10 @@ function attachTwitchHandlers(socket) {
       const removal = removalFor(subType, event, Date.parse(msg.metadata?.message_timestamp) || Date.now());
       if (removal) removeFromChat(removal);
       addFeedEvent(subType, event);
+      const held = holdFor(subType, event);
+      if (held?.add) holds.add(held.add);
+      if (held?.remove) holds.remove(held.remove);
+      if (held?.notice) broadcast({ event: 'chat_notice', ...held.notice });
       if (subType === 'channel.channel_points_custom_reward_redemption.add') {
         const redeemTitle = event?.reward?.title;
         const user = event?.user_name || 'unknown';
@@ -3834,6 +3889,8 @@ wss.on('connection', (ws, req) => {
     devMode: DEV_MODE,
     botUsername: process.env.TWITCH_BOT_USERNAME || '',
     overlayUsage: overlayStates(),
+    chatMod: chatModInfo(),
+    holds: holds.list(),
   }));
 
   // Handle incoming commands from WebSocket clients (e.g. Macro Deck plugin)

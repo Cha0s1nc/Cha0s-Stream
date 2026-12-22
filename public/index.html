@@ -3653,7 +3653,7 @@
       }
     }
 
-    const DEV_OAUTH_SCOPES = 'user:read:chat user:write:chat channel:bot channel:read:redemptions user:read:whispers whispers:read moderator:read:followers bits:read channel:read:subscriptions moderator:read:blocked_terms moderator:read:chat_settings moderator:read:unban_requests moderator:read:banned_users moderator:read:chat_messages moderator:read:warnings moderator:read:moderators moderator:read:vips';
+    const DEV_OAUTH_SCOPES = 'user:read:chat user:write:chat channel:bot channel:read:redemptions user:read:whispers whispers:read moderator:read:followers bits:read channel:read:subscriptions moderator:read:blocked_terms moderator:manage:chat_settings moderator:manage:unban_requests moderator:manage:banned_users moderator:manage:chat_messages moderator:manage:warnings moderator:read:moderators moderator:read:vips moderator:manage:automod moderator:read:suspicious_users moderator:manage:announcements moderator:manage:shoutouts moderator:manage:shield_mode moderator:manage:suspicious_users channel:manage:raids channel:manage:moderators channel:manage:vips channel:edit:commercial channel:manage:broadcast user:manage:chat_color user:manage:whispers user:read:moderated_channels';
 
     async function devTestOAuth() {
       devSetResult('dev-oauth-result', 'Starting server-side OAuth…', null);

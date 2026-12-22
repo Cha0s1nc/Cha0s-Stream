@@ -10,7 +10,7 @@
 const { normalizeLogin, parseChannelList } = require('./chat-channels');
 
 function createGuestChannels(deps) {
-  const { channels, session, homeId, homeLogin, reconnecting, lookupId, subscribe, unsubscribe, irc, persist, changed, log } = deps;
+  const { channels, session, homeId, homeLogin, reconnecting, lookupId, subscribe, unsubscribe, irc, persist, changed, left = () => {}, log } = deps;
   const blank = extra => ({ id: null, subIds: [], error: null, ...extra });
 
   const list = () => Object.entries(channels()).map(([login, v]) => ({
@@ -72,6 +72,7 @@ function createGuestChannels(deps) {
     delete channels()[login];
     persist();
     irc.leave(login);
+    left(login);
     for (const subId of entry.subIds) await unsubscribe(subId);
     announce();
     return { ok: true, login };
