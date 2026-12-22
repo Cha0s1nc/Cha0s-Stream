@@ -6,6 +6,7 @@
   <title>Cha0s Stream</title>
   <link rel="stylesheet" href="/calm-tokens.css" />
   <link rel="stylesheet" href="/chat-pane.css" />
+  <link rel="stylesheet" href="/overlay-editor.css" />
   <style>
     /* Bundled, not Google Fonts: the app runs offline. OFL licenses are next to the files. */
     @font-face { font-family: 'Inter'; src: url('/fonts/Inter-400.ttf') format('truetype'); font-weight: 400; font-display: swap; }
@@ -652,7 +653,7 @@
         <button type="button" class="nav-item" id="nav-item-dev" data-panel="dev" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg><span class="nav-label">Dev</span></button>
       </div>
       <div class="side-heading np-heading"><span>Now playing</span><button type="button" class="mode-val" id="mode-val" data-tip="Switch to the next player">Jellyfin</button></div>
-      <div class="np-card"><img class="np-art" id="np-art" alt="" hidden><div class="np-text"><div id="np-track">Nothing playing</div><div id="np-sub" hidden></div></div></div>
+      <div class="np-card"><img class="np-art" id="side-np-art" alt="" hidden><div class="np-text"><div id="np-track">Nothing playing</div><div id="np-sub" hidden></div></div></div>
       <div class="side-heading">Connections</div>
       <button type="button" class="conn-row" id="obs-item" data-tip="Reconnect OBS" onclick="reconnectService('obs')"><span class="dot off" id="obs-dot"></span>OBS<span class="conn-state" id="obs-state">Not connected</span></button>
       <button type="button" class="conn-row" id="media-item" data-tip="Recheck media player" onclick="reconnectService('media')"><span class="dot off" id="media-dot"></span>Media<span class="conn-state" id="media-state">Not connected</span></button>
@@ -818,6 +819,35 @@
           <div id="plugin-list"><div class="empty-state">No plugins installed.</div></div>
         </div>
       </div>
+      <div class="panel-view" id="tab-editor">
+<div class="oe-head"><h1 class="page-title">Overlay editor</h1><button type="button" class="link-btn" id="oe-back">Back to Overlays</button></div>
+<div class="oe-bar"><div class="chips" role="group" aria-label="Overlay"><button type="button" class="seg-btn" data-oetab="events" aria-pressed="false">Events</button><button type="button" class="seg-btn" data-oetab="chat" aria-pressed="false">Chat</button><button type="button" class="seg-btn" data-oetab="nowplaying" aria-pressed="false">Now Playing</button></div><span>Combined uses the Events and Chat styles.</span><div class="oe-status" id="oe-status" role="status"><span class="dot" aria-hidden="true"></span><span></span></div><button type="button" class="link-btn" id="oe-retry" hidden>Try again</button></div>
+<div class="oe-body">
+<div class="oe-main">
+<div class="oe-title"><h2 class="caps">Preview</h2><span>Sample scene, 1920 × 1080</span></div>
+<div class="oe-scene" id="oe-scene"><iframe id="oe-frame" title="Overlay preview" tabindex="-1"></iframe><button type="button" class="oe-anchor" data-oeanchor="top-left" data-oetabs="events" data-pos="top-left" aria-label="Top left" aria-pressed="false"></button><button type="button" class="oe-anchor" data-oeanchor="top-right" data-oetabs="events" data-pos="top-right" aria-label="Top right" aria-pressed="false"></button><button type="button" class="oe-anchor" data-oeanchor="bottom-left" data-oetabs="events nowplaying" data-pos="bottom-left" aria-label="Bottom left" aria-pressed="false"></button><button type="button" class="oe-anchor" data-oeanchor="bottom-right" data-oetabs="events nowplaying" data-pos="bottom-right" aria-label="Bottom right" aria-pressed="false"></button><button type="button" class="oe-anchor" data-oeanchor="left" data-oetabs="chat" data-pos="mid-left" aria-label="Left side" aria-pressed="false"></button><button type="button" class="oe-anchor" data-oeanchor="right" data-oetabs="chat" data-pos="mid-right" aria-label="Right side" aria-pressed="false"></button><button type="button" class="oe-anchor" data-oeanchor="left" data-oetabs="nowplaying" data-pos="top-left" aria-label="Top left" aria-pressed="false"></button><button type="button" class="oe-anchor" data-oeanchor="right" data-oetabs="nowplaying" data-pos="top-right" aria-label="Top right" aria-pressed="false"></button><button type="button" class="oe-anchor" data-oeanchor="center" data-oetabs="nowplaying" data-pos="center" aria-label="Center" aria-pressed="false"></button></div>
+<p class="set-hint" id="oe-hint"></p>
+<div data-oefor="events"><h2 class="caps">Test in the preview</h2><div class="oe-tests"><div class="chips" role="group" aria-label="Test an alert in the preview"><button type="button" class="seg-btn" data-oetest="follow" aria-pressed="false">Follow</button><button type="button" class="seg-btn" data-oetest="cheer" aria-pressed="false">Cheer</button><button type="button" class="seg-btn" data-oetest="sub" aria-pressed="false">Sub</button><button type="button" class="seg-btn" data-oetest="resub" aria-pressed="false">Resub</button><button type="button" class="seg-btn" data-oetest="giftsub" aria-pressed="false">Gift sub</button></div><button type="button" class="btn btn-secondary" id="oe-send">Send to OBS too</button></div><p class="set-hint">Preview tests stay in this window. Send to OBS too shows the selected alert on stream and plays its sound.</p></div>
+<div data-oefor="chat"><h2 class="caps">Test in the preview</h2><div class="chips" role="group" aria-label="Test a message in the preview"><button type="button" class="seg-btn" data-oechat="plain" aria-pressed="false">A message</button><button type="button" class="seg-btn" data-oechat="emotes" aria-pressed="false">With emotes</button><button type="button" class="seg-btn" data-oechat="mod" aria-pressed="false">From a mod</button><button type="button" class="seg-btn" data-oechat="long" aria-pressed="false">A long one</button></div><p class="set-hint">Test messages only show in this preview. Live chat keeps arriving until you send a sample.</p></div>
+<div data-oefor="nowplaying"><h2 class="caps">Preview with</h2><div class="chips" role="group" aria-label="Preview with"><button type="button" class="seg-btn" data-oenp="live" aria-pressed="false">What's playing now</button><button type="button" class="seg-btn" data-oenp="none" aria-pressed="false">Nothing playing</button></div><h2 class="caps">OBS source URL</h2><div class="oe-url"><input class="setting-input" id="oe-url" type="text" readonly aria-label="Now Playing OBS source URL"><button type="button" class="btn btn-primary" id="oe-copy">Copy URL</button></div></div>
+<p class="set-hint" id="oe-note" role="status"></p>
+</div>
+<div class="oe-side">
+<div class="oe-sec" data-oefor="events"><h2 class="caps">Layout</h2><div class="setting-desc">Slides in from</div><div class="chips" role="group" aria-label="Slides in from"><button type="button" class="seg-btn" data-oeanim="slide-left" aria-pressed="false">Left</button><button type="button" class="seg-btn" data-oeanim="slide-right" aria-pressed="false">Right</button><button type="button" class="seg-btn" data-oeanim="slide-up" aria-pressed="false">Below</button><button type="button" class="seg-btn" data-oeanim="fade" aria-pressed="false">Fade in</button></div><div class="oe-nums"><label for="oe-duration">Show for (s)<input class="setting-input" id="oe-duration" type="number"></label><label for="oe-maxVisible">At most on screen<input class="setting-input" id="oe-maxVisible" type="number"></label></div></div>
+<div class="oe-sec" data-oefor="events"><h2 class="caps">Alert types</h2><div id="oe-types"></div></div>
+<div class="oe-sec" data-oefor="events"><div class="oe-row"><h2 class="caps">Custom CSS</h2><button type="button" class="link-btn" data-oeimport="alerts">Import .css</button></div><textarea class="setting-input css-textarea" id="oe-alert-css" aria-label="Alert custom CSS" spellcheck="false"></textarea><p class="set-hint">Targets .alert, .alert-follow to .alert-giftsub, .alert-icon, .alert-body, .alert-label, .alert-main, .alert-message and .alert.leaving.</p></div>
+<div class="oe-sec" data-oefor="chat"><h2 class="caps">Source</h2><div class="oe-nums"><label for="oe-channel">Channel<input class="setting-input" id="oe-channel" type="text" autocomplete="off" spellcheck="false"></label></div><p class="set-hint">Blank follows your own channel.</p></div>
+<div class="oe-sec" data-oefor="chat"><h2 class="caps">Messages</h2><div class="oe-nums"><label for="oe-maxMessages">At most<input class="setting-input" id="oe-maxMessages" type="number"></label><label for="oe-lifetime">Stay for (s)<input class="setting-input" id="oe-lifetime" type="number"></label><label for="oe-fontSize">Font (px)<input class="setting-input" id="oe-fontSize" type="number"></label></div><div class="setting-desc">Background, and its opacity %</div><div class="oe-bg"><input type="color" class="color-swatch" id="oe-bgColor" aria-label="Background color"><input class="setting-input" id="oe-bgHex" type="text" aria-label="Background color, hex" spellcheck="false"><input class="setting-input" id="oe-bgOpacity" type="number" aria-label="Background opacity, percent"></div></div>
+<div class="oe-sec" data-oefor="chat"><h2 class="caps">Show</h2><div class="oe-row"><label class="setting-name" for="oe-showBadges">Badges</label><label class="toggle"><input type="checkbox" id="oe-showBadges"><span class="toggle-track"></span></label></div><div class="oe-row"><label class="setting-name" for="oe-showTimestamps">Timestamps</label><label class="toggle"><input type="checkbox" id="oe-showTimestamps"><span class="toggle-track"></span></label></div><p class="set-hint">Emotes come from 7TV, BTTV and FFZ in Connections.</p></div>
+<div class="oe-sec" data-oefor="chat"><div class="oe-row"><h2 class="caps">Custom CSS</h2><button type="button" class="link-btn" data-oeimport="chat">Import .css</button></div><textarea class="setting-input css-textarea" id="oe-chat-css" aria-label="Chat custom CSS" spellcheck="false"></textarea><p class="set-hint">Targets .chat-msg, .chat-name, .chat-text, .chat-badges, .chat-badge, .chat-emote, .chat-ts, .chat-colon and .chat-source-tag.</p></div>
+<div class="oe-sec" data-oefor="nowplaying"><h2 class="caps">Layout</h2><div class="chips" role="group" aria-label="Theme"><button type="button" class="seg-btn" data-oetheme="card" aria-pressed="false">Card</button><button type="button" class="seg-btn" data-oetheme="minimal" aria-pressed="false">Minimal</button><button type="button" class="seg-btn" data-oetheme="label" aria-pressed="false">Label</button><button type="button" class="seg-btn" data-oetheme="vinyl" aria-pressed="false">Vinyl</button><button type="button" class="seg-btn" data-oetheme="banner" aria-pressed="false">Banner</button><button type="button" class="seg-btn" data-oetheme="frosted" aria-pressed="false">Frosted</button><button type="button" class="seg-btn" data-oetheme="edge" aria-pressed="false">Edge</button></div><div class="oe-row"><div><label class="setting-name" for="oe-auto">Accent from the album art</label></div><div class="set-ctl"><label class="toggle"><input type="checkbox" id="oe-auto"><span class="toggle-track"></span></label><input type="color" class="color-swatch" id="oe-accent" value="#7c3aed" aria-label="Accent color"></div></div></div>
+<div class="oe-sec" data-oefor="nowplaying"><h2 class="caps">Size in px</h2><div class="oe-nums"><label for="oe-width">Width<input class="setting-input" id="oe-width" type="number"></label><label for="oe-size">Text<input class="setting-input" id="oe-size" type="number"></label><label for="oe-radius">Corners<input class="setting-input" id="oe-radius" type="number"></label></div></div>
+<div class="oe-sec" data-oefor="nowplaying"><h2 class="caps">Show</h2><div class="oe-row"><label class="setting-name" for="oe-art">Album art</label><label class="toggle"><input type="checkbox" id="oe-art"><span class="toggle-track"></span></label></div><div class="oe-row"><label class="setting-name" for="oe-album">Album name</label><label class="toggle"><input type="checkbox" id="oe-album"><span class="toggle-track"></span></label></div><div class="oe-row"><label class="setting-name" for="oe-req">Requested by</label><label class="toggle"><input type="checkbox" id="oe-req"><span class="toggle-track"></span></label></div><div class="oe-row"><label class="setting-name" for="oe-bar">Progress bar</label><label class="toggle"><input type="checkbox" id="oe-bar"><span class="toggle-track"></span></label></div><div class="oe-row"><label class="setting-name" for="oe-times">Times</label><label class="toggle"><input type="checkbox" id="oe-times"><span class="toggle-track"></span></label></div><div class="oe-row"><label class="setting-name" for="oe-stay">Stay up when stopped</label><label class="toggle"><input type="checkbox" id="oe-stay"><span class="toggle-track"></span></label></div><p class="set-hint">Requested by shows only on requested tracks. The bar never shows in OS media keys mode.</p></div>
+<div class="oe-sec" data-oefor="nowplaying"><h2 class="caps">Custom CSS</h2><p class="set-hint">Not built yet. For now only OBS's own Custom CSS field styles this overlay.</p></div>
+<input type="file" id="oe-css-file" accept=".css,text/css" hidden>
+</div>
+</div>
+      </div>
       <div class="panel-view" id="tab-settings">
         <div class="set-shell">
           <nav class="set-list card" aria-label="Settings categories">
@@ -873,9 +903,9 @@
 <div class="set-group" data-cat="overlays">
 <p class="set-hint">Each overlay is its own browser source. Copy its URL into OBS, and select one to style it. The switches on these cards apply right away.</p>
 <div class="ov-grid">
-<div class="ov-card" id="ov-card-events"><div class="ov-top"><button type="button" class="ov-pick" data-goov="events" aria-pressed="false"><span class="ov-name">Events</span></button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-events" aria-label="Serve the Events overlay" onchange="setOverlayEnabled('events', this.checked)" /><span class="toggle-track"></span></label></div><span class="ov-state" id="ov-state-events"></span><p class="setting-desc">Follows, cheers, subs, resubs and gift subs</p><code id="overlay-alerts-url" class="ov-url-src">loading…</code><button type="button" class="link-btn" onclick="copyUrl('overlay-alerts-url')" aria-label="Copy Events overlay URL">Copy URL</button></div>
-<div class="ov-card" id="ov-card-chat"><div class="ov-top"><button type="button" class="ov-pick" data-goov="chat" aria-pressed="false"><span class="ov-name">Chat</span></button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-chat" aria-label="Serve the Chat overlay" onchange="setOverlayEnabled('chat', this.checked)" /><span class="toggle-track"></span></label></div><span class="ov-state" id="ov-state-chat"></span><p class="setting-desc">Chat messages on stream</p><code id="overlay-chat-url" class="ov-url-src">loading…</code><button type="button" class="link-btn" onclick="copyUrl('overlay-chat-url')" aria-label="Copy Chat overlay URL">Copy URL</button></div>
-<div class="ov-card" id="ov-card-nowplaying"><div class="ov-top"><button type="button" class="ov-pick" data-goov="nowplaying" aria-pressed="false"><span class="ov-name">Now Playing</span></button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-nowplaying" aria-label="Serve the Now Playing overlay" onchange="setOverlayEnabled('nowplaying', this.checked)" /><span class="toggle-track"></span></label></div><span class="ov-state" id="ov-state-nowplaying"></span><p class="setting-desc">The current track, from whichever media mode is active</p><code id="overlay-np-url" class="ov-url-src">loading…</code><button type="button" class="link-btn" onclick="copyUrl('overlay-np-url')" aria-label="Copy Now Playing overlay URL">Copy URL</button></div>
+<div class="ov-card" id="ov-card-events"><div class="ov-top"><button type="button" class="ov-pick" data-goov="events" aria-pressed="false"><span class="ov-name">Events</span></button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-events" aria-label="Serve the Events overlay" onchange="setOverlayEnabled('events', this.checked)" /><span class="toggle-track"></span></label></div><span class="ov-state" id="ov-state-events"></span><p class="setting-desc">Follows, cheers, subs, resubs and gift subs</p><code id="overlay-alerts-url" class="ov-url-src">loading…</code><div class="set-ctl"><button type="button" class="link-btn" data-openedit="events" aria-label="Open editor for Events">Open editor</button><button type="button" class="link-btn" onclick="copyUrl('overlay-alerts-url')" aria-label="Copy Events overlay URL">Copy URL</button></div></div>
+<div class="ov-card" id="ov-card-chat"><div class="ov-top"><button type="button" class="ov-pick" data-goov="chat" aria-pressed="false"><span class="ov-name">Chat</span></button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-chat" aria-label="Serve the Chat overlay" onchange="setOverlayEnabled('chat', this.checked)" /><span class="toggle-track"></span></label></div><span class="ov-state" id="ov-state-chat"></span><p class="setting-desc">Chat messages on stream</p><code id="overlay-chat-url" class="ov-url-src">loading…</code><div class="set-ctl"><button type="button" class="link-btn" data-openedit="chat" aria-label="Open editor for Chat">Open editor</button><button type="button" class="link-btn" onclick="copyUrl('overlay-chat-url')" aria-label="Copy Chat overlay URL">Copy URL</button></div></div>
+<div class="ov-card" id="ov-card-nowplaying"><div class="ov-top"><button type="button" class="ov-pick" data-goov="nowplaying" aria-pressed="false"><span class="ov-name">Now Playing</span></button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-nowplaying" aria-label="Serve the Now Playing overlay" onchange="setOverlayEnabled('nowplaying', this.checked)" /><span class="toggle-track"></span></label></div><span class="ov-state" id="ov-state-nowplaying"></span><p class="setting-desc">The current track, from whichever media mode is active</p><code id="overlay-np-url" class="ov-url-src">loading…</code><div class="set-ctl"><button type="button" class="link-btn" data-openedit="nowplaying" aria-label="Open editor for Now Playing">Open editor</button><button type="button" class="link-btn" onclick="copyUrl('overlay-np-url')" aria-label="Copy Now Playing overlay URL">Copy URL</button></div></div>
 <div class="ov-card" id="ov-card-combined"><div class="ov-top"><span class="ov-pick ov-name">Combined source</span></div><span class="ov-state" id="ov-state-combined"></span><p class="setting-desc">Events and chat in one browser source, if you would rather not add two</p><code id="overlay-browser-url" class="ov-url-src">loading…</code><button type="button" class="link-btn" onclick="copyOverlayUrl()" aria-label="Copy Combined source overlay URL">Copy URL</button></div>
 </div>
 <div id="overlay-alerts-settings"><h2 class="set-sect caps">Events overlay</h2><p class="set-note" data-ovnote="events" hidden>Events is not in OBS yet. Copy its URL into a browser source.</p><div class="setting-row"><div class="setting-label"><div class="setting-name">Delivery method</div><div class="setting-desc">How alerts fire on stream.</div></div><div class="chips" role="group" aria-label="Delivery method"><button type="button" class="seg-btn" data-alertmode="disabled" id="alertmode-disabled" aria-pressed="false">Off</button><button type="button" class="seg-btn active" data-alertmode="browser_source" id="alertmode-browser_source" aria-pressed="true">Browser source</button><button type="button" class="seg-btn" data-alertmode="obs_websocket" id="alertmode-obs_websocket" aria-pressed="false">OBS source</button><button type="button" class="seg-btn" data-alertmode="both" id="alertmode-both" aria-pressed="false">Both</button></div></div><div class="setting-row set-sub" id="alert-obs-source-row"><div class="setting-label"><label class="setting-name" for="cfg-alert-obs-source">OBS source name</label><div class="setting-desc">Exact name of an OBS source to flash on alert.</div></div><input class="setting-input" id="cfg-alert-obs-source" type="text" placeholder="My Alert Source" /></div><div class="setting-row set-sub" id="alert-obs-duration-row"><div class="setting-label"><label class="setting-name" for="cfg-alert-duration">Alert duration (ms)</label><div class="setting-desc">How long the OBS source stays visible.</div></div><input class="setting-input" id="cfg-alert-duration" type="text" placeholder="5000" inputmode="numeric" /></div>
@@ -885,9 +915,9 @@
 <div class="alert-type"><span class="alert-dot" id="alert-type-resub-dot" style="background:#0ee5ff" aria-hidden="true"></span><span class="setting-name">Resub</span><span class="alert-preview" id="alert-type-resub-preview"></span><button type="button" class="link-btn" data-disclose="alert-type-resub-edit" aria-expanded="false" aria-controls="alert-type-resub-edit" aria-label="Edit Resub alert">Edit</button><label class="toggle"><input type="checkbox" id="alert-type-resub-enabled" aria-label="Resub alerts" checked /><span class="toggle-track"></span></label><div class="alert-edit" id="alert-type-resub-edit" hidden><input type="color" class="color-swatch" id="alert-type-resub-color" value="#0ee5ff" aria-label="Resub color" /><input class="setting-input" id="alert-type-resub-message" type="text" value="{user} resubbed for {months} months! ({tier})" aria-label="Resub message" /><input class="setting-input" id="alert-type-resub-sound" type="text" placeholder="Sound (optional)" aria-label="Resub sound" /><button type="button" class="btn btn-secondary btn-sm" onclick="alertSoundUpload('resub')" aria-label="Upload a sound for Resub alerts">Upload</button><p class="setting-desc">Variables: {user} {tier} {months} {message}</p></div></div>
 <div class="alert-type"><span class="alert-dot" id="alert-type-giftsub-dot" style="background:#ff9f0a" aria-hidden="true"></span><span class="setting-name">Gift sub</span><span class="alert-preview" id="alert-type-giftsub-preview"></span><button type="button" class="link-btn" data-disclose="alert-type-giftsub-edit" aria-expanded="false" aria-controls="alert-type-giftsub-edit" aria-label="Edit Gift sub alert">Edit</button><label class="toggle"><input type="checkbox" id="alert-type-giftsub-enabled" aria-label="Gift sub alerts" checked /><span class="toggle-track"></span></label><div class="alert-edit" id="alert-type-giftsub-edit" hidden><input type="color" class="color-swatch" id="alert-type-giftsub-color" value="#ff9f0a" aria-label="Gift sub color" /><input class="setting-input" id="alert-type-giftsub-message" type="text" value="{user} gifted {count} subs! ({tier})" aria-label="Gift sub message" /><input class="setting-input" id="alert-type-giftsub-sound" type="text" placeholder="Sound (optional)" aria-label="Gift sub sound" /><button type="button" class="btn btn-secondary btn-sm" onclick="alertSoundUpload('giftsub')" aria-label="Upload a sound for Gift sub alerts">Upload</button><p class="setting-desc">Variables: {user} {count} {tier}</p></div></div>
 <h2 class="set-sect caps">Alert appearance</h2><div class="setting-row"><div class="setting-label"><div class="setting-name">Position</div><div class="setting-desc">Which corner alerts stack from.</div></div><div class="chips" role="group" aria-label="Alert position"><button type="button" class="seg-btn active" data-alertpos="bottom-left" aria-pressed="true">Bottom left</button><button type="button" class="seg-btn" data-alertpos="bottom-right" aria-pressed="false">Bottom right</button><button type="button" class="seg-btn" data-alertpos="top-left" aria-pressed="false">Top left</button><button type="button" class="seg-btn" data-alertpos="top-right" aria-pressed="false">Top right</button></div></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Animation</div><div class="setting-desc">How alerts enter and exit.</div></div><div class="chips" role="group" aria-label="Alert animation"><button type="button" class="seg-btn active" data-alertanim="slide-left" aria-pressed="true">Slide left</button><button type="button" class="seg-btn" data-alertanim="slide-right" aria-pressed="false">Slide right</button><button type="button" class="seg-btn" data-alertanim="slide-up" aria-pressed="false">Slide up</button><button type="button" class="seg-btn" data-alertanim="fade" aria-pressed="false">Fade</button></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-alert-display-duration">Display duration (ms)</label><div class="setting-desc">How long each alert stays on screen.</div></div><input class="setting-input" id="cfg-alert-display-duration" type="text" placeholder="6000" inputmode="numeric" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-alert-max-visible">Max visible</label><div class="setting-desc">Most alerts shown at once.</div></div><input class="setting-input" id="cfg-alert-max-visible" type="text" placeholder="4" inputmode="numeric" /></div>
-<div class="setting-row"><div class="setting-label"><div class="setting-name">Custom CSS</div><div class="setting-desc">Override any alert style.</div></div><button type="button" class="link-btn" id="css-body-btn" data-disclose="css-body" aria-expanded="false" aria-controls="css-body">Edit CSS</button></div><div class="css-body" id="css-body" hidden><p class="set-hint">Paste CSS from the <a href="https://chaosinc.xyz/github/projects/cha0s-stream/overlay-editor" target="_blank">Overlay Editor</a> or import a .css file.</p><button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('css-file-input').click()">Import .css</button><input type="file" id="css-file-input" accept=".css,text/css" hidden onchange="importCSSFile(this)"><textarea class="setting-input css-textarea" id="cfg-alert-custom-css" aria-label="Alert custom CSS" placeholder="/* e.g: .alert { border-radius: 0; } */"></textarea><p class="set-hint">Available: .alert .alert-follow .alert-cheer .alert-sub .alert-resub .alert-giftsub<br>Inner: .alert-icon .alert-label .alert-main. Color var: --alert-color</p></div>
+<div class="setting-row"><div class="setting-label"><div class="setting-name">Custom CSS</div><div class="setting-desc">Override any alert style.</div></div><button type="button" class="link-btn" id="css-body-btn" data-disclose="css-body" aria-expanded="false" aria-controls="css-body">Edit CSS</button></div><div class="css-body" id="css-body" hidden><p class="set-hint">Write CSS here or import a .css file. <button type="button" class="link-btn" data-openedit="events">Open the editor</button> to see it as you type.</p><button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('css-file-input').click()">Import .css</button><input type="file" id="css-file-input" accept=".css,text/css" hidden onchange="importCSSFile(this)"><textarea class="setting-input css-textarea" id="cfg-alert-custom-css" aria-label="Alert custom CSS" placeholder="/* e.g: .alert { border-radius: 0; } */"></textarea><p class="set-hint">Available: .alert .alert-follow .alert-cheer .alert-sub .alert-resub .alert-giftsub<br>Inner: .alert-icon .alert-body .alert-label .alert-main .alert-message. Color var: --alert-color</p></div>
 </div>
-<div id="overlay-chat-settings" style="display:none"><h2 class="set-sect caps">Chat overlay</h2><p class="set-note" data-ovnote="chat" hidden>Chat is not in OBS yet. Copy its URL into a browser source.</p><div class="setting-row"><div class="setting-label"><div class="setting-name">Position</div><div class="setting-desc">Which side chat messages appear on.</div></div><div class="seg-control" role="group" aria-label="Chat position"><button type="button" class="seg-btn active" data-chatpos="left" aria-pressed="true">Left</button><button type="button" class="seg-btn" data-chatpos="right" aria-pressed="false">Right</button></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-max">Max messages</label><div class="setting-desc">Most chat lines visible at once.</div></div><input class="setting-input" id="cfg-chat-max" type="number" placeholder="8" min="2" max="20" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-lifetime">Message lifetime (s)</label><div class="setting-desc">Seconds before a message fades out.</div></div><input class="setting-input" id="cfg-chat-lifetime" type="number" placeholder="30" min="5" max="300" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-fontsize">Font size (px)</label></div><input class="setting-input" id="cfg-chat-fontsize" type="number" placeholder="15" min="10" max="28" /></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Background</div><div class="setting-desc">Color and opacity % behind each message.</div></div><div class="set-ctl"><input type="color" class="color-swatch" id="cfg-chat-bg-color" value="#000000" aria-label="Background color" /><input class="setting-input set-num" id="cfg-chat-bg-opacity" type="number" min="0" max="100" placeholder="75" aria-label="Background opacity, percent" /></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-badges">Show badges</label><div class="setting-desc">Display mod, sub and VIP badge pills.</div></div><label class="toggle"><input type="checkbox" id="cfg-chat-badges" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-timestamps">Show timestamps</label><div class="setting-desc">Puts the send time on each message.</div></div><label class="toggle"><input type="checkbox" id="cfg-chat-timestamps" /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Custom CSS</div><div class="setting-desc">Paste from the Overlay Editor, Chat tab.</div></div><button type="button" class="link-btn" id="chat-css-body-btn" data-disclose="chat-css-body" aria-expanded="false" aria-controls="chat-css-body">Edit CSS</button></div><div class="css-body" id="chat-css-body" hidden><p class="set-hint">From <a href="https://chaosinc.xyz/github/projects/cha0s-stream/overlay-editor" target="_blank">Overlay Editor, Chat tab</a></p><textarea class="setting-input css-textarea" id="cfg-chat-custom-css" aria-label="Chat custom CSS" placeholder="/* .chat-msg { } .chat-name { } */"></textarea><p class="set-hint">body · .chat-msg · .chat-name · .chat-text · .chat-badge · .chat-badges · .chat-ts</p></div><div class="set-savebar"><p class="set-hint">The overlay channel is set from the Chat page.</p><span class="save-status" id="chat-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" onclick="saveChatConfig()">Save chat settings</button></div></div>
+<div id="overlay-chat-settings" style="display:none"><h2 class="set-sect caps">Chat overlay</h2><p class="set-note" data-ovnote="chat" hidden>Chat is not in OBS yet. Copy its URL into a browser source.</p><div class="setting-row"><div class="setting-label"><div class="setting-name">Position</div><div class="setting-desc">Which side chat messages appear on.</div></div><div class="seg-control" role="group" aria-label="Chat position"><button type="button" class="seg-btn active" data-chatpos="left" aria-pressed="true">Left</button><button type="button" class="seg-btn" data-chatpos="right" aria-pressed="false">Right</button></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-max">Max messages</label><div class="setting-desc">Most chat lines visible at once.</div></div><input class="setting-input" id="cfg-chat-max" type="number" placeholder="8" min="2" max="20" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-lifetime">Message lifetime (s)</label><div class="setting-desc">Seconds before a message fades out.</div></div><input class="setting-input" id="cfg-chat-lifetime" type="number" placeholder="30" min="5" max="300" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-fontsize">Font size (px)</label></div><input class="setting-input" id="cfg-chat-fontsize" type="number" placeholder="15" min="10" max="28" /></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Background</div><div class="setting-desc">Color and opacity % behind each message.</div></div><div class="set-ctl"><input type="color" class="color-swatch" id="cfg-chat-bg-color" value="#000000" aria-label="Background color" /><input class="setting-input set-num" id="cfg-chat-bg-opacity" type="number" min="0" max="100" placeholder="75" aria-label="Background opacity, percent" /></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-badges">Show badges</label><div class="setting-desc">Display mod, sub and VIP badge pills.</div></div><label class="toggle"><input type="checkbox" id="cfg-chat-badges" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-timestamps">Show timestamps</label><div class="setting-desc">Puts the send time on each message.</div></div><label class="toggle"><input type="checkbox" id="cfg-chat-timestamps" /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Custom CSS</div><div class="setting-desc">Override any chat style.</div></div><button type="button" class="link-btn" id="chat-css-body-btn" data-disclose="chat-css-body" aria-expanded="false" aria-controls="chat-css-body">Edit CSS</button></div><div class="css-body" id="chat-css-body" hidden><p class="set-hint"><button type="button" class="link-btn" data-openedit="chat">Open the editor</button> to see it as you type.</p><textarea class="setting-input css-textarea" id="cfg-chat-custom-css" aria-label="Chat custom CSS" placeholder="/* .chat-msg { } .chat-name { } */"></textarea><p class="set-hint">body · .chat-msg · .chat-name · .chat-text · .chat-badge · .chat-badges · .chat-ts</p></div><div class="set-savebar"><p class="set-hint">The overlay channel is set from the Chat page or the editor.</p><span class="save-status" id="chat-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" onclick="saveChatConfig()">Save chat settings</button></div></div>
 <div id="overlay-np-settings" style="display:none"><h2 class="set-sect caps">Now Playing overlay</h2><p class="set-note" data-ovnote="nowplaying" hidden>Now Playing is not in OBS yet. Copy its URL into a browser source.</p><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-theme">Layout</label><div class="setting-desc">Each lays the card out differently, not just a recolor.</div></div><select class="setting-input" id="np-theme" data-chips><option value="card">Card</option><option value="minimal">Minimal</option><option value="label">Label</option><option value="vinyl">Vinyl</option><option value="banner">Banner</option><option value="frosted">Frosted</option><option value="edge">Edge</option></select></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Accent color</div><div class="setting-desc">Auto picks a color from the album art each track.</div></div><div class="set-ctl"><label class="set-inline" for="np-accent-auto">Auto</label><label class="toggle"><input type="checkbox" id="np-accent-auto" checked /><span class="toggle-track"></span></label><input type="color" class="color-swatch" id="np-accent" value="#7c3aed" aria-label="Accent color" /></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-align">Position</label><div class="setting-desc">Where the card sits inside the browser source.</div></div><select class="setting-input" id="np-align" data-chips><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option><option value="left">Top left</option><option value="right">Top right</option><option value="center">Center</option></select></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-width">Width (px)</label></div><input class="setting-input" id="np-width" type="number" placeholder="440" min="180" max="1200" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-size">Text size (px)</label><div class="setting-desc">Everything else scales off this.</div></div><input class="setting-input" id="np-size" type="number" placeholder="15" min="9" max="48" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-radius">Corner radius (px)</label></div><input class="setting-input" id="np-radius" type="number" placeholder="14" min="0" max="60" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-art">Album art</label><div class="setting-desc">Off leaves a text-only card, which is a lot narrower.</div></div><label class="toggle"><input type="checkbox" id="np-art" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-album">Album name</label><div class="setting-desc">The album line under the artist.</div></div><label class="toggle"><input type="checkbox" id="np-album" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-req">Requested by</label><div class="setting-desc">Credits the viewer whose request this track was. Hidden on anything nobody requested.</div></div><label class="toggle"><input type="checkbox" id="np-req" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-bar">Progress bar</label><div class="setting-desc">Needs a track length, so OS media keys never show one.</div></div><label class="toggle"><input type="checkbox" id="np-bar" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-times">Times</label><div class="setting-desc">Elapsed and remaining either side of the bar.</div></div><label class="toggle"><input type="checkbox" id="np-times" checked /><span class="toggle-track"></span></label></div><div class="np-preview-wrap"><iframe class="np-preview" id="np-preview" title="Now Playing preview"></iframe></div><div class="set-savebar"><p class="set-hint">These settings are part of the overlay URL. Copy it again (or refresh the source) after saving.</p><span class="save-status" id="np-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" onclick="saveNowPlayingConfig()">Save Now Playing settings</button></div></div></div>
 <div class="set-group" id="sounds-group" data-cat="audio"><h2 class="set-sect caps">Text to speech</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-enabled">Enable TTS</label><div class="setting-desc">Off silences all TTS, whatever the settings below say.</div></div><div class="set-ctl"><button type="button" class="btn btn-secondary btn-sm" id="btn-tts-test" onclick="testTTS()">Test</button><label class="toggle"><input type="checkbox" id="cfg-tts-enabled" onchange="updateTTSUI()" /><span class="toggle-track"></span></label></div></div><div id="tts-settings-body"><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-voice">Voice</label><div class="setting-desc">OS voice name. Mac: <code>Samantha</code>, <code>Alex</code>. Windows: <code>Microsoft David Desktop</code>. Leave blank for the system default.</div></div><input class="setting-input" id="cfg-tts-voice" type="text" placeholder="System default" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-rate">Rate</label><div class="setting-desc">Words per minute. About 150 is normal. Leave blank for the default.</div></div><input class="setting-input" id="cfg-tts-rate" type="number" placeholder="150" min="50" max="500" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-enabled">Read chat messages</label><div class="setting-desc">Speak messages from chat aloud.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-chat-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-permission">Minimum permission</label><div class="setting-desc">Only read viewers at or above this level.</div></div><select class="setting-input" id="cfg-tts-chat-permission"><option value="everyone">Everyone</option><option value="subscriber">Subscribers+</option><option value="vip">VIPs+</option><option value="moderator">Moderators+</option><option value="lead_moderator">Lead Mods+</option><option value="broadcaster">Broadcaster only</option></select></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-say-name">Say username</label><div class="setting-desc">Start each message with "[name] says:".</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-chat-say-name" checked /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-max-length">Max message length</label><div class="setting-desc">Longer messages are cut off (characters). Default 200.</div></div><input class="setting-input" id="cfg-tts-chat-max-length" type="number" placeholder="200" min="10" max="1000" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-bits-threshold">Cheer threshold</label><div class="setting-desc">Reads cheer messages of at least this many bits. 0 is off.</div></div><input class="setting-input" id="cfg-tts-bits-threshold" type="number" placeholder="0" min="0" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-redemptions-enabled">Read redemptions</label><div class="setting-desc">Speak channel point redemption text aloud.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-redemptions-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-redemption-names">Redemption names</label><div class="setting-desc">Comma-separated reward names, such as <code>TTS, Shoutout</code>. Blank reads every redemption with text.</div></div><input class="setting-input" id="cfg-tts-redemption-names" type="text" placeholder="All redemptions with input" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-alerts-enabled">Speak alerts</label><div class="setting-desc">Announce follows, subs, cheers and so on.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-alerts-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-alert-types">Alert types</label><div class="setting-desc">Comma-separated: <code>follow, cheer, sub, resub, giftsub</code></div></div><input class="setting-input" id="cfg-tts-alert-types" type="text" placeholder="follow,cheer,sub,resub,giftsub" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-ignore-users">Never read these users</label><div class="setting-desc">Comma-separated logins TTS skips entirely. Common bots (Nightbot, StreamElements, Moobot, Fossabot and friends) and this app's own bot account are always skipped. <strong>Add Cha0s Guard's bot account here</strong>, or it reads back replies to commands this app just ran.</div></div><input class="setting-input" id="cfg-tts-ignore-users" type="text" placeholder="somebot, anotherbot" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-name-aliases">Name pronunciations</label><div class="setting-desc">Comma-separated <code>login=spoken name</code> pairs, such as <code>cha0s_1nc=Chaos Inc</code>. Without one, underscores become spaces and a lone digit standing in for a letter is read as that letter, so <code>H3ll0</code> is read "Hello". Runs of digits are left alone, so <code>Player123</code> keeps its number.</div></div><input class="setting-input" id="cfg-tts-name-aliases" type="text" placeholder="cha0s_1nc=Chaos Inc" /></div></div></div>
 <div class="set-group" data-cat="audio"><h2 class="set-sect caps">Sounds</h2><div class="setting-row"><div class="setting-label"><div class="setting-name">Sound files</div><div class="setting-desc">Used by !sound, triggers and alerts. Uploads and deletes happen right away. Folder: <code id="sounds-dir-label">sounds/</code></div></div><button type="button" class="btn btn-secondary" onclick="document.getElementById('sounds-upload-input').click()">Upload</button><input type="file" id="sounds-upload-input" accept=".mp3,.wav,.ogg,.flac" multiple hidden onchange="handleSoundsUpload(this)"></div><button type="button" class="sounds-drop-zone" id="sounds-drop-zone" onclick="document.getElementById('sounds-upload-input').click()">Drop .mp3, .wav, .ogg or .flac files here, or click to browse</button><div id="sounds-list"></div></div>
@@ -919,6 +949,7 @@
 <script src="/chat-removal.js"></script>
 <script src="/chat-pane.js"></script>
 <script src="/chat-mod-ui.js"></script>
+<script src="/overlay-editor.js"></script>
 <script>
     let ws, activeFilter = 'all';
     let logCounts = {};
@@ -1124,12 +1155,12 @@
       const sub = document.getElementById('np-sub');
       sub.textContent = [title && artist, requestedBy && `for @${requestedBy}`].filter(Boolean).join(' · ');
       sub.hidden = !sub.textContent;
-      const img = document.getElementById('np-art');
+      const img = document.getElementById('side-np-art');
       img.hidden = !art;
       if (art) img.src = art; else img.removeAttribute('src');
       renderRequestsNow(data);
     }
-    document.getElementById('np-art').addEventListener('error', e => { e.target.hidden = true; });
+    document.getElementById('side-np-art').addEventListener('error', e => { e.target.hidden = true; });
 
     function updateService(service, connected, paused = false) {
       const dot = document.getElementById(`${service}-dot`);
@@ -1947,7 +1978,7 @@
     // and a separate-sources toggle existed to work around it.
     let overlaysEnabled = { events: true, chat: false, nowplaying: false };
     let nowPlayingCfg = { theme: 'card', accent: 'auto', width: 440, size: 15, radius: 14,
-                          align: 'bottom-left', art: true, album: true, req: true, bar: true, times: true };
+                          align: 'bottom-left', art: true, album: true, req: true, bar: true, times: true, hide: true };
     const NP_DEFAULTS = { ...nowPlayingCfg };
 
     function setOverlayEnabled(which, on) {
@@ -1973,6 +2004,7 @@
       const auto = v('np-accent-auto').checked;
       v('np-accent').style.opacity = auto ? '0.35' : '';
       return {
+        ...nowPlayingCfg,   // hide has no control in this form
         theme:  v('np-theme').value,
         accent: auto ? 'auto' : v('np-accent').value,
         width:  parseInt(v('np-width').value, 10)  || NP_DEFAULTS.width,
@@ -2011,6 +2043,7 @@
       if (+cfg.radius !== NP_DEFAULTS.radius) q.set('radius', cfg.radius);
       if (cfg.align  !== NP_DEFAULTS.align)  q.set('align', cfg.align);
       for (const k of ['art', 'album', 'req', 'bar', 'times']) if (!cfg[k]) q.set(k, '0');
+      if (cfg.hide === false) q.set('hide', '0');
       const qs = q.toString();
       return `http://${location.host}/nowplaying${qs ? '?' + qs : ''}`;
     }
@@ -2664,6 +2697,7 @@
     }
 
     async function loadSettings() {
+      await flushOverlayEditor();   // or a Now Playing change could be read back as it was
       try {
         let saved = {};
         if (isElectron) {
@@ -3326,6 +3360,7 @@
       if (cssEl) cssEl.value = alertAppearance.customCSS || '';
 
       for (const [type, cfg] of Object.entries(alertAppearance.types)) {
+        if (!ALERT_APPEARANCE_DEFAULTS.types[type]) continue;   // no row for it
         const toggle = document.getElementById(`alert-type-${type}-enabled`);
         const color  = document.getElementById(`alert-type-${type}-color`);
         const msg    = document.getElementById(`alert-type-${type}-message`);
@@ -3339,12 +3374,15 @@
     }
 
     async function loadAlertConfig() {
+      await flushOverlayEditor();
       try {
         const r    = await fetch('/api/alerts/config');
         const data = await r.json();
         if (data.custom && typeof data.custom === 'object') {
           const c = data.custom;
-          alertAppearance = JSON.parse(JSON.stringify(ALERT_APPEARANCE_DEFAULTS));
+          // Keys this page does not know are kept, so saving does not drop them.
+          alertAppearance = { ...c, ...JSON.parse(JSON.stringify(ALERT_APPEARANCE_DEFAULTS)) };
+          alertAppearance.types = { ...c.types, ...alertAppearance.types };
           if (c.position   != null) alertAppearance.position   = c.position;
           if (c.animation  != null) alertAppearance.animation  = c.animation;
           if (c.duration   != null) alertAppearance.duration   = Number(c.duration)   || alertAppearance.duration;
@@ -3361,6 +3399,20 @@
     }
 
     async function saveAlertConfig() {
+      await flushOverlayEditor();
+      readAlertForm();
+      try {
+        const r = await fetch('/api/alerts/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ custom: alertAppearance })
+        });
+        if (r.ok) dropOverlayPending('alerts');
+      } catch {}
+    }
+
+    /** The Events form, read into alertAppearance. */
+    function readAlertForm() {
       const posEl = document.querySelector('.seg-btn[data-alertpos].active');
       if (posEl) alertAppearance.position = posEl.dataset.alertpos;
       const animEl = document.querySelector('.seg-btn[data-alertanim].active');
@@ -3381,14 +3433,6 @@
         if (msg    && msg.value)    alertAppearance.types[type].message = msg.value;
         if (snd)                    alertAppearance.types[type].sound   = snd.value || '';
       }
-
-      try {
-        await fetch('/api/alerts/config', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ custom: alertAppearance })
-        });
-      } catch {}
     }
 
     // --- Chat Overlay Config ---
@@ -3398,49 +3442,59 @@
     }
 
     async function loadChatConfig() {
+      await flushOverlayEditor();
       try {
         const r = await fetch('/api/chat/config');
-        if (!r.ok) return;
-        const c = await r.json();
-
-        // Position
-        pick('.seg-btn[data-chatpos]', b => b.dataset.chatpos === (c.position || 'left'));
-
-        // Numeric fields
-        const set = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.value = val; };
-        set('cfg-chat-max',      c.maxMessages);
-        set('cfg-chat-lifetime', c.lifetime != null ? Math.round(c.lifetime / 1000) : 30);
-        set('cfg-chat-fontsize', c.fontSize);
-        set('cfg-chat-bg-opacity', c.bgOpacity);
-
-        // Color
-        if (c.bgColor) document.getElementById('cfg-chat-bg-color').value = c.bgColor;
-
-        // Toggles
-        const tog = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
-        tog('cfg-chat-badges',     c.showBadges !== false);
-        tog('cfg-chat-timestamps', !!c.showTimestamps);
-
-        // Custom CSS
-        if (c.customCSS != null) document.getElementById('cfg-chat-custom-css').value = c.customCSS;
+        if (r.ok) writeChatForm(await r.json());
       } catch {}
     }
 
-    async function saveChatConfig() {
+    function writeChatForm(c) {
+      // Position
+      pick('.seg-btn[data-chatpos]', b => b.dataset.chatpos === (c.position || 'left'));
+
+      // Numeric fields
+      const set = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.value = val; };
+      set('cfg-chat-max',      c.maxMessages);
+      set('cfg-chat-lifetime', c.lifetime != null ? Math.round(c.lifetime / 1000) : 30);
+      set('cfg-chat-fontsize', c.fontSize);
+      set('cfg-chat-bg-opacity', c.bgOpacity);
+
+      // Color
+      if (c.bgColor) document.getElementById('cfg-chat-bg-color').value = c.bgColor;
+
+      // Toggles
+      const tog = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+      tog('cfg-chat-badges',     c.showBadges !== false);
+      tog('cfg-chat-timestamps', !!c.showTimestamps);
+
+      // Custom CSS
+      if (c.customCSS != null) document.getElementById('cfg-chat-custom-css').value = c.customCSS;
+    }
+
+    function readChatForm() {
       const posEl = document.querySelector('.seg-btn[data-chatpos].active');
-      const cfg = {
+      return {
         position:       posEl ? posEl.dataset.chatpos : 'left',
         maxMessages:    parseInt(document.getElementById('cfg-chat-max')?.value)       || 8,
         lifetime:       (parseInt(document.getElementById('cfg-chat-lifetime')?.value) || 30) * 1000,
         fontSize:       parseInt(document.getElementById('cfg-chat-fontsize')?.value)  || 15,
         bgColor:        document.getElementById('cfg-chat-bg-color')?.value            || '#000000',
-        bgOpacity:      parseInt(document.getElementById('cfg-chat-bg-opacity')?.value) ?? 75,
+        bgOpacity:      parseInt(document.getElementById('cfg-chat-bg-opacity')?.value || '75', 10),
         showBadges:     document.getElementById('cfg-chat-badges')?.checked    !== false,
         showTimestamps: !!document.getElementById('cfg-chat-timestamps')?.checked,
         customCSS:      document.getElementById('cfg-chat-custom-css')?.value  || '',
       };
+    }
+
+    async function saveChatConfig() {
+      await flushOverlayEditor();
       try {
-        await fetch('/api/chat/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
+        // The route replaces the whole object, so start from what is stored.
+        const stored = await oeReadStored('chat');
+        const r = await fetch('/api/chat/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...stored, ...readChatForm() }) });
+        if (!r.ok) return;
+        dropOverlayPending('chat');
         showOverlaySaveStatus('chat-save-status');
       } catch {}
     }

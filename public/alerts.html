@@ -56,7 +56,7 @@
     color: #fff;
   }
 
-  .alert-sub {
+  .alert-message {
     font-size: 12px;
     font-weight: 400;
     opacity: 0.75;
@@ -73,6 +73,7 @@
 <style id="custom-styles"></style>
 </head>
 <body>
+<script src="/overlay-preview.js"></script>
 <script>
   // ── Defaults ────────────────────────────────────────────────
   // These are overridden by whatever is saved in /api/alerts/config.
@@ -163,7 +164,7 @@
       <div class="alert-body">
         <div class="alert-label">${typeCfg.label}</div>
         <div class="alert-main">${main}</div>
-        ${sub ? `<div class="alert-sub">${sub}</div>` : ''}
+        ${sub ? `<div class="alert-message">${sub}</div>` : ''}
       </div>`;
 
     // Prepend so newest appears at bottom in column-reverse mode
@@ -189,6 +190,9 @@
     if (active.length < CFG.maxVisible) showAlert(data);
     else pending.push(data);
   }
+
+  // Test alerts from the dashboard's editor, through the same queue as real ones.
+  const sampled = previewSamples(d => { if (d.event === 'alert') queueAlert(d); });
 
   // ── Config fetch ──────────────────────────────────────────────
   async function loadConfig() {
@@ -218,6 +222,7 @@
     ws.onmessage = (e) => {
       let data;
       try { data = JSON.parse(e.data); } catch { return; }
+      if (sampled(data.event)) return;
       if (data.event === 'alert') queueAlert(data);
       // Appearance changed in the dashboard - re-read rather than wait for the
       // source to be refreshed by hand.

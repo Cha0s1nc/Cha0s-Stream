@@ -43,7 +43,7 @@
   .alert-body  { flex: 1; min-width: 0; }
   .alert-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.9; margin-bottom: 2px; color: var(--alert-color, #9b59b6); }
   .alert-main  { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
-  .alert-sub   { font-size: 12px; font-weight: 400; opacity: 0.75; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+  .alert-message   { font-size: 12px; font-weight: 400; opacity: 0.75; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
 
   /* ── Chat layer ────────────────────────────────────── */
   #chat-layer {
@@ -168,7 +168,7 @@
     const el = document.createElement('div');
     el.className = `alert alert-${data.type}`;
     el.style.setProperty('--alert-color', tc.color);
-    const sub = (data.type === 'cheer' || data.type === 'resub') && data.message ? `<div class="alert-sub">${esc(data.message)}</div>` : '';
+    const sub = (data.type === 'cheer' || data.type === 'resub') && data.message ? `<div class="alert-message">${esc(data.message)}</div>` : '';
     el.innerHTML = `<div class="alert-icon">${tc.icon}</div><div class="alert-body"><div class="alert-label">${tc.label}</div><div class="alert-main">${fmtAlert(tc.message, data)}</div>${sub}</div>`;
     document.getElementById('alert-layer').prepend(el);
     const timer = setTimeout(() => dismissAlert(entry), ALERT_CFG.duration);

@@ -82,6 +82,7 @@
 <body>
 <script src="/chat-render.js"></script>
 <script src="/chat-removal.js"></script>
+<script src="/overlay-preview.js"></script>
 <script>
   // ── 7TV emote map (name → cdn url) ───────────────────────────────
   let sevenTvEmotes = {};
@@ -209,6 +210,9 @@
     document.querySelectorAll('.chat-msg.leaving').forEach(el => { if (rowRemoved(el, removal)) el.remove(); });
   }
 
+  // Test messages from the dashboard's editor, through the same path as real ones.
+  const sampled = previewSamples(d => { if (d.event === 'chat') addMessage(d); });
+
   // ── Config fetch ──────────────────────────────────────────────────
   // An empty tracked channel means the server has not resolved ours yet; render
   // nothing rather than everything, since over-rendering is the failure that
@@ -243,6 +247,7 @@
     ws.onmessage = (e) => {
       let data;
       try { data = JSON.parse(e.data); } catch { return; }
+      if (sampled(data.event)) return;
       // Only the tracked channel reaches the overlay. Every joined channel is
       // broadcast on this socket, and someone else's chat must never appear on
       // stream just because a pane is open for it in the dashboard.
