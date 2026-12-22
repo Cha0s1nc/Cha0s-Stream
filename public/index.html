@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cha0s Stream</title>
   <link rel="stylesheet" href="/calm-tokens.css" />
+  <link rel="stylesheet" href="/chat-pane.css" />
   <style>
     /* Bundled, not Google Fonts: the app runs offline. OFL licenses are next to the files. */
     @font-face { font-family: 'Inter'; src: url('/fonts/Inter-400.ttf') format('truetype'); font-weight: 400; font-display: swap; }
@@ -153,121 +154,6 @@
        One global rule so it cannot happen again. */
     [hidden] { display: none !important; }
 
-    .stream-wrap { flex: 1; overflow: hidden; display: flex; }
-    .stream-col { display: flex; flex-direction: column; overflow: hidden; flex: 1 1 0; min-width: 180px; position: relative; }
-    .stream-col:last-child { border-right: none; }
-    .stream-col-header { padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--surface); font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; flex-shrink: 0; }
-    .stream-messages { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 3px; }
-    .stream-messages::-webkit-scrollbar { width: 4px; }
-    .stream-messages::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
-    .stream-chat-input-wrap { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); flex-shrink: 0; background: var(--surface); align-items: center; }
-    .stream-chat-input { flex: 1; min-width: 0; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--text); outline: none; }
-    .stream-chat-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-    .stream-chat-input:disabled { opacity: 0.4; cursor: not-allowed; }
-    .stream-chat-send { background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer; flex-shrink: 0; transition: opacity var(--dur-base); }
-    .stream-chat-send:hover:not(:disabled) { opacity: 0.85; }
-    .stream-chat-send:disabled { opacity: 0.4; cursor: not-allowed; }
-    .stream-chat-sender-btn { display: none; align-items: center; gap: 4px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; font-size: 11px; font-weight: 600; color: var(--text2); cursor: pointer; flex-shrink: 0; white-space: nowrap; transition: border-color var(--dur-base), color var(--dur-base); user-select: none; }
-    .stream-chat-sender-btn:hover { border-color: var(--accent); color: var(--text); }
-    .stream-chat-sender-btn.active { display: flex; }
-    .stream-chat-sender-btn[data-sender="bot"] { border-color: rgba(145,71,255,0.4); color: #9147ff; }
-    .stream-chat-sender-btn[data-sender="broadcaster"] { border-color: rgba(255,68,68,0.4); color: #ff7070; }
-    .chat-msg { font-size: 12px; padding: 3px 6px; border-radius: 4px; line-height: 1.6; word-break: break-word; }
-    .chat-user { font-weight: 600; margin-right: 3px; }
-    .chat-badges { display: inline-flex; gap: 2px; vertical-align: middle; margin-right: 4px; }
-    .chat-badge { display: inline-block; font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px; vertical-align: middle; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1.6; }
-    .chat-badge.sub         { background: rgba(145,71,255,0.15); color: #9147ff; }
-    .chat-badge.mod         { background: rgba(0,173,3,0.15);    color: #00ad03; }
-    .chat-badge.vip         { background: rgba(224,5,185,0.15);  color: #e005b9; }
-    .chat-badge.broadcaster { background: rgba(255,68,68,0.15);  color: #ff4444; }
-    .chat-badge.founder     { background: rgba(170,64,213,0.15); color: #aa40d5; }
-    /* Slight separation so a 7TV badge reads as coming from somewhere else. */
-    .chat-badge-7tv { margin-left: 2px; }
-    .chat-badge-img { width: 18px; height: 18px; vertical-align: middle; display: inline-block; }
-    .chat-source-tag { display: inline-block; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 3px; background: var(--hover); color: var(--text2); vertical-align: middle; margin-right: 4px; text-transform: lowercase; }
-    .chat-emote { height: 1.4em; width: auto; vertical-align: middle; display: inline-block; margin: 0 1px; }
-    /* Panes are sized in flex-grow, not pixels, so a window resize needs no recalculation. */
-    .chat-tabs { display: flex; align-items: center; gap: 4px; padding: 6px 10px 0; background: var(--surface); flex-shrink: 0; overflow-x: auto; }
-    .ctab { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font); font-size: 12px; font-weight: 600; padding: 5px 12px; border: 1px solid var(--border); border-bottom: none; border-radius: 8px 8px 0 0; background: var(--surface2); color: var(--text3); cursor: pointer; white-space: nowrap; transition: color var(--dur-base), background var(--dur-base); }
-    .ctab:hover { color: var(--text2); }
-    .ctab.active { background: var(--bg); color: var(--text); border-color: var(--accent); }
-    .ctab-close { opacity: 0.5; font-size: 13px; line-height: 1; }
-    .ctab-close:hover { opacity: 1; color: var(--red); }
-    .ctab-add { font-family: var(--font); font-size: 14px; line-height: 1; padding: 4px 10px; border: 1px dashed var(--border); border-radius: 8px; background: none; color: var(--text3); cursor: pointer; }
-    .ctab-add:hover { border-color: var(--accent); color: var(--text); }
-    /* One group per tab; only the active one is laid out. Keeping the rest in the
-       DOM is what preserves their scrollback across a switch. */
-    .cpane-group { display: none; flex: 1; overflow: hidden; }
-    .cpane-group.active { display: flex; }
-    /* 8px so it is actually grabbable, with a centre grip line so it reads as a
-       handle rather than a border. */
-    .pane-resize { flex: 0 0 8px; cursor: col-resize; background: var(--surface2); position: relative; touch-action: none; transition: background var(--dur-base); }
-    .pane-resize::before { content: ''; position: absolute; inset: 50% 50% auto auto; transform: translate(50%, -50%); width: 2px; height: 26px; border-radius: 2px; background: var(--border-strong); transition: background var(--dur-base), height var(--dur-base); }
-    .pane-resize:hover { background: var(--surface); }
-    .pane-resize:hover::before { background: var(--accent); height: 40px; }
-    .pane-resize.dragging { background: var(--accent-glow); }
-    .pane-resize.dragging::before { background: var(--accent); height: 100%; border-radius: 0; }
-    /* While dragging, nothing else should take the pointer or select text. */
-    body.pane-dragging { user-select: none; cursor: col-resize; }
-    body.pane-dragging iframe, body.pane-dragging .stream-messages { pointer-events: none; }
-    .stream-col-header { display: flex; align-items: center; gap: 8px; }
-    .pane-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pane-actions { margin-left: auto; display: flex; gap: 2px; flex-shrink: 0; }
-    .pane-btn { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 13px; line-height: 1; padding: 2px 5px; border-radius: 4px; font-family: var(--font); }
-    .pane-btn:hover { background: var(--surface2); color: var(--text); }
-    .pane-track { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid var(--border); }
-    .pane-track.active { border-color: var(--red); color: var(--red); background: var(--red-tint); }
-    .pane-track.active::before { content: "\25CF"; margin-right: 4px; font-size: 8px; vertical-align: middle; }
-    .pane-obs { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
-    .pane-new-pill { position: absolute; left: 50%; transform: translateX(-50%); bottom: 52px; z-index: 3; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
-    .pane-error { font-size: 11px; color: var(--red); background: var(--red-tint); border-left: 2px solid var(--red); padding: 4px 6px; border-radius: 4px; }
-    .filter-panel { padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
-    .filter-presets { display: flex; gap: 14px; flex-wrap: wrap; }
-    .filter-check { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text2); cursor: pointer; }
-    .filter-rules { display: flex; flex-direction: column; gap: 4px; }
-    .filter-row { display: flex; align-items: center; gap: 5px; }
-    .filter-row select, .filter-row input { font-family: var(--font); font-size: 11px; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); }
-    .filter-row input { flex: 1; min-width: 120px; }
-    .filter-err { font-size: 11px; color: var(--red); }
-    .filter-empty, .filter-note { font-size: 11px; color: var(--text3); }
-    /* Highlighted messages get a bar and a wash rather than a colour change, so
-       emotes and the name colour stay readable. */
-    /* Backfilled history is dimmed so it reads as "before you got here". */
-    .chat-historical { opacity: 0.62; }
-    .chat-hl { background: var(--accent-glow); border-left: 2px solid var(--accent); padding-left: 5px; border-radius: 3px; }
-    /* Dialog. Fades the backdrop and lifts the box; both transition from a
-       .open class flipped one frame after the element is displayed, since a
-       transition from display:none never runs. */
-    .pane-modal { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); opacity: 0; transition: opacity 150ms var(--ease-out); }
-    .pane-modal.open { opacity: 1; }
-    .pane-modal-box { width: min(420px, calc(100vw - 48px)); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.5); transform: translateY(8px) scale(0.985); opacity: 0; transition: transform 170ms var(--ease-out), opacity 170ms var(--ease-out); }
-    .pane-modal.open .pane-modal-box { transform: none; opacity: 1; }
-    .pane-modal-title { margin: 0 0 6px; font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--text); }
-    .pane-modal-desc { margin: 0 0 12px; font-size: 12px; line-height: 1.5; color: var(--text3); }
-    .pane-modal-input { width: 100%; box-sizing: border-box; background: var(--surface2); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; font-family: var(--font); font-size: 13px; color: var(--text); outline: none; }
-    .pane-modal-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-    .pane-modal-error { margin-top: 8px; font-size: 12px; color: var(--red); }
-    .pane-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-    .pane-modal-btn { font-family: var(--font); font-size: 12px; font-weight: 600; padding: 7px 15px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface2); color: var(--text2); cursor: pointer; transition: border-color var(--dur-base), color var(--dur-base), opacity var(--dur-base); }
-    .pane-modal-btn:hover { border-color: var(--accent); color: var(--text); }
-    .pane-modal-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-    .pane-modal-btn.primary:hover { opacity: 0.88; }
-    /* Respect the OS setting: no motion, but still a visible state change. */
-    @media (prefers-reduced-motion: reduce) {
-      .pane-modal, .pane-modal-box { transition-duration: 1ms; }
-      .pane-modal-box { transform: none; }
-    }
-    .pane-toolbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
-    .pane-add { font-family: var(--font); font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text2); cursor: pointer; transition: border-color var(--dur-base), color var(--dur-base); }
-    .pane-add:hover { border-color: var(--accent); color: var(--text); }
-    .pane-toolbar-hint { font-size: 11px; color: var(--text3); margin-left: auto; }
-    .stream-event { font-size: 12px; padding: 6px 8px; background: var(--surface); border-radius: 6px; border-left: 2px solid var(--accent); }
-    /* OBS column in a chat pane */
-    .obs-ctrl-btn { flex: 1; font-family: var(--font); font-size: 12px; font-weight: 600; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text2); cursor: pointer; transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), opacity var(--dur-base), transform var(--dur-fast) var(--ease-out); text-align: center; }
-    .obs-ctrl-btn:hover { border-color: var(--accent); color: var(--text); }
-    .obs-ctrl-btn.danger:hover { border-color: var(--red); color: var(--red); }
-    .obs-ctrl-btn.active { background: var(--green-tint); border-color: var(--green-edge); color: var(--green); }
-    .obs-ctrl-btn.active.danger, .obs-ctrl-btn.active.danger:hover { background: var(--red-tint); border-color: var(--red-edge); color: var(--red); }
     .scene-btn { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text2); cursor: pointer; font-family: var(--font); font-size: 12px; font-weight: 500; transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), opacity var(--dur-base), transform var(--dur-fast) var(--ease-out); text-align: left; width: 100%; }
     .scene-btn:hover { border-color: var(--accent); color: var(--text); }
     .scene-btn.active { border-color: var(--accent); background: var(--accent-glow); color: var(--text); font-weight: 600; }
@@ -547,7 +433,7 @@
     .btn:focus-visible, .seg-btn:focus-visible, .link-btn:focus-visible, .toggle input:focus-visible + .toggle-track { outline: 2px solid var(--accent); outline-offset: 2px; }
     /* Press feedback. Transform only, so it composites and never triggers layout. */
     .btn:active:not(:disabled),
-    .dev-btn:active, .scene-btn:active, .obs-ctrl-btn:active,
+    .dev-btn:active, .scene-btn:active,
     .filter-btn:active { transform: scale(0.97); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
     .btn-primary { background: var(--accent); color: var(--on-accent); }
@@ -852,17 +738,21 @@
         </div>
       </div>
       <div class="panel-view" id="tab-chat">
-        <h1 class="page-title">Chat</h1>
-        <div class="page-card">
-          <div class="chat-tabs" id="chat-tabs"></div>
-          <div class="pane-toolbar">
-            <button class="pane-add" id="pane-add-chat" title="Add a channel pane">＋ Channel</button>
-            <button class="pane-add" id="pane-add-events" title="Add the events feed">＋ Events</button>
-            <button class="pane-add" id="pane-add-obs" title="Add OBS controls">＋ OBS</button>
-            <button class="pane-add" id="filter-toggle" title="Chat filters">⚗ Filters</button>
-            <span class="pane-toolbar-hint" id="pane-hint"></span>
+        <div class="chat-head">
+          <h1 class="page-title">Chat</h1>
+          <div class="chat-head-actions">
+            <span id="pane-hint" role="status"></span>
+            <button type="button" class="chat-pill" id="filter-toggle" aria-expanded="false" aria-controls="filter-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg><span id="filter-label">Filters</span></button>
+            <button type="button" class="chat-pill" id="mod-toggle" aria-expanded="false" aria-controls="mod-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 21h12v2H1zM5.24 8.07l2.83-2.83 14.14 14.14-2.83 2.83zM12.32 1l5.66 5.66-2.83 2.83-5.66-5.66zM3.83 9.48l5.66 5.66-2.83 2.83L1 12.31z"/></svg>Buttons</button>
+            <button type="button" class="chat-pill" id="pane-add" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>Add pane</button>
           </div>
-          <div class="filter-panel" id="filter-panel" hidden></div>
+        </div>
+        <div class="chat-page">
+          <div class="chat-tabs" id="chat-tabs"></div>
+          <p class="chat-perms" id="chat-perms" role="status" hidden></p>
+          <div class="approve-bar" id="approve-bar" hidden></div>
+          <section class="card chat-panel" id="filter-panel" aria-label="Filters" hidden></section>
+          <section class="card chat-panel" id="mod-panel" aria-label="Message buttons" hidden></section>
           <div class="stream-wrap" id="stream-wrap"></div>
         </div>
       </div>
@@ -1024,7 +914,10 @@
 <input type="file" id="sound-upload-trigger-input" accept=".mp3,.wav,.ogg,.flac" style="display:none;">
 <script src="/chat-render.js"></script>
 <script src="/chat-filter.js"></script>
+<script src="/chat-mod.js"></script>
+<script src="/chat-removal.js"></script>
 <script src="/chat-pane.js"></script>
+<script src="/chat-mod-ui.js"></script>
 <script>
     let ws, activeFilter = 'all';
     let logCounts = {};
@@ -1102,6 +995,9 @@
           updateSidebarCounts();
           // Dev mode: show the hidden dev nav item if .debug file is present
           if (data.devMode) { const devNav = document.getElementById('nav-item-dev'); if (devNav) devNav.style.display = ''; }
+          loadStreamEvents();
+          loadPaneChannels();
+          loadModState();
           // Sender toggle: show bot option if bot credentials are configured
           setPaneBotName(data.botUsername || '');
         } else if (data.event === 'status') {
@@ -1190,11 +1086,17 @@
           updateSpotifyUI(false);
         } else if (data.event === 'chat') {
           routeChatToPanes(data);
-        } else if (data.event === 'alert') {
-          addStreamEvent(data);
+        } else if (handleModEvent(data)) {
+          // Held prompts, moderator rooms, notices and button settings.
+        } else if (data.event === 'chat_remove') {
+          removeModerated(data);
+        } else if (data.event === 'chat_channels') {
+          setPaneChannels(data.channels);
+        } else if (data.event === 'stream_event') {
+          addStreamEvent(data.entry);
         } else if (['obs_scene','obs_stream_state','obs_record_state','obs_source'].includes(data.event)) {
           applyObsWsEvent(data);
-          if (data.event === 'obs_scene' && document.querySelector('#stream-wrap [data-kind="obs"]')) syncObsSplitCol();
+          loadObsPanes();
         }
       };
     }
@@ -1269,26 +1171,7 @@
     // the chat overlay. Only the container handling below is dashboard-specific.
 
     // Chat rendering, routing, per-pane send and the splitter all live in
-    // chat-pane.js. Only the event feed's HTML is still built here.
-
-    // ── Stream panel: Events column ───────────────────────────────────
-    const STREAM_EVENTS_MAX = 40;
-    const ALERT_TYPE_META = {
-      follow:  { icon: '💜', label: 'Follow'   },
-      cheer:   { icon: '⚡', label: 'Cheer'    },
-      sub:     { icon: '⭐', label: 'Sub'      },
-      resub:   { icon: '🔁', label: 'Resub'    },
-      giftsub: { icon: '🎁', label: 'Gift Sub' },
-    };
-
-    function addStreamEvent(data) {
-      const meta = ALERT_TYPE_META[data.type] || { icon: '\u{1F514}', label: data.type };
-      const detail = data.bits ? ` \u00b7 ${data.bits} bits` : data.months ? ` \u00b7 ${data.months} mo` : data.count ? ` \u00b7 \u00d7${data.count}` : '';
-      routeEventToPanes(
-        `<span style="margin-right:5px">${meta.icon}</span>` +
-        `<strong>${escHtml(data.user || 'someone')}</strong> ` +
-        `<span style="color:var(--text3)">${escHtml(meta.label)}${escHtml(detail)}</span>`);
-    }
+    // chat-pane.js, the events feed included.
 
     // Same function as chat-render.js's esc(). Aliased rather than renamed at all
     // 33 call sites, which are mostly OBS scene buttons and have nothing to do
@@ -1451,14 +1334,6 @@
       };
       button('obs-btn-stream', obsStreaming ? 'End stream' : 'Start stream', obsStreaming);
       button('obs-btn-record', obsRecording ? 'Stop recording' : 'Start recording', false);
-      updateObsSplitButtons();
-    }
-
-    function updateObsSplitButtons() {
-      const sb = document.getElementById('obs-split-stream-btn');
-      const rb = document.getElementById('obs-split-record-btn');
-      if (sb) { sb.textContent = obsStreaming ? '⏹ Stop' : '▶ Stream'; sb.disabled = !obsKnown; }
-      if (rb) { rb.textContent = obsRecording ? '⏹ Stop' : '⏺ Record'; rb.disabled = !obsKnown; }
     }
 
     function obsSetScene(scene) {
@@ -1498,30 +1373,6 @@
         if (data.scene === obsSourcesScene) setSourceRow(data.id, data.enabled);
       }
     }
-
-    // Clone OBS panel content into the split-screen column
-    function syncObsSplitCol() {
-      const col = document.querySelector('#stream-wrap [data-role="obs"]');
-      if (!col) return;
-      // Render a lightweight version: scene buttons only
-      fetch('/api/obs/scenes').then(r => r.ok ? r.json() : null).then(d => {
-        if (!d) return;
-        col.innerHTML = `
-          <div style="padding:8px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;flex:1;">
-            ${d.scenes.map(s => `<button class="scene-btn ${s === d.current ? 'active' : ''}" data-scene="${escHtml(s)}" style="font-size:11px;padding:6px 8px;"><span class="scene-dot"></span>${escHtml(s)}</button>`).join('')}
-          </div>
-          <div style="padding:6px 8px;border-top:1px solid var(--border);display:flex;gap:5px;flex-shrink:0;">
-            <button class="obs-ctrl-btn" id="obs-split-stream-btn" style="font-size:11px;padding:5px 6px;" onclick="obsStreamToggle()"></button>
-            <button class="obs-ctrl-btn danger" id="obs-split-record-btn" style="font-size:11px;padding:5px 6px;" onclick="obsRecordToggle()"></button>
-          </div>`;
-        col.querySelectorAll('.scene-btn').forEach(btn => {
-          btn.addEventListener('click', () => obsSetScene(btn.dataset.scene));
-        });
-        updateObsSplitButtons();
-        loadObsStatus();
-      }).catch(() => {});
-    }
-
 
     // Poll status every 2s while OBS tab is active, for the uptime and bitrate
     function startObsStatusPoll() {
@@ -1709,6 +1560,33 @@
       badge.hidden = !n;
       badge.setAttribute('aria-label', `${n} waiting for approval`);
       updateRequestTotals();
+      renderApprovalBar();
+    }
+
+    // The oldest song request still waiting, above the chat panes. Read off the
+    // Requests list, so the two can never disagree.
+    function renderApprovalBar() {
+      const bar = document.getElementById('approve-bar');
+      const waiting = [...document.querySelectorAll('#queue-list .queue-item:not(.leaving)')].filter(r => r.querySelector('.btn-approve'));
+      bar.hidden = !waiting.length;
+      if (!waiting.length) return;
+      const row = waiting[0];
+      const id = row.id.slice(3);
+      const at = Date.parse(row.dataset.at);
+      const artist = row.querySelector('.req-sub').firstChild?.textContent || '';
+      bar.innerHTML =
+        `<span class="tag">Request</span><strong>${escHtml(row.dataset.user)}</strong>` +
+        `<span class="approve-song">"${escHtml(row.querySelector('.req-title').textContent)}" by ${escHtml(artist)}</span>` +
+        `<time>${clock(at)}</time>` +
+        (waiting.length > 1 ? `<button type="button" class="link-btn" data-go="requests">${waiting.length - 1} more waiting</button>` : '') +
+        `<span class="approve-actions"><button type="button" class="btn btn-primary" data-go="approve"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>Approve</button>` +
+        `<button type="button" class="btn btn-secondary" data-go="deny"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>Deny</button></span>`;
+      bar.onclick = e => {
+        const go = e.target.closest('[data-go]')?.dataset.go;
+        if (go === 'approve') approveRequest(id);
+        if (go === 'deny') skipRequest(id);
+        if (go === 'requests') document.getElementById('nav-item-requests').click();
+      };
     }
 
     // --- Tooltips ---
@@ -3132,6 +3010,8 @@
       el.className = `queue-item ${pending ? 'pending' : ''}`;
       el.id = `qi-${entry.id}`;
       el.dataset.ms = item?.durationMs || '';
+      el.dataset.at = entry.addedAt || '';
+      el.dataset.user = entry.user || '';
       el.innerHTML = `
         ${reqArt(item?.art)}
         <div class="req-info">
@@ -3799,7 +3679,7 @@
       }
     }
 
-    const DEV_OAUTH_SCOPES = 'user:read:chat user:write:chat channel:bot channel:read:redemptions user:read:whispers whispers:read moderator:read:chat_messages moderator:read:followers bits:read channel:read:subscriptions';
+    const DEV_OAUTH_SCOPES = 'user:read:chat user:write:chat channel:bot channel:read:redemptions user:read:whispers whispers:read moderator:read:followers bits:read channel:read:subscriptions moderator:read:blocked_terms moderator:manage:chat_settings moderator:manage:unban_requests moderator:manage:banned_users moderator:manage:chat_messages moderator:manage:warnings moderator:read:moderators moderator:read:vips moderator:manage:automod moderator:read:suspicious_users moderator:manage:announcements moderator:manage:shoutouts moderator:manage:shield_mode moderator:manage:suspicious_users channel:manage:raids channel:manage:moderators channel:manage:vips channel:edit:commercial channel:manage:broadcast user:manage:chat_color user:manage:whispers user:read:moderated_channels';
 
     async function devTestOAuth() {
       devSetResult('dev-oauth-result', 'Starting server-side OAuth…', null);

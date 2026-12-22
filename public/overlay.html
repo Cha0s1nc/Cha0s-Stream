@@ -100,6 +100,7 @@
   <div id="alert-layer"></div>
   <div id="chat-layer"></div>
 
+<script src="/chat-removal.js"></script>
 <script>
   // ── Mode ───────────────────────────────────────────────────────
   let MODE = 'alerts'; // overridden by config
@@ -263,6 +264,7 @@
       const d = new Date(); html += `<span class="chat-ts">${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}</span>`;
     }
     el.innerHTML = html;
+    stampRow(el, data);
     layer.prepend(el);
     const timer = setTimeout(() => dismissChat(entry), CHAT_CFG.lifetime);
     const entry = { el, timer };
@@ -274,6 +276,17 @@
     clearTimeout(entry.timer);
     entry.el.classList.add('leaving');
     entry.el.addEventListener('animationend', () => entry.el.remove(), { once: true });
+  }
+
+  // Deleted, timed out or banned: off the stream at once, with no exit animation.
+  function removeChat(removal) {
+    for (const entry of [...chatActive]) {
+      if (!rowRemoved(entry.el, removal)) continue;
+      chatActive.splice(chatActive.indexOf(entry), 1);
+      clearTimeout(entry.timer);
+      entry.el.remove();
+    }
+    document.querySelectorAll('.chat-msg.leaving').forEach(el => { if (rowRemoved(el, removal)) el.remove(); });
   }
 
   async function loadEmotes() {
@@ -334,6 +347,7 @@
       if (data.event === 'alert'        && MODE !== 'chat')   queueAlert(data);
       // See chat.html: only the tracked channel is allowed on stream.
       if (data.event === 'chat' && MODE !== 'alerts' && isTrackedChannel(data)) addChatMessage(data);
+      if (data.event === 'chat_remove') removeChat(data);
       if (data.event === 'seventv_ready'&& MODE !== 'alerts') loadEmotes();
       // Covers both layers: loadConfig re-reads alerts and chat together.
       if (data.event === 'overlay_config_update') loadConfig();
