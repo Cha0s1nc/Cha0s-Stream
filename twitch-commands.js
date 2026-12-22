@@ -8,6 +8,8 @@
 // Scopes and limits follow dev.twitch.tv/docs/api/reference.
 // /me is missing on purpose: no endpoint sends an action message.
 
+const { MOD_ICONS } = require('./public/chat-mod');
+
 const COLORS = ['blue', 'blue_violet', 'cadet_blue', 'chocolate', 'coral', 'dodger_blue', 'firebrick', 'golden_rod',
   'green', 'hot_pink', 'orange_red', 'red', 'sea_green', 'spring_green', 'yellow_green'];
 const UNIT_SECONDS = { s: 1, m: 60, h: 3600, d: 86400, w: 604800, mo: 2592000 };
@@ -231,6 +233,35 @@ async function handleCompose(message, { send, run }) {
   return parsed.error ? { ok: false, error: parsed.error } : run(parsed);
 }
 
+// Why a button cannot be saved, or null.
+function buttonProblem(b) {
+  if (!b || typeof b !== 'object') return 'Not a button';
+  const symbol = String(b.symbol || '');
+  if (symbol.startsWith('icon:') ? !MOD_ICONS[symbol.slice(5)] : !symbol.trim() || Array.from(symbol).length > 8) return 'Pick an icon or type a short symbol';
+  if (!String(b.label || '').trim() || String(b.label).length > 40) return 'Give it a label of up to 40 characters';
+  if (String(b.command || '').length > 600) return 'That command is too long';
+  return parseCommand(b.command, { template: true }).error || null;
+}
+
+// A pressed button -> { parsed } or { error }. `body` names the button by its
+// position and command, so a stale page cannot press a different one. The room
+// and the target are checked here, not just hidden in the page.
+function prepareButton(config, body, { channel, channelId, canModerate }) {
+  if (!config.enabled) return { error: 'Message buttons are turned off' };
+  const button = config.buttons[body?.index];
+  if (!button || button.command !== body.command) return { error: 'The buttons changed. Try again.' };
+  if (!channelId || !canModerate) return { error: `You are not a moderator in #${channel}` };
+  const userId = String(body.userId || '');
+  if (userId === channelId) return { error: 'Buttons do not act on the broadcaster' };
+  const parsed = parseCommand(button.command, { template: true });
+  if (parsed.error) return parsed;
+  const needs = button.command.match(/\{(user|userId|messageId)\}/g) || [];
+  if ((needs.some(p => p !== '{messageId}') && !(userId && body.user)) || (needs.includes('{messageId}') && !body.messageId)) {
+    return { error: 'That message is missing what this button needs' };
+  }
+  return { parsed: fillCommand(parsed, { user: body.user, userId, messageId: body.messageId, channel }) };
+}
+
 const commandList = () => COMMANDS.map(({ name, usage, desc }) => ({ name, usage, desc }));
 
-module.exports = { isCommandText, parseCommand, fillCommand, runCommand, handleCompose, commandList, seconds };
+module.exports = { buttonProblem, prepareButton, isCommandText, parseCommand, fillCommand, runCommand, handleCompose, commandList, seconds };

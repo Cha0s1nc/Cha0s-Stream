@@ -14,7 +14,7 @@ const PERSIST_KEYS = [
   'SONG_REQUEST_APPROVAL','SONG_REQUEST_FILTERS','CIDER_STOREFRONT',
   'COMMANDS_CONFIG','CUSTOM_COMMANDS','REDEEM_ACTIONS',
   'ALERT_MODE','ALERT_OBS_SOURCE','ALERT_OBS_DURATION','ALERT_CUSTOM_CONFIG',
-  'CHAT_OVERLAY_CONFIG','CHAT_OVERLAY_CHANNEL','CHAT_CHANNELS','CHAT_TABS','CHAT_FILTERS','CHAT_HISTORY_ENABLED','OVERLAY_MODE','OVERLAYS_ENABLED','NOWPLAYING_CONFIG',
+  'CHAT_OVERLAY_CONFIG','CHAT_OVERLAY_CHANNEL','CHAT_CHANNELS','CHAT_TABS','CHAT_FILTERS','CHAT_MOD_BUTTONS','CHAT_HISTORY_ENABLED','OVERLAY_MODE','OVERLAYS_ENABLED','NOWPLAYING_CONFIG',
   'SEVENTV_ENABLED','BTTV_ENABLED','FFZ_ENABLED','SEVENTV_BADGES_ENABLED',
   'EVENT_TRIGGERS',
   'TTS_ENABLED','TTS_VOICE','TTS_RATE',
@@ -127,7 +127,8 @@ const relayClient = require('./relay-client');
 const { feedSubscriptions, feedEntry, createFeed, REMOVAL_TYPES, removalFor } = require('./stream-events');
 const { withoutRemoved } = require('./public/chat-removal');
 const { MOD_TYPES, OWN_TYPES, holdFor, createHolds, answerHold } = require('./holds');
-const { handleCompose, runCommand, commandList } = require('./twitch-commands');
+const { handleCompose, runCommand, commandList, buttonProblem, prepareButton } = require('./twitch-commands');
+const { modButtonConfig, MOD_BUTTONS_MAX } = require('./public/chat-mod');
 const { createTwitchAccount } = require('./twitch-account');
 const { BROADCASTER_SCOPES } = require('./twitch-scopes');
 const OBS_HOST = process.env.OBS_HOST || 'localhost';
@@ -2814,6 +2815,41 @@ app.post('/api/chat/hold', async (req, res) => {
   if (result.done) holds.remove(hold.id);
   if (!result.ok) return res.status(502).json({ error: result.error });
   res.json({ ok: true });
+});
+
+// Message buttons: { enabled, buttons }. Saved like the filters above.
+app.get('/api/chat/mod-buttons', (req, res) => res.json(modButtonConfig(process.env.CHAT_MOD_BUTTONS)));
+
+app.post('/api/chat/mod-buttons', (req, res) => {
+  const buttons = req.body?.buttons;
+  if (!Array.isArray(buttons) || buttons.length > MOD_BUTTONS_MAX) return res.status(400).json({ error: `Up to ${MOD_BUTTONS_MAX} buttons` });
+  for (const [index, button] of buttons.entries()) {
+    const error = buttonProblem(button);
+    if (error) return res.status(400).json({ error, index });
+  }
+  const config = modButtonConfig({ enabled: req.body.enabled, buttons });
+  process.env.CHAT_MOD_BUTTONS = JSON.stringify(config);
+  persistSettings();
+  broadcast({ event: 'chat_mod_buttons', ...config });
+  res.json({ ok: true, ...config });
+});
+
+// Same runner as a typed command, so there is one path to Twitch.
+app.post('/api/chat/mod-button', async (req, res) => {
+  try {
+    const ctx = await commandContext(req.body?.channel);
+    const { parsed, error } = prepareButton(modButtonConfig(process.env.CHAT_MOD_BUTTONS), req.body, {
+      channel: ctx.channel,
+      channelId: ctx.channelId,
+      canModerate: ctx.channelId === ctx.me || account.canModerate(ctx.channelId),
+    });
+    if (error) return res.status(403).json({ error });
+    const result = await runInChannel(parsed, ctx.channel);
+    if (!result.ok) return res.status(502).json({ error: result.error });
+    res.json({ ok: true, notice: result.message });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Which channel the chat overlays render. Empty means our own channel, so an

@@ -110,3 +110,32 @@ test('Allow sends the moderator\'s id, and each prompt only takes its own answer
   const stale = await answerHold(hold, 'deny', { helix: fakeHelix({ ok: false, status: 400, error: 'message already handled' }).helix, me: '1' });
   assert.deepEqual([stale.ok, stale.done], [false, true]);
 });
+
+const { buttonProblem, prepareButton } = require('../twitch-commands');
+const { modButtonConfig, DEFAULT_MOD_BUTTONS } = require('../public/chat-mod');
+
+test('the default buttons are valid, and a saved button must be a known command', () => {
+  for (const b of DEFAULT_MOD_BUTTONS) assert.equal(buttonProblem(b), null);
+  assert.equal(buttonProblem({ symbol: '\u{1F528}', label: 'Spam', command: '/ban {user} Spam. Banned by cha0s' }), null);
+  assert.ok(buttonProblem({ symbol: 'x', label: 'a', command: '/bna {user}' }));
+  assert.ok(buttonProblem({ symbol: 'x', label: 'a', command: 'hello chat' }));
+  assert.ok(buttonProblem({ symbol: 'icon:nope', label: 'a', command: '/ban {user}' }));
+});
+
+test('nothing saved means Twitch\'s three; an emptied list stays empty', () => {
+  assert.equal(modButtonConfig('').buttons.length, 3);
+  assert.equal(modButtonConfig('{"buttons":[]}').buttons.length, 0);
+  assert.equal(modButtonConfig('{"enabled":false,"buttons":[]}').enabled, false);
+});
+
+test('the server refuses a button outside moderated rooms and on the broadcaster', () => {
+  const config = modButtonConfig('');
+  const body = { index: 2, command: '/ban {user}', user: 'bob', userId: '9', messageId: 'm' };
+  const room = { channel: 'r', channelId: '2', canModerate: true };
+  assert.deepEqual(prepareButton(config, body, room).parsed.args.user, { id: '9', login: 'bob' });
+  assert.ok(prepareButton(config, body, { ...room, canModerate: false }).error);
+  assert.ok(prepareButton(config, { ...body, userId: '2' }, room).error);
+  assert.ok(prepareButton(config, { ...body, userId: '' }, room).error);
+  assert.ok(prepareButton(config, { ...body, command: '/clear' }, room).error);
+  assert.ok(prepareButton({ ...config, enabled: false }, body, room).error);
+});
