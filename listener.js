@@ -1083,7 +1083,8 @@ function removeFromChat(removal) {
   if (recentRemovals.length > 200) recentRemovals.shift();
   const cached = historyCache.get(removal.channel);
   if (cached) cached.messages = withoutRemoved(cached.messages, [removal]);
-  if (removal.channel === normalizeLogin(process.env.TWITCH_CHANNEL)) feed.scrub(removal.userId);
+  if (removal.channel === normalizeLogin(process.env.TWITCH_CHANNEL)
+      && (removal.kind === 'clear' || removal.userId)) feed.scrub(removal.userId);
   broadcast({ event: 'chat_remove', ...removal });
   if (removal.kind === 'user') holds.removeUser(removal.channel, removal.userId);
 }
