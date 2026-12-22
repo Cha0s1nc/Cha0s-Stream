@@ -2193,13 +2193,13 @@
         return;
       }
       list.innerHTML = Object.entries(commandsConfig).map(([name, cfg]) => `
-        <div class="command-row ${cfg.enabled ? '' : 'disabled'}" id="cmd-row-${name}">
+        <div class="command-row ${cfg.enabled ? '' : 'disabled'}" id="cmd-row-${escHtml(name)}">
           <label class="toggle" title="${cfg.enabled ? 'Enabled' : 'Disabled'}">
             <input type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="toggleCommand('${name}', this.checked)" />
             <span class="toggle-track"></span>
           </label>
-          <span class="cmd-name">!${name}</span>
-          <span class="cmd-desc">${cfg.description}</span>
+          <span class="cmd-name">!${escHtml(name)}</span>
+          <span class="cmd-desc">${escHtml(cfg.description)}</span>
           <select class="cmd-perm-select" onchange="setCommandPerm('${name}', this.value)">
             ${PERM_LEVELS.filter(p => !MOD_FLOOR_COMMANDS.includes(name) || PERM_LEVELS.indexOf(p) >= PERM_LEVELS.indexOf('moderator')).map(p => `<option value="${p}" ${cfg.permission === p ? 'selected' : ''}>${PERM_LABELS[p]}</option>`).join('')}
           </select>
@@ -2219,7 +2219,7 @@
           </div>
           <input class="setting-input" style="font-size:11px;padding:4px 7px;width:100%;"
             type="text" placeholder="No response"
-            value="${(cfg.response || '').replace(/"/g, '&quot;')}"
+            value="${escHtml(cfg.response || '')}"
             oninput="setCommandResponse('${name}', this.value)"
             title="Variables: {user} {song} {result} {query}" />
         </div>
@@ -2336,7 +2336,7 @@
             <span class="toggle-track"></span>
           </label>
           <input class="setting-input" style="font-size:11px;padding:4px 7px;width:100%;"
-            type="text" value="${triggerDisplay.replace(/"/g, '&quot;')}"
+            type="text" value="${escHtml(triggerDisplay)}"
             oninput="setCustomCommandTrigger('${name}', this.value)"
             title="${match === 'command' ? '! command name' : 'Text to match in chat'}" />
           <select class="cmd-perm-select" onchange="setCustomCommandMatch('${name}', this.value)">
@@ -2363,7 +2363,7 @@
           </div>
           <input class="setting-input" style="font-size:11px;padding:4px 7px;width:100%;"
             type="text" placeholder="Response text"
-            value="${(cfg.response || '').replace(/"/g, '&quot;')}"
+            value="${escHtml(cfg.response || '')}"
             oninput="setCustomCommandResponse('${name}', this.value)"
             title="Variables: {user}" />
           <button onclick="deleteCustomCommand('${name}')" title="Delete" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px;padding:0;line-height:1;">✕</button>
@@ -2654,7 +2654,7 @@
         const r = await fetch('/twitch/auth/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         const data = await r.json();
         if (data.authUrl) {
-          statusText.innerHTML = `Authorize in your browser… If it didn't open, <a href="${data.authUrl}" target="_blank" style="color:var(--accent)">click here</a>.`;
+          statusText.innerHTML = `Authorize in your browser… If it didn't open, <a href="${escHtml(data.authUrl)}" target="_blank" style="color:var(--accent)">click here</a>.`;
         } else {
           statusText.textContent = 'Waiting for authorization in your browser…';
         }
@@ -2699,7 +2699,7 @@
         const r = await fetch('/twitch/auth/bot/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         const data = await r.json();
         if (data.authUrl) {
-          statusText.innerHTML = `Sign in as your bot account in your browser… If it didn't open, <a href="${data.authUrl}" target="_blank" style="color:var(--accent)">click here</a>.`;
+          statusText.innerHTML = `Sign in as your bot account in your browser… If it didn't open, <a href="${escHtml(data.authUrl)}" target="_blank" style="color:var(--accent)">click here</a>.`;
         } else {
           statusText.textContent = 'Waiting for bot authorization in your browser…';
         }
@@ -2881,10 +2881,10 @@
       }
       list.innerHTML = entries.map(([name, action]) => `
         <div class="redeem-item">
-          <span class="redeem-name">${name}</span>
-          <span class="redeem-type-badge">${action.type}</span>
-          <span style="font-size:11px;color:var(--text3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:8px">${getRedeemDetail(action)}</span>
-          <button class="btn btn-danger btn-sm" onclick="deleteRedeem('${name.replace(/'/g, "\\'")}')">Remove</button>
+          <span class="redeem-name">${escHtml(name)}</span>
+          <span class="redeem-type-badge">${escHtml(action.type)}</span>
+          <span style="font-size:11px;color:var(--text3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:8px">${escHtml(getRedeemDetail(action))}</span>
+          <button class="btn btn-danger btn-sm" data-name="${escHtml(name)}" onclick="deleteRedeem(this.dataset.name)">Remove</button>
         </div>
       `).join('');
     }
@@ -3435,9 +3435,9 @@
         var row = document.createElement('div');
         row.className = 'trigger-row';
         row.style.gridTemplateColumns = '36px 110px 1fr 160px 160px 60px';
-        var safeResp   = (t.response || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
-        var safeSound  = (t.sound   || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
-        var safeScript = (t.script   || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+        var safeResp = escHtml(t.response || '');
+        var safeSound = escHtml(t.sound || '');
+        var safeScript = escHtml(t.script || '');
         row.innerHTML =
           '<label class="toggle" style="margin:auto;">'
           + '<input type="checkbox" id="trigger-' + type + '-enabled"' + (t.enabled ? ' checked' : '') + '>'
@@ -3527,13 +3527,13 @@
         var name = filename.replace(/\.[^.]+$/, '');
         var item = document.createElement('div');
         item.className = 'sound-item';
-        var safeFn = filename.replace(/'/g, "\\'");
-        var safeN  = name.replace(/'/g, "\\'");
+        var safe = escHtml(filename);
+        var safeName = escHtml(name);
         item.innerHTML =
-          '<span class="sound-name" title="' + filename + '">' + filename + '</span>'
+          '<span class="sound-name" title="' + safe + '">' + safe + '</span>'
           + '<div style="display:flex;gap:6px;flex-shrink:0;">'
-          + '<button class="btn btn-secondary btn-sm" onclick="previewSoundFile(\'' + safeN + '\')" title="Preview">&#9654;</button>'
-          + '<button class="btn btn-secondary btn-sm" style="color:var(--red,#ff453a);" onclick="deleteSoundFile(\'' + safeFn + '\')" title="Delete">&#x2715;</button>'
+          + '<button class="btn btn-secondary btn-sm" data-name="' + safeName + '" onclick="previewSoundFile(this.dataset.name)" title="Preview">&#9654;</button>'
+          + '<button class="btn btn-secondary btn-sm" style="color:var(--red,#ff453a);" data-name="' + safe + '" onclick="deleteSoundFile(this.dataset.name)" title="Delete">&#x2715;</button>'
           + '</div>';
         list.appendChild(item);
       });
