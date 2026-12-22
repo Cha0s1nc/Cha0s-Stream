@@ -144,11 +144,6 @@
       .panel-view.active { opacity: 0; transform: translateX(var(--panel-enter-x, 0px)); }
     }
 
-    /* Opening a settings category. Deliberately an animation and not a
-       transition: the groups go from hidden to shown, so there is no pair of
-       states to interpolate between. */
-    @keyframes catZoomIn { from { opacity: 0; transform: scale(0.965); } to { opacity: 1; transform: none; } }
-    .settings-cat-opening { animation: catZoomIn var(--dur-slow) var(--ease-out); }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex-shrink: 0; transition: background 0.3s; }
     .dot.on { background: var(--green); }
     .dot.off { background: var(--red); }
@@ -336,49 +331,181 @@
     .page-title + .settings-view { padding-top: 0; }
     .settings-view::-webkit-scrollbar { width: 4px; }
     .settings-view::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
-    /* Settings categories. The 14 groups are all still in the DOM; the grid just
-       decides which ones are visible, so nothing had to be physically reordered. */
-    .settings-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .settings-cat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 14px; cursor: pointer; text-align: left; transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease; }
-    .settings-cat:hover { border-color: var(--accent); background: var(--surface2); }
-    .settings-cat-icon { font-size: 20px; line-height: 1; margin-bottom: 8px; color: var(--accent); }
-    .settings-cat-name { font-family: var(--font-display); font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
-    .settings-cat-desc { font-size: 11px; color: var(--text3); line-height: 1.4; }
-    /* Same card as the top-level grid, but the body is only part of it: the
-       switch and the URL button live in the card and must not open it. */
-    .ov-card { padding: 0; cursor: default; display: flex; flex-direction: column; }
-    .ov-card:has(.ov-card-body:hover) { border-color: var(--accent); background: var(--surface2); }
-    .ov-card-body { flex: 1; width: 100%; text-align: left; padding: 16px 14px 6px; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
-    .ov-card-body:active { transform: scale(0.97); }
-    .ov-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 12px 12px; }
+    .settings-group { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; overflow: hidden; }
+    /* Settings: categories on the left, the chosen one on the right. */
+    .set-shell { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 32px; }
+    .set-list { width: 298px; flex-shrink: 0; overflow-y: auto; padding: 7px; gap: 4px; }
+    .set-cat { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px; border: none; border-radius: var(--calm-radius-sm); background: none; text-align: left; cursor: pointer; flex-shrink: 0; transition: background var(--dur-fast); }
+    .set-cat svg { width: 20px; height: 20px; fill: var(--text2); flex-shrink: 0; margin-top: 1px; }
+    .set-cat:hover { background: var(--hover); }
+    .set-cat[aria-current] { background: var(--surface2); }
+    .set-cat[aria-current] svg { fill: var(--accent); }
+    .set-cat-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+    .set-cat-name { font: var(--calm-type-row); font-weight: 600; color: var(--text); }
+    .set-cat-desc { font: var(--calm-type-small); color: var(--text2); }
+    .set-cat .set-cat-off { display: none; }
+    .set-cat.is-off .set-cat-off { display: inline-block; }
+    .set-panel { flex: 1; min-width: 0; }
+    .set-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 20px 24px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .set-head-text { min-width: 0; }
+    .set-head h1 { font: var(--calm-type-title); margin-bottom: 6px; }
+    .set-head p { font: var(--calm-type-regular); color: var(--text2); }
+    .set-master { display: flex; align-items: center; gap: 10px; font: var(--calm-type-small); color: var(--text2); }
+    .set-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 24px 24px; container-type: inline-size; }
+    .set-foot { display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--border); flex-shrink: 0; }
+    .set-savebar { display: flex; align-items: center; gap: 12px; padding: 14px 0 0; }
+    .set-foot .set-hint, .set-savebar .set-hint { flex: 1; margin: 0; }
+    .set-hint { font: var(--calm-type-small); color: var(--text2); margin: 10px 0; }
+    .set-hint a, .setting-desc a { color: var(--accent); }
+    .set-note { font: var(--calm-type-small); color: var(--blue); background: var(--blue-tint); border-radius: var(--calm-radius-sm); padding: 12px 16px; margin: 12px 0; }
+    .set-sect { padding: 20px 0 6px; }
+    .set-body .setting-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .set-body .setting-row:last-child { border-bottom: none; }
+    .set-body .set-sub { padding-left: 24px; }
+    .setting-label { display: flex; flex-direction: column; gap: 3px; flex: 1 1 220px; min-width: 0; }
+    .setting-name { font: var(--calm-type-row); font-weight: 600; color: var(--text); }
+    .setting-desc { font: var(--calm-type-small); color: var(--text2); overflow-wrap: anywhere; }
+    .setting-input { font: var(--calm-type-regular); min-height: 36px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--calm-radius-sm); color: var(--text); padding: 7px 12px; width: 240px; max-width: 100%; outline: none; transition: border-color var(--dur-base); }
+    .setting-input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    select.setting-input { cursor: pointer; }
+    .set-area { min-height: 72px; resize: vertical; }
+    .set-num { width: 80px; }
+    .set-ctl { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .set-inline { font: var(--calm-type-small); color: var(--text2); }
+    .input-wrap { position: relative; width: 240px; max-width: 100%; }
+    .input-wrap .setting-input { width: 100%; padding-right: 36px; }
+    .eye-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; background: none; border: none; border-radius: 4px; color: var(--text3); cursor: pointer; padding: 4px; }
+    .eye-btn svg { width: 16px; height: 16px; fill: currentColor; }
+    .eye-btn[aria-pressed="true"] { color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chips .seg-btn { font: var(--calm-type-small); padding: 4px 10px; border-radius: var(--calm-radius-pill); background: var(--surface2); }
+    .chips .seg-btn:hover { color: var(--text); }
+    .chips .seg-btn.active { background: var(--accent); color: var(--on-accent); }
+    .set-tabs { padding: 16px 0 12px; }
+    .set-cat:focus-visible, .ov-pick:focus-visible, .sources-trigger:focus-visible, .eye-btn:focus-visible, .sounds-drop-zone:focus-visible, .set-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .set-copy { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+    .set-copy code { font: var(--calm-type-small); background: var(--surface2); border-radius: var(--calm-radius-sm); padding: 9px 12px; min-width: 0; overflow-wrap: anywhere; }
+    .set-more { border-bottom: 1px solid var(--border); }
+    .set-more summary { padding: 12px 0; font: var(--calm-type-row); color: var(--accent); cursor: pointer; border-radius: 4px; }
+    .set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; background: var(--surface2); border-radius: var(--calm-radius-md); padding: 16px; margin-bottom: 12px; }
+    .set-grid > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; font: var(--calm-type-small); color: var(--text2); }
+    .set-grid .setting-input, .set-grid .input-wrap { width: 100%; }
+    .set-grid .setting-input, .set-grid .set-copy code { background: var(--surface); }
+    .set-grid .set-wide { grid-column: 1 / -1; }
+
+    /* Command tables. Columns line up when there is room, and wrap when there is not. */
+    .tbl-head, .command-row, .trigger-row { display: grid; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); }
+    .tbl-head { padding: 8px 0; }
+    .command-row, .trigger-row { padding: 10px 0; }
+    .tbl-builtin .tbl-head, .tbl-builtin .command-row { grid-template-columns: 36px minmax(90px, 1.2fr) 150px 100px minmax(0, 1.4fr); }
+    .tbl-custom .tbl-head, .tbl-custom .command-row { grid-template-columns: 36px minmax(80px, 1fr) 110px 120px 100px minmax(0, 1.4fr) 50px; }
+    .tbl-triggers .tbl-head, .trigger-row { grid-template-columns: 36px 70px minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 0.9fr) 40px; }
+    .tbl .setting-input { width: 100%; min-width: 0; min-height: 32px; padding: 5px 10px; }
+    .cmd-cell { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .command-row.disabled .cmd-name, .command-row.disabled .cmd-desc { color: var(--text3); }
+    .cmd-name { font: var(--calm-type-row); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+    .cmd-desc { font: var(--calm-type-small); color: var(--text2); }
+    .tbl-empty { padding: 14px 0; font: var(--calm-type-small); color: var(--text2); }
+    .trigger-sound { display: flex; gap: 6px; min-width: 0; }
+    .trigger-sound .btn { padding: 0 8px; }
+    .trigger-vars-hint { font: var(--calm-type-small); color: var(--text3); margin-top: 3px; }
+    .set-add { padding: 4px 0 8px; }
+    #custom-cmd-add-form { flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    #custom-cmd-add-form .setting-input { width: 150px; }
+    #custom-cmd-add-form #new-cmd-response { flex: 1; min-width: 180px; }
+    .sources-dropdown { position: relative; }
+    .sources-trigger { font: var(--calm-type-small); width: 100%; min-height: 32px; min-width: 90px; display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--calm-radius-sm); color: var(--text); padding: 5px 10px; cursor: pointer; text-align: left; }
+    .sources-trigger:hover { border-color: var(--accent); }
+    .sources-trigger .caret { font-size: 9px; color: var(--text3); }
+    .sources-panel { display: none; position: fixed; background: var(--surface); border: 1px solid var(--border); border-radius: var(--calm-radius-sm); padding: 6px; z-index: 1000; min-width: 160px; box-shadow: 0 4px 16px rgba(0,0,0,0.4); }
+    .sources-panel.open { display: block; }
+    .source-check-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
+    .source-check-row:hover { background: var(--surface2); }
+    .source-check-row input[type=checkbox] { accent-color: var(--accent); width: 13px; height: 13px; cursor: pointer; flex-shrink: 0; }
+    .source-check-row label { font: var(--calm-type-small); color: var(--text2); cursor: pointer; }
+    .redeem-item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .redeem-name { flex: 1 1 140px; font: var(--calm-type-row); font-weight: 600; overflow-wrap: anywhere; }
+    .redeem-detail { flex: 2 1 160px; font: var(--calm-type-small); color: var(--text2); overflow-wrap: anywhere; }
+    .redeem-add-row, .redeem-detail-fields { display: flex; flex-wrap: wrap; gap: 8px; }
+    .redeem-add-row { padding: 12px 0 0; }
+    .redeem-add-row > .setting-input { width: 160px; }
+    .redeem-detail-fields { flex: 1; min-width: 180px; }
+    .redeem-detail-fields #new-redeem-detail { flex: 1; min-width: 120px; width: auto; }
+
+    /* Overlays */
+    .ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-top: 4px; }
+    .ov-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; background: var(--surface2); border: 1px solid transparent; border-radius: var(--calm-radius-md); position: relative; }
+    .ov-card.selected { border-color: var(--accent); }
+    .ov-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; align-self: stretch; }
+    .ov-pick { border: none; background: none; padding: 0; text-align: left; border-radius: 4px; }
+    button.ov-pick { cursor: pointer; }
+    /* The whole card selects; the switch and Copy URL sit above that hit area. */
+    button.ov-pick::after { content: ''; position: absolute; inset: 0; border-radius: var(--calm-radius-md); }
+    .ov-card .toggle, .ov-card .link-btn { position: relative; z-index: 1; }
+    .ov-name { font: var(--calm-type-row); font-weight: 600; color: var(--text); }
     .ov-url-src { display: none; }
-    .ov-state { margin-right: auto; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text3); }
-    .ov-state .dot:not(.on) { background: var(--text3); box-shadow: none; }
+    .ov-state { display: flex; align-items: center; gap: 6px; font: var(--calm-type-small); color: var(--text2); }
+    .ov-state .dot:not(.on) { background: var(--text3); }
     .ov-state.live { color: var(--text); }
     .ov-state.blank { color: var(--yellow); }
     .ov-state.blank .dot { background: var(--yellow); }
-    .settings-catbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-    .settings-cat.is-off { opacity: 0.55; }
-    .settings-cat-off { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; }
-    .settings-catbar-title { font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--text); }
-    .settings-group { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; overflow: hidden; }
-    .settings-group-title { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 14px 8px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; display: flex; align-items: center; justify-content: space-between; }
-    .settings-group-title:hover { color: var(--text2); }
-    .sg-chevron { font-size: 9px; transition: transform var(--dur-base); flex-shrink: 0; }
-    .settings-group.collapsed .sg-chevron { transform: rotate(-90deg); }
-    .settings-group.collapsed .settings-group-title { border-bottom: none; }
-    .settings-group.collapsed > *:not(.settings-group-title) { display: none !important; }
-    .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; gap: 16px; border-bottom: 1px solid var(--border); }
-    .setting-row:last-child { border-bottom: none; }
-    .setting-label { display: flex; flex-direction: column; gap: 2px; flex: 1; }
-    .setting-name { font-size: 13px; font-weight: 500; color: var(--text); }
-    .setting-desc { font-size: 11px; color: var(--text3); }
-    .setting-input { font: var(--calm-type-regular); min-height: 36px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--calm-radius-sm); color: var(--text); padding: 7px 12px; width: 240px; outline: none; transition: border-color var(--dur-base); }
-    .setting-input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-    .input-wrap { position: relative; width: 240px; }
-    .input-wrap .setting-input { width: 100%; padding-right: 30px; }
-    .eye-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text3); cursor: pointer; font-size: 13px; padding: 0; line-height: 1; }
-    .settings-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 0 0; align-items: center; }
+    .alert-type { display: grid; grid-template-columns: 12px 80px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+    .alert-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .alert-preview { font: var(--calm-type-small); color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .alert-edit { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--surface2); border-radius: var(--calm-radius-md); padding: 10px 12px; }
+    .alert-edit .setting-input { flex: 1; min-width: 150px; background: var(--surface); }
+    .alert-edit p { flex-basis: 100%; }
+    .color-swatch { -webkit-appearance: none; appearance: none; width: 34px; height: 30px; border-radius: var(--calm-radius-xs); border: 1px solid var(--border); cursor: pointer; padding: 2px; background: var(--surface2); flex-shrink: 0; }
+    .color-swatch::-webkit-color-swatch-wrapper { padding: 0; border-radius: 4px; }
+    .color-swatch::-webkit-color-swatch { border: none; border-radius: 4px; }
+    .css-body { padding-bottom: 8px; }
+    .css-textarea { display: block; width: 100%; min-height: 120px; margin-top: 8px; font-family: var(--font-mono); font-size: 11px; line-height: 1.5; resize: vertical; }
+    /* The checkerboard is the point: it shows exactly what OBS keys out. */
+    .np-preview-wrap {
+      margin-top: 12px; border-radius: var(--calm-radius-sm); overflow: hidden; border: 1px solid var(--border);
+      background-color: #2a2a2e;
+      background-image: linear-gradient(45deg, #232326 25%, transparent 25%), linear-gradient(-45deg, #232326 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, #232326 75%), linear-gradient(-45deg, transparent 75%, #232326 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .np-preview { display: block; width: 100%; height: 190px; border: 0; }
+
+    /* Sounds */
+    .sounds-drop-zone { width: 100%; margin: 12px 0; padding: 18px; background: none; border: 2px dashed var(--border); border-radius: var(--calm-radius-sm); color: var(--text2); font: var(--calm-type-small); cursor: pointer; transition: border-color var(--dur-slow); }
+    .sounds-drop-zone.drag-over { border-color: var(--accent); color: var(--text); }
+    #sounds-list { display: flex; flex-direction: column; gap: 4px; }
+    .sound-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; background: var(--surface2); border-radius: var(--calm-radius-sm); }
+    .sound-name { font: var(--calm-type-small); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+    /* The window goes down to 800 wide: the list keeps icon and name. */
+    @media (max-width: 1100px) {
+      .set-shell { gap: 8px; padding: 12px; }
+      .set-list { width: 160px; }
+      .set-cat { align-items: center; padding: 8px 10px; gap: 10px; }
+      .set-cat-desc { display: none; }
+      .set-cat.is-off .set-cat-off { padding: 2px 4px; }
+      .set-head, .set-foot { padding-left: 16px; padding-right: 16px; }
+      .set-body { padding: 0 16px 16px; }
+    }
+    /* 500px tall: the header gives its room back to the settings. */
+    @media (max-height: 620px) {
+      .set-head { padding-top: 10px; padding-bottom: 8px; }
+      .set-head h1 { font-size: 18px; margin-bottom: 2px; }
+      .set-head p { font: var(--calm-type-small); }
+      .set-foot { padding-top: 8px; padding-bottom: 8px; }
+    }
+    @container (max-width: 620px) {
+      .tbl-head { display: none; }
+      .tbl .command-row, .tbl .trigger-row { display: flex; flex-wrap: wrap; }
+      .tbl .command-row > .cmd-cell { flex: 1 1 calc(100% - 46px); }
+      .tbl .command-row > :not(.toggle):not(.cmd-cell):not(.link-btn), .tbl .trigger-row > :not(.toggle):not(.trigger-event-label):not(.link-btn) { flex: 1 1 140px; min-width: 0; }
+      .tbl-custom .command-row > input.setting-input:first-of-type { flex-basis: calc(100% - 46px); }
+      .trigger-row > .trigger-event-label { flex: 1 1 calc(100% - 46px); }
+      .alert-type { grid-template-columns: 12px minmax(0, 1fr) auto auto; }
+      .alert-preview { display: none; }
+    }
+    .trigger-event-label { font: var(--calm-type-row); font-weight: 600; }
     /* Calm's pill, field, switch and choice. Every page uses these; do not make a local variant. */
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; font: var(--calm-type-strong); padding: 0 16px; border-radius: var(--calm-radius-pill); border: 1px solid transparent; cursor: pointer; white-space: nowrap; transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), opacity var(--dur-base), transform var(--dur-fast) var(--ease-out); }
     .btn svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
@@ -408,8 +535,6 @@
     .btn-approve:hover { background: color-mix(in srgb, var(--calm-success) 22%, transparent); }
     .save-status { font-size: 12px; color: var(--green); opacity: 0; transition: opacity 0.3s; }
     .save-status.visible { opacity: 1; }
-    .jellyfin-only { transition: opacity var(--dur-slow); }
-    .jellyfin-only.dimmed { opacity: 0.35; pointer-events: none; }
     .toggle { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
     .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
     .toggle-track { position: absolute; inset: 0; background: var(--border-strong); border-radius: 10px; cursor: pointer; transition: background var(--dur-base); }
@@ -465,51 +590,6 @@
     .queue-item.played { opacity: 0.6; }
     .wishlist-item { background: var(--surface); border: 1px solid color-mix(in srgb, var(--calm-error) 25%, transparent); border-radius: 8px; padding: 9px 11px; display: flex; align-items: center; gap: 8px; animation: fadeIn 0.15s ease; }
     .sr-mode-badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 8px; background: var(--accent-glow); color: var(--accent); }
-    .redeem-list { padding: 0; }
-    .redeem-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
-    .redeem-item:last-child { border-bottom: none; }
-    .redeem-name { font-size: 12px; font-weight: 500; color: var(--text); flex: 1; font-family: var(--font-mono); }
-    .redeem-type-badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: var(--surface2); color: var(--text2); }
-    .redeem-add-row { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--border); align-items: flex-end; flex-wrap: wrap; }
-    .redeem-add-row .setting-input { width: auto; flex: 1; min-width: 120px; }
-    select.setting-input { cursor: pointer; }
-    .redeem-detail-fields { display: flex; gap: 8px; flex: 1; min-width: 200px; }
-    .commands-view { overflow-y: auto; padding: 20px; }
-    .commands-view::-webkit-scrollbar { width: 4px; }
-    .commands-view::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
-    .commands-table { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-    .commands-table-header { display: grid; grid-template-columns: 36px 110px 160px 130px 100px 1fr; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--surface2); }
-    .commands-table-header span { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; }
-    .command-row { display: grid; grid-template-columns: 36px 110px 160px 130px 100px 1fr; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--border); transition: background 0.1s; }
-    .command-row:last-child { border-bottom: none; }
-    .command-row:hover { background: var(--hover); }
-    .command-row.disabled .cmd-name, .command-row.disabled .cmd-desc { opacity: 0.38; }
-    .cmd-name { font-family: var(--font-mono); font-size: 12px; color: var(--accent); font-weight: 600; }
-    .cmd-desc { font-size: 12px; color: var(--text2); }
-    .cmd-perm-select { font-family: var(--font); font-size: 11px; font-weight: 500; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 5px 8px; width: 100%; outline: none; cursor: pointer; }
-    .commands-save-bar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 16px 0 0; }
-    .trigger-row { display: grid; grid-template-columns: 36px 110px 1fr 160px 160px 60px; align-items: start; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
-    .trigger-row:last-child { border-bottom: none; }
-    .trigger-event-label { font-size: 12px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 6px; padding-top: 4px; }
-    .trigger-response-input, .trigger-script-input { font-family: var(--font); font-size: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 5px 8px; width: 100%; outline: none; transition: border-color var(--dur-base); }
-    .trigger-script-input { font-family: var(--font-mono); font-size: 11px; color: var(--text2); }
-    .trigger-response-input:focus, .trigger-script-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-    .trigger-response-input::placeholder, .trigger-script-input::placeholder { color: var(--text3); }
-    .trigger-vars-hint { font-size: 10px; color: var(--text3); margin-top: 3px; }
-    .sound-item { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: var(--surface2); border-radius: 7px; border: 1px solid var(--border); }
-    .sound-name { font-size: 12px; font-family: var(--font-mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
-    .sounds-drop-zone { border: 2px dashed var(--border); border-radius: 8px; padding: 18px; text-align: center; color: var(--text3); font-size: 12px; transition: border-color var(--dur-slow); cursor: pointer; }
-    .sounds-drop-zone.drag-over { border-color: var(--accent); color: var(--text2); }
-    .sources-dropdown { position: relative; }
-    .sources-trigger { font-family: var(--font); font-size: 11px; font-weight: 500; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text2); padding: 5px 8px; cursor: pointer; display: flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; min-width: 90px; justify-content: space-between; }
-    .sources-trigger:hover { border-color: var(--accent); }
-    .sources-trigger .caret { font-size: 9px; opacity: 0.5; }
-    .sources-panel { display: none; position: fixed; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px; z-index: 1000; min-width: 160px; box-shadow: 0 4px 16px rgba(0,0,0,0.4); }
-    .sources-panel.open { display: block; }
-    .source-check-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
-    .source-check-row:hover { background: var(--surface2); }
-    .source-check-row input[type=checkbox] { accent-color: var(--accent); width: 13px; height: 13px; cursor: pointer; flex-shrink: 0; }
-    .source-check-row label { font-size: 12px; color: var(--text2); cursor: pointer; }
     .plugin-card { border-bottom: 1px solid var(--border); padding: 14px 16px; }
     .plugin-card:last-child { border-bottom: none; }
     .plugin-header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
@@ -521,26 +601,6 @@
     .plugin-panel { margin-top: 12px; padding: 12px; background: var(--surface2); border-radius: 8px; border: 1px solid var(--border); font-size: 13px; }
     .btn-danger-sm { font-size: 11px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--red-edge); color: var(--red); background: transparent; cursor: pointer; }
     .btn-danger-sm:hover { background: var(--red-tint); }
-    .settings-group-subtitle { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; padding: 10px 14px 6px; border-top: 1px solid var(--border); background: var(--surface2); }
-    .alert-type-row { display: grid; grid-template-columns: 110px 36px 36px 1fr 150px; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--border); }
-    .alert-type-row:last-child { border-bottom: none; }
-    .alert-type-name { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text); }
-    .color-swatch { -webkit-appearance: none; appearance: none; width: 32px; height: 26px; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; padding: 2px; background: var(--surface2); }
-    .color-swatch::-webkit-color-swatch-wrapper { padding: 0; border-radius: 4px; }
-    .color-swatch::-webkit-color-swatch { border: none; border-radius: 4px; }
-    .alert-msg-input { font-family: var(--font-mono); font-size: 11px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 5px 8px; width: 100%; outline: none; }
-    .alert-msg-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-    .alert-vars-hint { font-size: 10px; color: var(--text3); padding: 2px 14px 6px; font-family: var(--font-mono); }
-    .custom-css-wrap { padding: 10px 14px; border-top: 1px solid var(--border); }
-    .custom-css-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: var(--text2); user-select: none; }
-    .custom-css-toggle .caret { font-size: 9px; color: var(--text3); transition: transform var(--dur-base); }
-    .custom-css-toggle.open .caret { transform: rotate(90deg); }
-    .custom-css-body { display: none; margin-top: 10px; }
-    .custom-css-body.open { display: block; }
-    .css-textarea { width: 100%; min-height: 120px; font-family: var(--font-mono); font-size: 11px; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; color: var(--text); padding: 8px 10px; outline: none; resize: vertical; line-height: 1.5; }
-    .css-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-    .css-classes-hint { font-size: 10px; color: var(--text3); margin-top: 6px; line-height: 1.6; font-family: var(--font-mono); }
-    .alert-style-save-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--border); background: var(--surface2); }
     /* flex:1 and min-height:0 are what make this scroll. Without them it is a flex
        child sized to its content, so it grows past the viewport and overflow-y has
        nothing to clip. min-height:0 because a column flex item will not shrink
@@ -631,19 +691,6 @@
       }
     }
 
-    .overlay-url { font-size: 11px; color: var(--accent); background: var(--surface2); padding: 5px 9px; border-radius: 6px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
-    .settings-group-subtitle.ov-section { font-size: 11px; color: var(--text2); background: var(--surface2); letter-spacing: 0.05em; padding-top: 12px; padding-bottom: 8px; }
-    /* The checkerboard is the point: it shows exactly what OBS keys out. */
-    .np-preview-wrap {
-      margin: 10px 14px 4px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border);
-      background-color: #2a2a2e;
-      background-image: linear-gradient(45deg, #232326 25%, transparent 25%), linear-gradient(-45deg, #232326 25%, transparent 25%),
-                        linear-gradient(45deg, transparent 75%, #232326 75%), linear-gradient(-45deg, transparent 75%, #232326 75%);
-      background-size: 16px 16px;
-      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-    }
-    .np-preview { display: block; width: 100%; height: 190px; border: 0; }
-
     /* ── Light theme ── */
     /* Colors come from calm-tokens.css. Calm has no scrim or light shadows yet. */
     html[data-theme="light"] .theme-picker { box-shadow: 0 6px 24px rgba(0,0,0,0.14); }
@@ -692,7 +739,7 @@
     </div>
   </div>
   <div id="update-banner" class="update-banner">
-    <div class="update-banner-text"><div class="update-banner-dot"></div><span id="update-banner-msg">A new version is available — downloading...</span></div>
+    <div class="update-banner-text"><div class="update-banner-dot"></div><span id="update-banner-msg">A new version is available. Downloading...</span></div>
     <button class="update-install-btn" id="update-install-btn" style="display:none">Restart & Install</button>
   </div>
   <div class="body-wrap">
@@ -809,285 +856,81 @@
         </div>
       </div>
       <div class="panel-view" id="tab-settings">
-        <div class="settings-view">
-          <div class="settings-cats" id="settings-cats">
-            <button class="settings-cat" data-gocat="commands"><div class="settings-cat-icon">⌨</div><div class="settings-cat-name">Commands</div><div class="settings-cat-desc">Chat commands, custom commands and channel point redeems</div></button>
-            <button class="settings-cat" data-gocat="media"><div class="settings-cat-icon">▶</div><div class="settings-cat-name">Media</div><div class="settings-cat-desc">Which player to control, and how to reach it</div></button>
-            <button class="settings-cat" data-gocat="requests"><div class="settings-cat-icon">☰</div><div class="settings-cat-name">Song Requests</div><div class="settings-cat-desc">How viewers request tracks and how they get approved</div></button>
-            <button class="settings-cat" data-gocat="connections"><div class="settings-cat-icon">⇄</div><div class="settings-cat-name">Connections</div><div class="settings-cat-desc">Twitch, OBS and the Cha0s Guard relay</div></button>
-            <button class="settings-cat" data-gocat="overlays"><div class="settings-cat-icon">▣</div><div class="settings-cat-name">Overlays</div><div class="settings-cat-desc">Browser sources for your streaming software</div></button>
-            <button class="settings-cat" data-gocat="audio"><div class="settings-cat-icon">♪</div><div class="settings-cat-name">Audio</div><div class="settings-cat-desc">Text to speech and sound effects</div></button>
-            <button class="settings-cat" data-gocat="advanced"><div class="settings-cat-icon">⚙</div><div class="settings-cat-name">Advanced</div><div class="settings-cat-desc">Ports, script allowlist and other rarely-touched settings</div></button>
-          </div>
-          <div class="settings-catbar" id="settings-catbar" hidden>
-            <button class="btn btn-secondary btn-sm" id="settings-back">← All settings</button>
-            <span class="settings-catbar-title" id="settings-cat-name"></span>
-            <label class="toggle" id="settings-cat-toggle-wrap" hidden style="margin-left:auto;">
-              <input type="checkbox" id="settings-cat-toggle" /><span class="toggle-track"></span>
-            </label>
-          </div>
-          <div class="settings-group" data-cat="media" id="media-mode-group">
-            <div class="settings-group-title">Media Control Mode</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Media Control Mode</div><div class="setting-desc">Cascade: direct control via Cascade app. Cider: Cider's local API. Jellyfin: API session control. OS: system media keys. Spotify: Spotify Web API.</div></div><div class="seg-control"><button class="seg-btn" data-mode="cascade" id="mode-cascade" style="display:none">Cascade</button><button class="seg-btn" data-mode="cider" id="mode-cider" style="display:none">Cider</button><button class="seg-btn active" data-mode="jellyfin" id="mode-jellyfin">Jellyfin</button><button class="seg-btn" data-mode="os" id="mode-os">OS Keys</button><button class="seg-btn" data-mode="spotify" id="mode-spotify">Spotify</button></div></div>
-          </div>
-          <div class="settings-group" data-cat="commands">
-            <div class="settings-group-title">Commands</div>
-            <div class="commands-view">
-              <div class="commands-table">
-                <div class="commands-table-header"><span></span><span>Command</span><span>Description</span><span>Permission</span><span>Sources</span><span>Response</span></div>
-                <div id="commands-list"></div>
-              </div>
-              <div class="commands-save-bar"><span class="save-status" id="cmd-save-status">✓ Saved</span><button class="btn btn-primary" id="btn-save-commands">Save Commands</button></div>
-              <div style="margin-top:28px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><span style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em;">Custom Commands</span><button class="btn btn-secondary" id="btn-add-custom-cmd" style="font-size:11px;padding:5px 12px;">+ Add Command</button></div>
-                <div class="commands-table">
-                  <div class="commands-table-header" style="grid-template-columns:36px 90px 90px 130px 100px 1fr 28px;"><span></span><span>Trigger</span><span>Match</span><span>Permission</span><span>Sources</span><span>Response</span><span></span></div>
-                  <div id="custom-commands-list"><div style="padding:14px;font-size:12px;color:var(--text3)">No custom commands yet.</div></div>
-                </div>
-                <div id="custom-cmd-add-form" style="display:none;margin-top:12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;">
-                  <div style="display:grid;grid-template-columns:90px 90px 130px 100px 1fr auto;gap:8px;align-items:center;">
-                    <input class="setting-input" id="new-cmd-name" type="text" placeholder="!commandname" style="font-size:12px;padding:5px 8px;" />
-                    <select class="cmd-perm-select" id="new-cmd-match" onchange="updateNewCmdPlaceholder()"><option value="command">! Command</option><option value="contains">Contains</option><option value="starts">Starts with</option></select>
-                    <select class="cmd-perm-select" id="new-cmd-perm"><option value="everyone">Everyone</option><option value="subscriber">Subscribers+</option><option value="vip">VIPs+</option><option value="moderator">Moderators+</option><option value="lead_moderator">Lead Mods+</option><option value="broadcaster">Broadcaster only</option></select>
-                    <div class="sources-dropdown" id="sd-new"><div class="sources-trigger" onclick="toggleSourcesPanel('new',event)"><span id="sl-new">Chat</span><span class="caret">▼</span></div><div class="sources-panel" id="sp-new"><div class="source-check-row"><input type="checkbox" id="sc-new-chat" checked onchange="toggleSource('new','chat',this.checked)" /><label for="sc-new-chat">Chat</label></div><div class="source-check-row"><input type="checkbox" id="sc-new-whisper" onchange="toggleSource('new','whisper',this.checked)" /><label for="sc-new-whisper">Whisper</label></div><div class="source-check-row"><input type="checkbox" id="sc-new-redemption_input" onchange="toggleSource('new','redemption_input',this.checked)" /><label for="sc-new-redemption_input">Redemption</label></div></div></div>
-                    <input class="setting-input" id="new-cmd-response" type="text" placeholder="Response text — supports {user}" style="font-size:12px;padding:5px 8px;" />
-                    <button class="btn btn-primary" onclick="addCustomCommand()" style="font-size:11px;padding:5px 12px;white-space:nowrap;">Add</button>
-                  </div>
-                </div>
-                <div class="commands-save-bar"><span class="save-status" id="custom-cmd-save-status">✓ Saved</span><button class="btn btn-primary" id="btn-save-custom-commands">Save Custom Commands</button></div>
-              </div>
-              <div style="margin-top:28px;">
-                <div style="margin-bottom:10px;"><span style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em;">Event Triggers</span><p style="font-size:12px;color:var(--text3);margin-top:4px;">Automatically send a chat message, play a sound, or run a script when a Twitch event fires.</p></div>
-                <div class="commands-table">
-                  <div class="commands-table-header" style="grid-template-columns:36px 110px 1fr 160px 160px 60px;"><span></span><span>Event</span><span>Chat Response <span style="font-weight:400;opacity:0.6;">(leave blank to skip)</span></span><span>Sound <span style="font-weight:400;opacity:0.6;">(name or URL)</span></span><span>Script Path <span style="font-weight:400;opacity:0.6;">(optional)</span></span><span>Test</span></div>
-                  <div id="triggers-list"></div>
-                </div>
-                <div class="commands-save-bar"><span class="save-status" id="triggers-save-status">&#x2713; Saved</span><button class="btn btn-primary" id="btn-save-triggers">Save Triggers</button></div>
-              </div>
+        <div class="set-shell">
+          <nav class="set-list card" aria-label="Settings categories">
+            <button type="button" class="set-cat" data-gocat="commands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg><span class="set-cat-text"><span class="set-cat-name">Commands</span><span class="set-cat-desc">Chat commands, custom commands and channel point redeems</span></span><span class="set-cat-off tag">Off</span></button>
+            <button type="button" class="set-cat" data-gocat="media"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span class="set-cat-text"><span class="set-cat-name">Media</span><span class="set-cat-desc">Which player to control, and how to reach it</span></span><span class="set-cat-off tag">Off</span></button>
+            <button type="button" class="set-cat" data-gocat="requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg><span class="set-cat-text"><span class="set-cat-name">Song Requests</span><span class="set-cat-desc">How viewers request tracks and how they get approved</span></span><span class="set-cat-off tag">Off</span></button>
+            <button type="button" class="set-cat" data-gocat="connections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg><span class="set-cat-text"><span class="set-cat-name">Connections</span><span class="set-cat-desc">Twitch, OBS and the Cha0s Guard relay</span></span><span class="set-cat-off tag">Off</span></button>
+            <button type="button" class="set-cat" data-gocat="overlays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg><span class="set-cat-text"><span class="set-cat-name">Overlays</span><span class="set-cat-desc">Browser sources for your streaming software</span></span><span class="set-cat-off tag">Off</span></button>
+            <button type="button" class="set-cat" data-gocat="audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg><span class="set-cat-text"><span class="set-cat-name">Audio</span><span class="set-cat-desc">Text to speech and sound effects</span></span><span class="set-cat-off tag">Off</span></button>
+            <button type="button" class="set-cat" data-gocat="advanced"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg><span class="set-cat-text"><span class="set-cat-name">Advanced</span><span class="set-cat-desc">Ports, script allowlist and other rarely touched settings</span></span><span class="set-cat-off tag">Off</span></button>
+          </nav>
+          <section class="set-panel card" aria-labelledby="settings-cat-name">
+            <div class="set-head">
+              <div class="set-head-text"><h1 id="settings-cat-name"></h1><p id="settings-cat-help"></p></div>
+              <div class="set-master" id="settings-cat-toggle-wrap" hidden><span id="settings-cat-state" aria-hidden="true"></span><label class="toggle"><input type="checkbox" id="settings-cat-toggle" /><span class="toggle-track"></span></label></div>
             </div>
-          </div>
-          <div class="settings-group" data-cat="media" data-mode="jellyfin">
-            <div class="settings-group-title">Jellyfin</div>
-            <div class="setting-row jellyfin-only" id="jf-row-url"><div class="setting-label"><div class="setting-name">Server URL</div><div class="setting-desc">e.g. http://[LOCAL IP]:8096</div></div><input class="setting-input" id="cfg-jellyfin-url" type="text" placeholder="http://..." /></div>
-            <div class="setting-row jellyfin-only" id="jf-row-key"><div class="setting-label"><div class="setting-name">API Key</div><div class="setting-desc">Dashboard → API Keys</div></div><div class="input-wrap"><input class="setting-input" id="cfg-jellyfin-key" type="password" placeholder="••••••••" /><button class="eye-btn" data-target="cfg-jellyfin-key">👁</button></div></div>
-            <div class="setting-row jellyfin-only" id="jf-row-password"><div class="setting-label"><div class="setting-name">Password</div><div class="setting-desc">Used instead of API key if set</div></div><div class="input-wrap"><input class="setting-input" id="cfg-jellyfin-password" type="password" placeholder="••••••••" /><button class="eye-btn" data-target="cfg-jellyfin-password">👁</button></div></div>
-            <div class="setting-row jellyfin-only" id="jf-row-username"><div class="setting-label"><div class="setting-name">Username</div><div class="setting-desc">Your Jellyfin username</div></div><input class="setting-input" id="cfg-jellyfin-username" type="text" placeholder="Username" /></div>
-            <div class="setting-row jellyfin-only" id="jf-row-device"><div class="setting-label"><div class="setting-name">Device ID</div><div class="setting-desc">Leave blank for auto</div></div><input class="setting-input" id="cfg-jellyfin-device" type="text" placeholder="Optional" /></div>
-          </div>
-          <div class="settings-group" data-cat="requests">
-            <div class="settings-group-title">Song Requests</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Enable Song Requests</div><div class="setting-desc">Allow viewers to request songs.</div></div><label class="toggle"><input type="checkbox" id="cfg-sr-enabled" /><span class="toggle-track"></span></label></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Request Handling</div><div class="setting-desc">Approve: a mod or you must approve each request before it queues. Open: requests queue immediately.</div></div><div class="seg-control"><button class="seg-btn active" data-srapproval="approve">Approve first</button><button class="seg-btn" data-srapproval="open">Open</button></div></div>
-            <div class="settings-group-subtitle">Request Filters</div>
-            <div style="padding:6px 14px 4px;font-size:11px;color:var(--text3);">Checked against the track a request resolves to, not what was typed. Matching is case-insensitive and partial, so a short entry can catch more than you meant — "war" would also block "Warpaint".</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Allow Explicit</div><div class="setting-desc">Off refuses tracks marked explicit. Apple Music and Spotify report this; Jellyfin does not, so it cannot be filtered there.</div></div><label class="toggle"><input type="checkbox" id="cfg-sr-allow-explicit" checked /><span class="toggle-track"></span></label></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Blocked Artists</div><div class="setting-desc">One per line.</div></div><textarea class="css-textarea" id="cfg-sr-blocked-artists" style="height:64px;" placeholder="Rick Astley"></textarea></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Blocked Songs</div><div class="setting-desc">One per line.</div></div><textarea class="css-textarea" id="cfg-sr-blocked-songs" style="height:64px;" placeholder="Baby Shark"></textarea></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Request Mode</div><div class="setting-desc">Chat: !sr [song]. Channel Points: requires affiliate.</div></div><div class="seg-control"><button class="seg-btn active" data-srmode="chat" id="srmode-chat">Chat (!sr)</button><button class="seg-btn" data-srmode="channel_points" id="srmode-redeem">Channel Points</button></div></div>
-            <div class="setting-row" id="sr-redeem-name-row"><div class="setting-label"><div class="setting-name">Redeem Name</div><div class="setting-desc">Exact name of the channel point reward</div></div><input class="setting-input" id="cfg-sr-redeem-name" type="text" placeholder="Song Request" /></div>
-          </div>
-          <div class="settings-group" data-cat="media" data-mode="cider">
-            <div class="settings-group-title">Cider</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">App Token</div><div class="setting-desc" id="cider-status-text">Read automatically from Cider's settings. Cider → Settings → Connectivity → Manage External Application Access.</div></div><div style="display:flex;gap:6px;flex-shrink:0;"><button class="btn btn-secondary btn-sm" id="btn-cider-disconnect" style="display:none;" onclick="ciderDisconnect()">Clear</button></div></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Override Token</div><div class="setting-desc">Only needed if the automatic read fails.</div></div><div class="input-wrap"><input class="setting-input" id="cfg-cider-token" type="password" placeholder="read from Cider" /><button class="eye-btn" data-target="cfg-cider-token">👁</button></div></div>
-          </div>
-          <div class="settings-group" data-cat="media" data-mode="spotify">
-            <div class="settings-group-title">Spotify</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Account</div><div class="setting-desc" id="spotify-status-text">Not connected — requires Spotify Premium.</div></div><div style="display:flex;gap:6px;"><button class="btn btn-secondary btn-sm" id="btn-spotify-disconnect" style="display:none;" onclick="spotifyDisconnect()">Disconnect</button><button class="btn btn-primary btn-sm" id="btn-spotify-connect" onclick="spotifyConnect()">Connect Spotify</button></div></div>
-            <details style="border-top:1px solid var(--border);"><summary style="padding:10px 14px;font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;user-select:none;"><span style="font-size:9px;">▶</span> Advanced — Client ID</summary><div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Client ID</div><div class="setting-desc">From <a href="https://developer.spotify.com/dashboard" target="_blank" style="color:var(--accent)">developer.spotify.com</a>. Redirect URI, exactly: <code style="font-size:10px;">http://127.0.0.1:3000/api/spotify/callback</code>. The app owner needs Premium, and other accounts must be added under User Management (up to 5).</div></div><input class="setting-input" id="cfg-spotify-client-id" type="text" placeholder="Your app's Client ID" /></div>
-            </div></details>
-          </div>
-          <div class="settings-group" data-cat="connections">
-            <div class="settings-group-title">OBS WebSocket</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Host</div><div class="setting-desc">Usually localhost</div></div><input class="setting-input" id="cfg-obs-host" type="text" placeholder="localhost" /></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Port</div><div class="setting-desc">Default is 4455</div></div><input class="setting-input" id="cfg-obs-port" type="text" placeholder="4455" /></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Password</div><div class="setting-desc">Tools → WebSocket Server Settings</div></div><div class="input-wrap"><input class="setting-input" id="cfg-obs-password" type="password" placeholder="••••••••" /><button class="eye-btn" data-target="cfg-obs-password">👁</button></div></div>
-          </div>
-          <!-- ── Overlays (Alerts + Chat combined) ── -->
-          <div class="settings-group" data-cat="overlays">
-            <div class="settings-group-title">Overlays</div>
-            <div id="overlay-intro" style="padding:8px 14px 4px;font-size:11px;color:var(--text3);">
-              Each overlay is its own browser source. Switch on the ones you want, copy the URL into OBS, and open one to style it.
+            <div class="set-body">
+<div class="set-group" data-cat="commands">
+<div class="chips set-tabs" role="group" aria-label="Command type"><button type="button" class="seg-btn active" data-cmdtab="builtin" aria-pressed="true">Built-in</button><button type="button" class="seg-btn" data-cmdtab="custom" aria-pressed="false">Custom</button><button type="button" class="seg-btn" data-cmdtab="triggers" aria-pressed="false">Event triggers</button><button type="button" class="seg-btn" data-cmdtab="redeems" aria-pressed="false">Channel point redeems</button></div>
+<div data-cmdpane="builtin">
+<div class="tbl tbl-builtin"><div class="tbl-head caps" aria-hidden="true"><span>On</span><span>Command</span><span>Who can use it</span><span>From</span><span>Response</span></div><div id="commands-list"></div></div>
+<div class="set-savebar"><p class="set-hint">Responses can use {user}, {song} and {result}. !run and !killswitch can never drop below Moderators+.</p><span class="save-status" id="cmd-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" id="btn-save-commands">Save commands</button></div>
+</div>
+<div data-cmdpane="custom" hidden>
+<div class="set-add"><button type="button" class="btn btn-secondary btn-sm" id="btn-add-custom-cmd" aria-expanded="false" aria-controls="custom-cmd-add-form">Add a command</button>
+<div id="custom-cmd-add-form" style="display:none"><input class="setting-input" id="new-cmd-name" type="text" placeholder="!commandname" aria-label="Trigger" /><select class="setting-input" id="new-cmd-match" aria-label="Match" onchange="updateNewCmdPlaceholder()"><option value="command">!command</option><option value="contains">Contains</option><option value="starts">Starts with</option></select><select class="setting-input" id="new-cmd-perm" aria-label="Who can use it"><option value="everyone">Everyone</option><option value="subscriber">Subscribers+</option><option value="vip">VIPs+</option><option value="moderator">Moderators+</option><option value="lead_moderator">Lead Mods+</option><option value="broadcaster">Broadcaster only</option></select><div class="sources-dropdown" id="sd-new"><button type="button" class="sources-trigger" onclick="toggleSourcesPanel('new',event)" aria-label="Sources"><span id="sl-new">Chat</span><span class="caret" aria-hidden="true">▼</span></button><div class="sources-panel" id="sp-new"><div class="source-check-row"><input type="checkbox" id="sc-new-chat" checked onchange="toggleSource('new','chat',this.checked)" /><label for="sc-new-chat">Chat</label></div><div class="source-check-row"><input type="checkbox" id="sc-new-whisper" onchange="toggleSource('new','whisper',this.checked)" /><label for="sc-new-whisper">Whisper</label></div><div class="source-check-row"><input type="checkbox" id="sc-new-redemption_input" onchange="toggleSource('new','redemption_input',this.checked)" /><label for="sc-new-redemption_input">Redemption</label></div></div></div><input class="setting-input" id="new-cmd-response" type="text" placeholder="Response text, can use {user}" aria-label="Response" /><button type="button" class="btn btn-primary" onclick="addCustomCommand()">Add</button></div></div>
+<div class="tbl tbl-custom"><div class="tbl-head caps" aria-hidden="true"><span>On</span><span>Trigger</span><span>Match</span><span>Who</span><span>From</span><span>Response</span><span></span></div><div id="custom-commands-list"></div></div>
+<div class="set-savebar"><p class="set-hint">!command matches the first word exactly. Contains and Starts with match anywhere in, or the start of, a message.</p><span class="save-status" id="custom-cmd-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" id="btn-save-custom-commands">Save custom commands</button></div>
+</div>
+<div data-cmdpane="triggers" hidden>
+<div class="tbl tbl-triggers"><div class="tbl-head caps" aria-hidden="true"><span>On</span><span>Event</span><span>Chat response</span><span>Sound</span><span>Script</span><span></span></div><div id="triggers-list"></div></div>
+<div class="set-savebar"><p class="set-hint">A blank chat response sends nothing. Sounds can be a name from Audio or a URL. Scripts run only from folders listed in Advanced under Allowed domains. Test uses the saved trigger.</p><span class="save-status" id="triggers-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" id="btn-save-triggers">Save triggers</button></div>
+</div>
+<div data-cmdpane="redeems" hidden>
+<p class="set-note">Channel point rewards need Twitch affiliate or partner. Make the reward on Twitch first, then match its name here.</p>
+<div class="redeem-list" id="redeem-list"></div>
+<div class="redeem-add-row"><input class="setting-input" id="new-redeem-name" type="text" placeholder="Exact reward name" aria-label="Reward name on Twitch" /><select class="setting-input" id="new-redeem-type" aria-label="Action"><option value="script">Run script</option><option value="sound">Play sound</option><option value="scene">OBS scene</option><option value="source">OBS source</option></select><div class="redeem-detail-fields" id="redeem-detail-fields"><input class="setting-input" id="new-redeem-detail" type="text" placeholder="Script URL" aria-label="Action detail" /></div><button type="button" class="btn btn-secondary" id="btn-add-redeem">Add</button></div>
+<div class="set-savebar"><p class="set-hint">Song requests by reward are set in Song Requests.</p><span class="save-status" id="redeem-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" id="btn-save-redeems">Save redeems</button></div>
+</div></div>
+<div class="set-group" data-cat="media" id="media-mode-group">
+<div class="setting-row"><div class="setting-label"><div class="setting-name">Player</div><div class="setting-desc">Cascade and Cider show up here once they have been seen running on this computer.</div></div><div class="chips" role="group" aria-label="Player"><button type="button" class="seg-btn" data-mode="cascade" id="mode-cascade" style="display:none" aria-pressed="false">Cascade</button><button type="button" class="seg-btn" data-mode="cider" id="mode-cider" style="display:none" aria-pressed="false">Cider</button><button type="button" class="seg-btn active" data-mode="jellyfin" id="mode-jellyfin" aria-pressed="true">Jellyfin</button><button type="button" class="seg-btn" data-mode="os" id="mode-os" aria-pressed="false">OS media keys</button><button type="button" class="seg-btn" data-mode="spotify" id="mode-spotify" aria-pressed="false">Spotify</button></div></div>
+</div>
+<div class="set-group" data-cat="media" data-mode="cascade"><div class="setting-row"><div class="setting-label"><div class="setting-name">Cascade</div><div class="setting-desc">Found automatically. There is nothing to set up.</div></div></div></div>
+<div class="set-group" data-cat="media" data-mode="os"><div class="setting-row"><div class="setting-label"><div class="setting-name">OS media keys</div><div class="setting-desc">Uses your media keys. There is nothing to set up.</div></div></div></div>
+<div class="set-group" data-cat="media" data-mode="jellyfin"><h2 class="set-sect caps">Jellyfin</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-jellyfin-url">Server URL</label><div class="setting-desc">For example http://[LOCAL IP]:8096</div></div><input class="setting-input" id="cfg-jellyfin-url" type="text" placeholder="http://..." /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-jellyfin-key">API key</label><div class="setting-desc">Jellyfin Dashboard, then API Keys.</div></div><div class="input-wrap"><input class="setting-input" id="cfg-jellyfin-key" type="password" placeholder="••••••••" /><button type="button" class="eye-btn" data-target="cfg-jellyfin-key" aria-label="Show API key" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-jellyfin-password">Password</label><div class="setting-desc">Used instead of the API key if set.</div></div><div class="input-wrap"><input class="setting-input" id="cfg-jellyfin-password" type="password" placeholder="••••••••" /><button type="button" class="eye-btn" data-target="cfg-jellyfin-password" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-jellyfin-username">Username</label><div class="setting-desc">Your Jellyfin username.</div></div><input class="setting-input" id="cfg-jellyfin-username" type="text" placeholder="Username" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-jellyfin-device">Device ID</label><div class="setting-desc">Leave blank for auto.</div></div><input class="setting-input" id="cfg-jellyfin-device" type="text" placeholder="Optional" /></div></div>
+<div class="set-group" data-cat="media" data-mode="cider"><h2 class="set-sect caps">Cider</h2><div class="setting-row"><div class="setting-label"><div class="setting-name">App token</div><div class="setting-desc" id="cider-status-text">Read automatically from Cider's settings. Cider → Settings → Connectivity → Manage External Application Access.</div></div><button type="button" class="btn btn-secondary btn-sm" id="btn-cider-disconnect" style="display:none" onclick="ciderDisconnect()">Clear</button></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-cider-token">Override token</label><div class="setting-desc">Only needed if the automatic read fails.</div></div><div class="input-wrap"><input class="setting-input" id="cfg-cider-token" type="password" placeholder="read from Cider" /><button type="button" class="eye-btn" data-target="cfg-cider-token" aria-label="Show override token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div></div></div>
+<div class="set-group" data-cat="media" data-mode="spotify"><h2 class="set-sect caps">Spotify setup</h2><div class="setting-row"><div class="setting-label"><div class="setting-name">1. Create an app in the Spotify dashboard</div><div class="setting-desc">Any name works. The account that owns it needs Spotify Premium.</div></div><a class="btn btn-secondary" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Open dashboard</a></div><div class="setting-row"><div class="setting-label"><div class="setting-name">2. Add this redirect URI to the app</div><div class="setting-desc">Exactly this. It follows the port in Advanced.</div></div><div class="set-copy"><code id="spotify-redirect-uri"></code><button type="button" class="btn btn-secondary btn-sm" onclick="copyUrl('spotify-redirect-uri')">Copy</button></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-spotify-client-id">3. Paste the app's Client ID</label><div class="setting-desc">There is no shared one.</div></div><input class="setting-input" id="cfg-spotify-client-id" type="text" placeholder="Client ID" /></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Account</div><div class="setting-desc" id="spotify-status-text">Not connected. Requires Spotify Premium.</div><div class="setting-desc">Anyone besides the app owner has to be added under User Management in the Spotify dashboard first, up to 5 people.</div></div><div class="set-ctl"><button type="button" class="btn btn-secondary btn-sm" id="btn-spotify-disconnect" style="display:none" onclick="spotifyDisconnect()">Disconnect</button><button type="button" class="btn btn-primary" id="btn-spotify-connect" onclick="spotifyConnect()">Connect Spotify</button></div></div><p class="set-note">Player controls need an active Spotify device. If nothing is playing anywhere, open Spotify and press play once.</p></div>
+<div class="set-group" data-cat="requests"><div class="setting-row"><div class="setting-label"><div class="setting-name">Request handling</div><div class="setting-desc">Approve first: you or a mod OKs each request. Open: requests go straight into the queue.</div></div><div class="seg-control" role="group" aria-label="Request handling"><button type="button" class="seg-btn active" data-srapproval="approve" aria-pressed="true">Approve first</button><button type="button" class="seg-btn" data-srapproval="open" aria-pressed="false">Open</button></div></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Request mode</div><div class="setting-desc">Chat uses !sr and a song name. Channel Points uses a reward.</div></div><div class="seg-control" role="group" aria-label="Request mode"><button type="button" class="seg-btn active" data-srmode="chat" id="srmode-chat" aria-pressed="true">Chat (!sr)</button><button type="button" class="seg-btn" data-srmode="channel_points" id="srmode-redeem" aria-pressed="false">Channel Points</button></div></div><div class="setting-row set-sub" id="sr-redeem-name-row"><div class="setting-label"><label class="setting-name" for="cfg-sr-redeem-name">Redeem name</label><div class="setting-desc">The reward's exact name on Twitch. Needs affiliate or partner.</div></div><input class="setting-input" id="cfg-sr-redeem-name" type="text" placeholder="Song Request" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-sr-allow-explicit">Allow explicit</label><div class="setting-desc">Apple Music and Spotify mark explicit tracks. Jellyfin does not, so this does nothing in Jellyfin mode.</div></div><label class="toggle"><input type="checkbox" id="cfg-sr-allow-explicit" checked /><span class="toggle-track"></span></label></div><h2 class="set-sect caps">Request filters</h2><p class="set-hint">Checked against the track a request resolves to, not what was typed. Matching ignores case and is partial, so a short entry can catch more than you meant: "war" would also block "Warpaint".</p><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-sr-blocked-artists">Blocked artists</label><div class="setting-desc">One per line.</div></div><textarea class="setting-input set-area" id="cfg-sr-blocked-artists" placeholder="Rick Astley"></textarea></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-sr-blocked-songs">Blocked songs</label><div class="setting-desc">One per line.</div></div><textarea class="setting-input set-area" id="cfg-sr-blocked-songs" placeholder="Baby Shark"></textarea></div></div>
+<div class="set-group" data-cat="connections"><h2 class="set-sect caps">Twitch</h2><div class="setting-row"><div class="setting-label"><div class="setting-name">Broadcaster account</div><div class="setting-desc" id="oauth-status-text" role="status">Not connected. Connect to authorize.</div></div><div class="set-ctl"><button type="button" id="btn-twitch-disconnect" class="btn btn-secondary btn-sm" style="display:none" onclick="twitchDisconnect('broadcaster')">Disconnect</button><button type="button" id="btn-get-token" class="btn btn-primary" onclick="startOAuth()">Connect Twitch</button></div></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Bot account (optional)</div><div class="setting-desc" id="oauth-bot-status-text" role="status">A separate account for chat responses.</div></div><div class="set-ctl"><button type="button" id="btn-bot-disconnect" class="btn btn-secondary btn-sm" style="display:none" onclick="twitchDisconnect('bot')">Disconnect</button><button type="button" id="btn-get-bot-token" class="btn btn-secondary" onclick="startBotOAuth()">Connect Bot</button></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-seventv-enabled">7TV emotes</label><div class="setting-desc">7TV global and channel emotes in chat.</div></div><div class="set-ctl"><button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-seventv" onclick="refreshEmotes('seventv')" aria-label="Refresh 7TV emotes">Refresh</button><label class="toggle"><input type="checkbox" id="cfg-seventv-enabled" /><span class="toggle-track"></span></label></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-bttv-enabled">BTTV emotes</label><div class="setting-desc">BetterTTV global and channel emotes in chat.</div></div><div class="set-ctl"><button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-bttv" onclick="refreshEmotes('bttv')" aria-label="Refresh BTTV emotes">Refresh</button><label class="toggle"><input type="checkbox" id="cfg-bttv-enabled" /><span class="toggle-track"></span></label></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-ffz-enabled">FFZ emotes</label><div class="setting-desc">FrankerFaceZ global and channel emotes in chat.</div></div><div class="set-ctl"><button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-ffz" onclick="refreshEmotes('ffz')" aria-label="Refresh FFZ emotes">Refresh</button><label class="toggle"><input type="checkbox" id="cfg-ffz-enabled" /><span class="toggle-track"></span></label></div></div><details class="set-more" id="twitch-advanced"><summary>Advanced: channel, tokens, client ID and redirect URI</summary><div class="set-grid"><div><label for="cfg-twitch-channel">Channel</label><input class="setting-input" id="cfg-twitch-channel" type="text" placeholder="yourchannel" /><span class="setting-desc">Filled in on connect.</span></div><div><label for="cfg-twitch-bot-username">Bot username</label><input class="setting-input" id="cfg-twitch-bot-username" type="text" placeholder="mybotaccount" /><span class="setting-desc">Filled in on bot connect.</span></div><div><label for="cfg-twitch-oauth">Broadcaster token</label><div class="input-wrap"><input class="setting-input" id="cfg-twitch-oauth" type="password" placeholder="oauth:••••••••" /><button type="button" class="eye-btn" data-target="cfg-twitch-oauth" aria-label="Show broadcaster token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div><span class="setting-desc">Filled in on connect.</span></div><div><label for="cfg-twitch-bot-oauth">Bot token</label><div class="input-wrap"><input class="setting-input" id="cfg-twitch-bot-oauth" type="password" placeholder="oauth:••••••••" /><button type="button" class="eye-btn" data-target="cfg-twitch-bot-oauth" aria-label="Show bot token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div><span class="setting-desc">Filled in on bot connect.</span></div><div><label for="cfg-twitch-client-id">Client ID</label><div class="input-wrap"><input class="setting-input" id="cfg-twitch-client-id" type="password" placeholder="built-in" /><button type="button" class="eye-btn" data-target="cfg-twitch-client-id" aria-label="Show client ID" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div><span class="setting-desc">Only to override the built-in one.</span></div><div><label for="cfg-twitch-client-secret">Client secret</label><div class="input-wrap"><input class="setting-input" id="cfg-twitch-client-secret" type="password" placeholder="not required" /><button type="button" class="eye-btn" data-target="cfg-twitch-client-secret" aria-label="Show client secret" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div><span class="setting-desc">Only for your own confidential app.</span></div><div class="set-wide"><span>Redirect URI for your own Twitch app</span><div class="set-copy"><code id="redirect-uri-display">loading...</code><button type="button" class="btn btn-secondary btn-sm" onclick="copyRedirectUri()">Copy</button></div></div></div></details></div>
+<div class="set-group" data-cat="connections"><h2 class="set-sect caps">OBS WebSocket</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-obs-host">Host</label><div class="setting-desc">Usually localhost.</div></div><input class="setting-input" id="cfg-obs-host" type="text" placeholder="localhost" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-obs-port">Port</label><div class="setting-desc">Default is 4455.</div></div><input class="setting-input" id="cfg-obs-port" type="text" placeholder="4455" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-obs-password">Password</label><div class="setting-desc">In OBS: Tools, then WebSocket Server Settings.</div></div><div class="input-wrap"><input class="setting-input" id="cfg-obs-password" type="password" placeholder="••••••••" /><button type="button" class="eye-btn" data-target="cfg-obs-password" aria-label="Show OBS password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div></div></div>
+<div class="set-group" data-cat="connections"><h2 class="set-sect caps">Cha0s Guard relay</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-relay-enabled">Connect to Guard</label><div class="setting-desc">Dial the Cha0s Stream Relay (stapi.chaosinc.xyz, run by this app's author) so Cha0s Guard can forward chat commands here and your mods can manage song requests from Guard. Your Twitch token and those commands pass through it, held in memory only; see PRIVACY.md. The app connects outward, so there is no port to open. <span id="relay-status-text" role="status">disabled</span></div></div><label class="toggle"><input type="checkbox" id="cfg-relay-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-relay-url">Relay URL</label><div class="setting-desc">Leave blank for the default (wss://stapi.chaosinc.xyz/agent).</div></div><input class="setting-input" id="cfg-relay-url" type="text" placeholder="wss://stapi.chaosinc.xyz/agent" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-relay-defer">Let Guard answer chat commands</label><div class="setting-desc">While connected, this app stops replying to <code>!</code> commands in chat so the two bots don't talk over each other. Keyword commands, chat overlay and TTS still run here. Guard needs its own switch on too (Dashboard → Twitch → Cha0s Stream), or nothing will answer <code>!</code> commands. If the relay drops, this app takes them back automatically.</div></div><label class="toggle"><input type="checkbox" id="cfg-relay-defer" /><span class="toggle-track"></span></label></div></div>
+<div class="set-group" data-cat="overlays">
+<p class="set-hint">Each overlay is its own browser source. Copy its URL into OBS, and select one to style it. The switches on these cards apply right away.</p>
+<div class="ov-grid">
+<div class="ov-card" id="ov-card-events"><div class="ov-top"><button type="button" class="ov-pick" data-goov="events" aria-pressed="false"><span class="ov-name">Events</span></button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-events" aria-label="Serve the Events overlay" onchange="setOverlayEnabled('events', this.checked)" /><span class="toggle-track"></span></label></div><span class="ov-state" id="ov-state-events"></span><p class="setting-desc">Follows, cheers, subs, resubs and gift subs</p><code id="overlay-alerts-url" class="ov-url-src">loading…</code><button type="button" class="link-btn" onclick="copyUrl('overlay-alerts-url')" aria-label="Copy Events overlay URL">Copy URL</button></div>
+<div class="ov-card" id="ov-card-chat"><div class="ov-top"><button type="button" class="ov-pick" data-goov="chat" aria-pressed="false"><span class="ov-name">Chat</span></button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-chat" aria-label="Serve the Chat overlay" onchange="setOverlayEnabled('chat', this.checked)" /><span class="toggle-track"></span></label></div><span class="ov-state" id="ov-state-chat"></span><p class="setting-desc">Chat messages on stream</p><code id="overlay-chat-url" class="ov-url-src">loading…</code><button type="button" class="link-btn" onclick="copyUrl('overlay-chat-url')" aria-label="Copy Chat overlay URL">Copy URL</button></div>
+<div class="ov-card" id="ov-card-nowplaying"><div class="ov-top"><button type="button" class="ov-pick" data-goov="nowplaying" aria-pressed="false"><span class="ov-name">Now Playing</span></button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-nowplaying" aria-label="Serve the Now Playing overlay" onchange="setOverlayEnabled('nowplaying', this.checked)" /><span class="toggle-track"></span></label></div><span class="ov-state" id="ov-state-nowplaying"></span><p class="setting-desc">The current track, from whichever media mode is active</p><code id="overlay-np-url" class="ov-url-src">loading…</code><button type="button" class="link-btn" onclick="copyUrl('overlay-np-url')" aria-label="Copy Now Playing overlay URL">Copy URL</button></div>
+<div class="ov-card" id="ov-card-combined"><div class="ov-top"><span class="ov-pick ov-name">Combined source</span></div><span class="ov-state" id="ov-state-combined"></span><p class="setting-desc">Events and chat in one browser source, if you would rather not add two</p><code id="overlay-browser-url" class="ov-url-src">loading…</code><button type="button" class="link-btn" onclick="copyOverlayUrl()" aria-label="Copy Combined source overlay URL">Copy URL</button></div>
+</div>
+<div id="overlay-alerts-settings"><h2 class="set-sect caps">Events overlay</h2><p class="set-note" data-ovnote="events" hidden>Events is not in OBS yet. Copy its URL into a browser source.</p><div class="setting-row"><div class="setting-label"><div class="setting-name">Delivery method</div><div class="setting-desc">How alerts fire on stream.</div></div><div class="chips" role="group" aria-label="Delivery method"><button type="button" class="seg-btn" data-alertmode="disabled" id="alertmode-disabled" aria-pressed="false">Off</button><button type="button" class="seg-btn active" data-alertmode="browser_source" id="alertmode-browser_source" aria-pressed="true">Browser source</button><button type="button" class="seg-btn" data-alertmode="obs_websocket" id="alertmode-obs_websocket" aria-pressed="false">OBS source</button><button type="button" class="seg-btn" data-alertmode="both" id="alertmode-both" aria-pressed="false">Both</button></div></div><div class="setting-row set-sub" id="alert-obs-source-row"><div class="setting-label"><label class="setting-name" for="cfg-alert-obs-source">OBS source name</label><div class="setting-desc">Exact name of an OBS source to flash on alert.</div></div><input class="setting-input" id="cfg-alert-obs-source" type="text" placeholder="My Alert Source" /></div><div class="setting-row set-sub" id="alert-obs-duration-row"><div class="setting-label"><label class="setting-name" for="cfg-alert-duration">Alert duration (ms)</label><div class="setting-desc">How long the OBS source stays visible.</div></div><input class="setting-input" id="cfg-alert-duration" type="text" placeholder="5000" inputmode="numeric" /></div>
+<div class="alert-type"><span class="alert-dot" id="alert-type-follow-dot" style="background:#9b59b6" aria-hidden="true"></span><span class="setting-name">Follow</span><span class="alert-preview" id="alert-type-follow-preview"></span><button type="button" class="link-btn" data-disclose="alert-type-follow-edit" aria-expanded="false" aria-controls="alert-type-follow-edit" aria-label="Edit Follow alert">Edit</button><label class="toggle"><input type="checkbox" id="alert-type-follow-enabled" aria-label="Follow alerts" checked /><span class="toggle-track"></span></label><div class="alert-edit" id="alert-type-follow-edit" hidden><input type="color" class="color-swatch" id="alert-type-follow-color" value="#9b59b6" aria-label="Follow color" /><input class="setting-input" id="alert-type-follow-message" type="text" value="{user} just followed!" aria-label="Follow message" /><input class="setting-input" id="alert-type-follow-sound" type="text" placeholder="Sound (optional)" aria-label="Follow sound" /><button type="button" class="btn btn-secondary btn-sm" onclick="alertSoundUpload('follow')" aria-label="Upload a sound for Follow alerts">Upload</button><p class="setting-desc">Variables: {user}</p></div></div>
+<div class="alert-type"><span class="alert-dot" id="alert-type-cheer-dot" style="background:#ffd60a" aria-hidden="true"></span><span class="setting-name">Cheer</span><span class="alert-preview" id="alert-type-cheer-preview"></span><button type="button" class="link-btn" data-disclose="alert-type-cheer-edit" aria-expanded="false" aria-controls="alert-type-cheer-edit" aria-label="Edit Cheer alert">Edit</button><label class="toggle"><input type="checkbox" id="alert-type-cheer-enabled" aria-label="Cheer alerts" checked /><span class="toggle-track"></span></label><div class="alert-edit" id="alert-type-cheer-edit" hidden><input type="color" class="color-swatch" id="alert-type-cheer-color" value="#ffd60a" aria-label="Cheer color" /><input class="setting-input" id="alert-type-cheer-message" type="text" value="{user} cheered {bits} bits!" aria-label="Cheer message" /><input class="setting-input" id="alert-type-cheer-sound" type="text" placeholder="Sound (optional)" aria-label="Cheer sound" /><button type="button" class="btn btn-secondary btn-sm" onclick="alertSoundUpload('cheer')" aria-label="Upload a sound for Cheer alerts">Upload</button><p class="setting-desc">Variables: {user} {bits} {message}</p></div></div>
+<div class="alert-type"><span class="alert-dot" id="alert-type-sub-dot" style="background:#ff2d78" aria-hidden="true"></span><span class="setting-name">Sub</span><span class="alert-preview" id="alert-type-sub-preview"></span><button type="button" class="link-btn" data-disclose="alert-type-sub-edit" aria-expanded="false" aria-controls="alert-type-sub-edit" aria-label="Edit Sub alert">Edit</button><label class="toggle"><input type="checkbox" id="alert-type-sub-enabled" aria-label="Sub alerts" checked /><span class="toggle-track"></span></label><div class="alert-edit" id="alert-type-sub-edit" hidden><input type="color" class="color-swatch" id="alert-type-sub-color" value="#ff2d78" aria-label="Sub color" /><input class="setting-input" id="alert-type-sub-message" type="text" value="{user} subscribed! ({tier})" aria-label="Sub message" /><input class="setting-input" id="alert-type-sub-sound" type="text" placeholder="Sound (optional)" aria-label="Sub sound" /><button type="button" class="btn btn-secondary btn-sm" onclick="alertSoundUpload('sub')" aria-label="Upload a sound for Sub alerts">Upload</button><p class="setting-desc">Variables: {user} {tier}</p></div></div>
+<div class="alert-type"><span class="alert-dot" id="alert-type-resub-dot" style="background:#0ee5ff" aria-hidden="true"></span><span class="setting-name">Resub</span><span class="alert-preview" id="alert-type-resub-preview"></span><button type="button" class="link-btn" data-disclose="alert-type-resub-edit" aria-expanded="false" aria-controls="alert-type-resub-edit" aria-label="Edit Resub alert">Edit</button><label class="toggle"><input type="checkbox" id="alert-type-resub-enabled" aria-label="Resub alerts" checked /><span class="toggle-track"></span></label><div class="alert-edit" id="alert-type-resub-edit" hidden><input type="color" class="color-swatch" id="alert-type-resub-color" value="#0ee5ff" aria-label="Resub color" /><input class="setting-input" id="alert-type-resub-message" type="text" value="{user} resubbed for {months} months! ({tier})" aria-label="Resub message" /><input class="setting-input" id="alert-type-resub-sound" type="text" placeholder="Sound (optional)" aria-label="Resub sound" /><button type="button" class="btn btn-secondary btn-sm" onclick="alertSoundUpload('resub')" aria-label="Upload a sound for Resub alerts">Upload</button><p class="setting-desc">Variables: {user} {tier} {months} {message}</p></div></div>
+<div class="alert-type"><span class="alert-dot" id="alert-type-giftsub-dot" style="background:#ff9f0a" aria-hidden="true"></span><span class="setting-name">Gift sub</span><span class="alert-preview" id="alert-type-giftsub-preview"></span><button type="button" class="link-btn" data-disclose="alert-type-giftsub-edit" aria-expanded="false" aria-controls="alert-type-giftsub-edit" aria-label="Edit Gift sub alert">Edit</button><label class="toggle"><input type="checkbox" id="alert-type-giftsub-enabled" aria-label="Gift sub alerts" checked /><span class="toggle-track"></span></label><div class="alert-edit" id="alert-type-giftsub-edit" hidden><input type="color" class="color-swatch" id="alert-type-giftsub-color" value="#ff9f0a" aria-label="Gift sub color" /><input class="setting-input" id="alert-type-giftsub-message" type="text" value="{user} gifted {count} subs! ({tier})" aria-label="Gift sub message" /><input class="setting-input" id="alert-type-giftsub-sound" type="text" placeholder="Sound (optional)" aria-label="Gift sub sound" /><button type="button" class="btn btn-secondary btn-sm" onclick="alertSoundUpload('giftsub')" aria-label="Upload a sound for Gift sub alerts">Upload</button><p class="setting-desc">Variables: {user} {count} {tier}</p></div></div>
+<h2 class="set-sect caps">Alert appearance</h2><div class="setting-row"><div class="setting-label"><div class="setting-name">Position</div><div class="setting-desc">Which corner alerts stack from.</div></div><div class="chips" role="group" aria-label="Alert position"><button type="button" class="seg-btn active" data-alertpos="bottom-left" aria-pressed="true">Bottom left</button><button type="button" class="seg-btn" data-alertpos="bottom-right" aria-pressed="false">Bottom right</button><button type="button" class="seg-btn" data-alertpos="top-left" aria-pressed="false">Top left</button><button type="button" class="seg-btn" data-alertpos="top-right" aria-pressed="false">Top right</button></div></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Animation</div><div class="setting-desc">How alerts enter and exit.</div></div><div class="chips" role="group" aria-label="Alert animation"><button type="button" class="seg-btn active" data-alertanim="slide-left" aria-pressed="true">Slide left</button><button type="button" class="seg-btn" data-alertanim="slide-right" aria-pressed="false">Slide right</button><button type="button" class="seg-btn" data-alertanim="slide-up" aria-pressed="false">Slide up</button><button type="button" class="seg-btn" data-alertanim="fade" aria-pressed="false">Fade</button></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-alert-display-duration">Display duration (ms)</label><div class="setting-desc">How long each alert stays on screen.</div></div><input class="setting-input" id="cfg-alert-display-duration" type="text" placeholder="6000" inputmode="numeric" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-alert-max-visible">Max visible</label><div class="setting-desc">Most alerts shown at once.</div></div><input class="setting-input" id="cfg-alert-max-visible" type="text" placeholder="4" inputmode="numeric" /></div>
+<div class="setting-row"><div class="setting-label"><div class="setting-name">Custom CSS</div><div class="setting-desc">Override any alert style.</div></div><button type="button" class="link-btn" id="css-body-btn" data-disclose="css-body" aria-expanded="false" aria-controls="css-body">Edit CSS</button></div><div class="css-body" id="css-body" hidden><p class="set-hint">Paste CSS from the <a href="https://chaosinc.xyz/github/projects/cha0s-stream/overlay-editor" target="_blank">Overlay Editor</a> or import a .css file.</p><button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('css-file-input').click()">Import .css</button><input type="file" id="css-file-input" accept=".css,text/css" hidden onchange="importCSSFile(this)"><textarea class="setting-input css-textarea" id="cfg-alert-custom-css" aria-label="Alert custom CSS" placeholder="/* e.g: .alert { border-radius: 0; } */"></textarea><p class="set-hint">Available: .alert .alert-follow .alert-cheer .alert-sub .alert-resub .alert-giftsub<br>Inner: .alert-icon .alert-label .alert-main. Color var: --alert-color</p></div>
+</div>
+<div id="overlay-chat-settings" style="display:none"><h2 class="set-sect caps">Chat overlay</h2><p class="set-note" data-ovnote="chat" hidden>Chat is not in OBS yet. Copy its URL into a browser source.</p><div class="setting-row"><div class="setting-label"><div class="setting-name">Position</div><div class="setting-desc">Which side chat messages appear on.</div></div><div class="seg-control" role="group" aria-label="Chat position"><button type="button" class="seg-btn active" data-chatpos="left" aria-pressed="true">Left</button><button type="button" class="seg-btn" data-chatpos="right" aria-pressed="false">Right</button></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-max">Max messages</label><div class="setting-desc">Most chat lines visible at once.</div></div><input class="setting-input" id="cfg-chat-max" type="number" placeholder="8" min="2" max="20" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-lifetime">Message lifetime (s)</label><div class="setting-desc">Seconds before a message fades out.</div></div><input class="setting-input" id="cfg-chat-lifetime" type="number" placeholder="30" min="5" max="300" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-fontsize">Font size (px)</label></div><input class="setting-input" id="cfg-chat-fontsize" type="number" placeholder="15" min="10" max="28" /></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Background</div><div class="setting-desc">Color and opacity % behind each message.</div></div><div class="set-ctl"><input type="color" class="color-swatch" id="cfg-chat-bg-color" value="#000000" aria-label="Background color" /><input class="setting-input set-num" id="cfg-chat-bg-opacity" type="number" min="0" max="100" placeholder="75" aria-label="Background opacity, percent" /></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-badges">Show badges</label><div class="setting-desc">Display mod, sub and VIP badge pills.</div></div><label class="toggle"><input type="checkbox" id="cfg-chat-badges" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-chat-timestamps">Show timestamps</label><div class="setting-desc">Puts the send time on each message.</div></div><label class="toggle"><input type="checkbox" id="cfg-chat-timestamps" /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Custom CSS</div><div class="setting-desc">Paste from the Overlay Editor, Chat tab.</div></div><button type="button" class="link-btn" id="chat-css-body-btn" data-disclose="chat-css-body" aria-expanded="false" aria-controls="chat-css-body">Edit CSS</button></div><div class="css-body" id="chat-css-body" hidden><p class="set-hint">From <a href="https://chaosinc.xyz/github/projects/cha0s-stream/overlay-editor" target="_blank">Overlay Editor, Chat tab</a></p><textarea class="setting-input css-textarea" id="cfg-chat-custom-css" aria-label="Chat custom CSS" placeholder="/* .chat-msg { } .chat-name { } */"></textarea><p class="set-hint">body · .chat-msg · .chat-name · .chat-text · .chat-badge · .chat-badges · .chat-ts</p></div><div class="set-savebar"><p class="set-hint">The overlay channel is set from the Chat page.</p><span class="save-status" id="chat-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" onclick="saveChatConfig()">Save chat settings</button></div></div>
+<div id="overlay-np-settings" style="display:none"><h2 class="set-sect caps">Now Playing overlay</h2><p class="set-note" data-ovnote="nowplaying" hidden>Now Playing is not in OBS yet. Copy its URL into a browser source.</p><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-theme">Layout</label><div class="setting-desc">Each lays the card out differently, not just a recolor.</div></div><select class="setting-input" id="np-theme" data-chips><option value="card">Card</option><option value="minimal">Minimal</option><option value="label">Label</option><option value="vinyl">Vinyl</option><option value="banner">Banner</option><option value="frosted">Frosted</option><option value="edge">Edge</option></select></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Accent color</div><div class="setting-desc">Auto picks a color from the album art each track.</div></div><div class="set-ctl"><label class="set-inline" for="np-accent-auto">Auto</label><label class="toggle"><input type="checkbox" id="np-accent-auto" checked /><span class="toggle-track"></span></label><input type="color" class="color-swatch" id="np-accent" value="#7c3aed" aria-label="Accent color" /></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-align">Position</label><div class="setting-desc">Where the card sits inside the browser source.</div></div><select class="setting-input" id="np-align" data-chips><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option><option value="left">Top left</option><option value="right">Top right</option><option value="center">Center</option></select></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-width">Width (px)</label></div><input class="setting-input" id="np-width" type="number" placeholder="440" min="180" max="1200" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-size">Text size (px)</label><div class="setting-desc">Everything else scales off this.</div></div><input class="setting-input" id="np-size" type="number" placeholder="15" min="9" max="48" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-radius">Corner radius (px)</label></div><input class="setting-input" id="np-radius" type="number" placeholder="14" min="0" max="60" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-art">Album art</label><div class="setting-desc">Off leaves a text-only card, which is a lot narrower.</div></div><label class="toggle"><input type="checkbox" id="np-art" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-album">Album name</label><div class="setting-desc">The album line under the artist.</div></div><label class="toggle"><input type="checkbox" id="np-album" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-req">Requested by</label><div class="setting-desc">Credits the viewer whose request this track was. Hidden on anything nobody requested.</div></div><label class="toggle"><input type="checkbox" id="np-req" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-bar">Progress bar</label><div class="setting-desc">Needs a track length, so OS media keys never show one.</div></div><label class="toggle"><input type="checkbox" id="np-bar" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-times">Times</label><div class="setting-desc">Elapsed and remaining either side of the bar.</div></div><label class="toggle"><input type="checkbox" id="np-times" checked /><span class="toggle-track"></span></label></div><div class="np-preview-wrap"><iframe class="np-preview" id="np-preview" title="Now Playing preview"></iframe></div><div class="set-savebar"><p class="set-hint">These settings are part of the overlay URL. Copy it again (or refresh the source) after saving.</p><span class="save-status" id="np-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" onclick="saveNowPlayingConfig()">Save Now Playing settings</button></div></div></div>
+<div class="set-group" id="sounds-group" data-cat="audio"><h2 class="set-sect caps">Text to speech</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-enabled">Enable TTS</label><div class="setting-desc">Off silences all TTS, whatever the settings below say.</div></div><div class="set-ctl"><button type="button" class="btn btn-secondary btn-sm" id="btn-tts-test" onclick="testTTS()">Test</button><label class="toggle"><input type="checkbox" id="cfg-tts-enabled" onchange="updateTTSUI()" /><span class="toggle-track"></span></label></div></div><div id="tts-settings-body"><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-voice">Voice</label><div class="setting-desc">OS voice name. Mac: <code>Samantha</code>, <code>Alex</code>. Windows: <code>Microsoft David Desktop</code>. Leave blank for the system default.</div></div><input class="setting-input" id="cfg-tts-voice" type="text" placeholder="System default" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-rate">Rate</label><div class="setting-desc">Words per minute. About 150 is normal. Leave blank for the default.</div></div><input class="setting-input" id="cfg-tts-rate" type="number" placeholder="150" min="50" max="500" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-enabled">Read chat messages</label><div class="setting-desc">Speak messages from chat aloud.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-chat-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-permission">Minimum permission</label><div class="setting-desc">Only read viewers at or above this level.</div></div><select class="setting-input" id="cfg-tts-chat-permission"><option value="everyone">Everyone</option><option value="subscriber">Subscribers+</option><option value="vip">VIPs+</option><option value="moderator">Moderators+</option><option value="lead_moderator">Lead Mods+</option><option value="broadcaster">Broadcaster only</option></select></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-say-name">Say username</label><div class="setting-desc">Start each message with "[name] says:".</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-chat-say-name" checked /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-max-length">Max message length</label><div class="setting-desc">Longer messages are cut off (characters). Default 200.</div></div><input class="setting-input" id="cfg-tts-chat-max-length" type="number" placeholder="200" min="10" max="1000" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-bits-threshold">Cheer threshold</label><div class="setting-desc">Reads cheer messages of at least this many bits. 0 is off.</div></div><input class="setting-input" id="cfg-tts-bits-threshold" type="number" placeholder="0" min="0" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-redemptions-enabled">Read redemptions</label><div class="setting-desc">Speak channel point redemption text aloud.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-redemptions-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-redemption-names">Redemption names</label><div class="setting-desc">Comma-separated reward names, such as <code>TTS, Shoutout</code>. Blank reads every redemption with text.</div></div><input class="setting-input" id="cfg-tts-redemption-names" type="text" placeholder="All redemptions with input" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-alerts-enabled">Speak alerts</label><div class="setting-desc">Announce follows, subs, cheers and so on.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-alerts-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-alert-types">Alert types</label><div class="setting-desc">Comma-separated: <code>follow, cheer, sub, resub, giftsub</code></div></div><input class="setting-input" id="cfg-tts-alert-types" type="text" placeholder="follow,cheer,sub,resub,giftsub" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-ignore-users">Never read these users</label><div class="setting-desc">Comma-separated logins TTS skips entirely. Common bots (Nightbot, StreamElements, Moobot, Fossabot and friends) and this app's own bot account are always skipped. <strong>Add Cha0s Guard's bot account here</strong>, or it reads back replies to commands this app just ran.</div></div><input class="setting-input" id="cfg-tts-ignore-users" type="text" placeholder="somebot, anotherbot" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-name-aliases">Name pronunciations</label><div class="setting-desc">Comma-separated <code>login=spoken name</code> pairs, such as <code>cha0s_1nc=Chaos Inc</code>. Without one, underscores become spaces and a lone digit standing in for a letter is read as that letter, so <code>H3ll0</code> is read "Hello". Runs of digits are left alone, so <code>Player123</code> keeps its number.</div></div><input class="setting-input" id="cfg-tts-name-aliases" type="text" placeholder="cha0s_1nc=Chaos Inc" /></div></div></div>
+<div class="set-group" data-cat="audio"><h2 class="set-sect caps">Sounds</h2><div class="setting-row"><div class="setting-label"><div class="setting-name">Sound files</div><div class="setting-desc">Used by !sound, triggers and alerts. Uploads and deletes happen right away. Folder: <code id="sounds-dir-label">sounds/</code></div></div><button type="button" class="btn btn-secondary" onclick="document.getElementById('sounds-upload-input').click()">Upload</button><input type="file" id="sounds-upload-input" accept=".mp3,.wav,.ogg,.flac" multiple hidden onchange="handleSoundsUpload(this)"></div><button type="button" class="sounds-drop-zone" id="sounds-drop-zone" onclick="document.getElementById('sounds-upload-input').click()">Drop .mp3, .wav, .ogg or .flac files here, or click to browse</button><div id="sounds-list"></div></div>
+<div class="set-group" data-cat="advanced"><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-beta-updates">Beta updates</label><div class="setting-desc">Offer pre-release builds as well as stable ones. Already on if this build is itself a beta. Applies right away.</div></div><label class="toggle"><input type="checkbox" id="cfg-beta-updates" /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Updates</div><div class="setting-desc">Look for a newer version now.</div></div><button type="button" class="btn btn-secondary" id="btn-check-updates">Check for updates</button></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-script-allowlist">Allowed domains</label><div class="setting-desc">Comma-separated trusted domains for !run, and folders for trigger scripts. Empty blocks everything, which is the safe default.</div></div><input class="setting-input" id="cfg-script-allowlist" type="text" placeholder="example.com, api.example.com" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-listener-port">Port</label><div class="setting-desc">The port this app's listener runs on.</div></div><input class="setting-input" id="cfg-listener-port" type="text" placeholder="3000" /></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Reset fields</div><div class="setting-desc">Empties the saved text fields, including logins and tokens. Toggles and choices stay.</div></div><button type="button" class="btn btn-danger" id="btn-reset">Reset</button></div></div>
             </div>
-            <!-- The URLs stay in the DOM but out of sight: setOverlayUrls writes
-                 them here and the URL buttons copy them, so both keep working
-                 without a second place that knows how an overlay URL is built. -->
-            <div class="settings-cats" id="overlay-cats" style="padding:12px 14px 14px;margin-bottom:0;">
-              <div class="settings-cat ov-card" id="ov-card-events">
-                <button class="ov-card-body" data-goov="events"><div class="settings-cat-icon">⚡</div><div class="settings-cat-name">Events</div><div class="settings-cat-desc">Follows, cheers, subs, resubs and gift subs</div></button>
-                <div class="ov-card-foot"><span class="ov-state" id="ov-state-events"></span><code id="overlay-alerts-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyUrl('overlay-alerts-url')" data-tip="Copy this overlay's browser source URL">URL</button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-events" onchange="setOverlayEnabled('events', this.checked)" /><span class="toggle-track"></span></label></div>
-              </div>
-              <div class="settings-cat ov-card" id="ov-card-chat">
-                <button class="ov-card-body" data-goov="chat"><div class="settings-cat-icon">💬</div><div class="settings-cat-name">Chat</div><div class="settings-cat-desc">Chat messages on stream</div></button>
-                <div class="ov-card-foot"><span class="ov-state" id="ov-state-chat"></span><code id="overlay-chat-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyUrl('overlay-chat-url')" data-tip="Copy this overlay's browser source URL">URL</button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-chat" onchange="setOverlayEnabled('chat', this.checked)" /><span class="toggle-track"></span></label></div>
-              </div>
-              <div class="settings-cat ov-card" id="ov-card-nowplaying">
-                <button class="ov-card-body" data-goov="nowplaying"><div class="settings-cat-icon">♪</div><div class="settings-cat-name">Now Playing</div><div class="settings-cat-desc">The current track, from whichever media mode is active</div></button>
-                <div class="ov-card-foot"><span class="ov-state" id="ov-state-nowplaying"></span><code id="overlay-np-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyUrl('overlay-np-url')" data-tip="Copy this overlay's browser source URL">URL</button><label class="toggle" data-tip="Serve this overlay. Off means its address renders nothing."><input type="checkbox" id="ov-on-nowplaying" onchange="setOverlayEnabled('nowplaying', this.checked)" /><span class="toggle-track"></span></label></div>
-              </div>
-              <!-- No switch of its own: it renders whatever Events and Chat are
-                   set to, so a third switch would only contradict them. -->
-              <div class="settings-cat ov-card" id="ov-card-combined">
-                <div class="ov-card-body" style="cursor:default;"><div class="settings-cat-icon">▣</div><div class="settings-cat-name">Combined Source</div><div class="settings-cat-desc">Events and chat in one browser source, if you would rather not add two</div></div>
-                <div class="ov-card-foot"><span class="ov-state" id="ov-state-combined"></span><code id="overlay-browser-url" class="overlay-url ov-url-src">loading…</code><button class="btn btn-secondary btn-sm" onclick="copyOverlayUrl()" data-tip="Copy this overlay's browser source URL">URL</button></div>
-              </div>
-            </div>
-
-            <!-- ── Alerts settings ── -->
-            <div id="overlay-alerts-settings">
-              <div class="settings-group-subtitle ov-section">⚡ Events Overlay</div>
-              <div class="settings-group-subtitle">Alert Delivery</div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Delivery Method</div><div class="setting-desc">How alerts fire on stream.</div></div><div class="seg-control"><button class="seg-btn" data-alertmode="disabled" id="alertmode-disabled">Off</button><button class="seg-btn active" data-alertmode="browser_source" id="alertmode-browser_source">Browser Source</button><button class="seg-btn" data-alertmode="obs_websocket" id="alertmode-obs_websocket">OBS Source</button><button class="seg-btn" data-alertmode="both" id="alertmode-both">Both</button></div></div>
-              <div class="setting-row" id="alert-obs-source-row"><div class="setting-label"><div class="setting-name">OBS Source Name</div><div class="setting-desc">Exact name of an OBS source to flash on alert.</div></div><input class="setting-input" id="cfg-alert-obs-source" type="text" placeholder="My Alert Source" /></div>
-              <div class="setting-row" id="alert-obs-duration-row"><div class="setting-label"><div class="setting-name">Alert Duration (ms)</div><div class="setting-desc">How long OBS source stays visible.</div></div><input class="setting-input" id="cfg-alert-duration" type="text" placeholder="5000" style="width:100px;" /></div>
-              <div class="settings-group-subtitle">Alert Appearance</div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Position</div><div class="setting-desc">Which corner alerts stack from.</div></div><div class="seg-control"><button class="seg-btn active" data-alertpos="bottom-left">↙ Bot Left</button><button class="seg-btn" data-alertpos="bottom-right">↘ Bot Right</button><button class="seg-btn" data-alertpos="top-left">↖ Top Left</button><button class="seg-btn" data-alertpos="top-right">↗ Top Right</button></div></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Animation</div><div class="setting-desc">How alerts enter and exit.</div></div><div class="seg-control"><button class="seg-btn active" data-alertanim="slide-left">← Slide Left</button><button class="seg-btn" data-alertanim="slide-right">→ Slide Right</button><button class="seg-btn" data-alertanim="slide-up">↑ Slide Up</button><button class="seg-btn" data-alertanim="fade">Fade</button></div></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Display Duration (ms)</div><div class="setting-desc">How long each alert stays on screen.</div></div><input class="setting-input" id="cfg-alert-display-duration" type="text" placeholder="6000" style="width:100px;" /></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Max Visible</div><div class="setting-desc">Max alerts shown at once.</div></div><input class="setting-input" id="cfg-alert-max-visible" type="text" placeholder="4" style="width:60px;" /></div>
-              <div class="settings-group-subtitle" style="border-top:none;padding-top:6px;">Per-Type Settings</div>
-              <div style="padding:6px 14px 4px;font-size:11px;color:var(--text3);">Toggle each alert type, pick its color, and customize the message.</div>
-              <div class="alert-type-row"><div class="alert-type-name"><span>💜</span> Follow</div><label class="toggle"><input type="checkbox" id="alert-type-follow-enabled" checked /><span class="toggle-track"></span></label><input type="color" class="color-swatch" id="alert-type-follow-color" value="#9b59b6" /><input class="alert-msg-input" id="alert-type-follow-message" type="text" value="{user} just followed!" /><div style="display:flex;gap:4px;"><input class="alert-msg-input" id="alert-type-follow-sound" type="text" placeholder="🔊 sound (optional)" style="flex:1;min-width:0;font-size:11px;" /><button class="btn btn-secondary" style="padding:0 6px;font-size:13px;flex-shrink:0;" onclick="alertSoundUpload('follow')">📂</button></div></div>
-              <div class="alert-vars-hint">Variables: {user}</div>
-              <div class="alert-type-row"><div class="alert-type-name"><span>⚡</span> Cheer</div><label class="toggle"><input type="checkbox" id="alert-type-cheer-enabled" checked /><span class="toggle-track"></span></label><input type="color" class="color-swatch" id="alert-type-cheer-color" value="#ffd60a" /><input class="alert-msg-input" id="alert-type-cheer-message" type="text" value="{user} cheered {bits} bits!" /><div style="display:flex;gap:4px;"><input class="alert-msg-input" id="alert-type-cheer-sound" type="text" placeholder="🔊 sound (optional)" style="flex:1;min-width:0;font-size:11px;" /><button class="btn btn-secondary" style="padding:0 6px;font-size:13px;flex-shrink:0;" onclick="alertSoundUpload('cheer')">📂</button></div></div>
-              <div class="alert-vars-hint">Variables: {user} {bits} {message}</div>
-              <div class="alert-type-row"><div class="alert-type-name"><span>⭐</span> Sub</div><label class="toggle"><input type="checkbox" id="alert-type-sub-enabled" checked /><span class="toggle-track"></span></label><input type="color" class="color-swatch" id="alert-type-sub-color" value="#ff2d78" /><input class="alert-msg-input" id="alert-type-sub-message" type="text" value="{user} subscribed! ({tier})" /><div style="display:flex;gap:4px;"><input class="alert-msg-input" id="alert-type-sub-sound" type="text" placeholder="🔊 sound (optional)" style="flex:1;min-width:0;font-size:11px;" /><button class="btn btn-secondary" style="padding:0 6px;font-size:13px;flex-shrink:0;" onclick="alertSoundUpload('sub')">📂</button></div></div>
-              <div class="alert-vars-hint">Variables: {user} {tier}</div>
-              <div class="alert-type-row"><div class="alert-type-name"><span>🔁</span> Resub</div><label class="toggle"><input type="checkbox" id="alert-type-resub-enabled" checked /><span class="toggle-track"></span></label><input type="color" class="color-swatch" id="alert-type-resub-color" value="#0ee5ff" /><input class="alert-msg-input" id="alert-type-resub-message" type="text" value="{user} resubbed for {months} months! ({tier})" /><div style="display:flex;gap:4px;"><input class="alert-msg-input" id="alert-type-resub-sound" type="text" placeholder="🔊 sound (optional)" style="flex:1;min-width:0;font-size:11px;" /><button class="btn btn-secondary" style="padding:0 6px;font-size:13px;flex-shrink:0;" onclick="alertSoundUpload('resub')">📂</button></div></div>
-              <div class="alert-vars-hint">Variables: {user} {tier} {months} {message}</div>
-              <div class="alert-type-row"><div class="alert-type-name"><span>🎁</span> Gift Sub</div><label class="toggle"><input type="checkbox" id="alert-type-giftsub-enabled" checked /><span class="toggle-track"></span></label><input type="color" class="color-swatch" id="alert-type-giftsub-color" value="#ff9f0a" /><input class="alert-msg-input" id="alert-type-giftsub-message" type="text" value="{user} gifted {count} subs! ({tier})" /><div style="display:flex;gap:4px;"><input class="alert-msg-input" id="alert-type-giftsub-sound" type="text" placeholder="🔊 sound (optional)" style="flex:1;min-width:0;font-size:11px;" /><button class="btn btn-secondary" style="padding:0 6px;font-size:13px;flex-shrink:0;" onclick="alertSoundUpload('giftsub')">📂</button></div></div>
-              <div class="alert-vars-hint">Variables: {user} {count} {tier}</div>
-              <div class="custom-css-wrap"><div class="custom-css-toggle" id="css-toggle" onclick="toggleCustomCss()"><span class="caret">▶</span><span>Custom CSS</span><span style="font-size:11px;color:var(--text3);margin-left:4px;">— override any alert style</span></div><div class="custom-css-body" id="css-body"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;"><span style="font-size:11px;color:var(--text3);">Paste CSS from the <a href="https://chaosinc.xyz/github/projects/cha0s-stream/overlay-editor" target="_blank" style="color:var(--accent);text-decoration:none;">Overlay Editor ↗</a> or import a .css file:</span><label class="btn btn-secondary" style="font-size:11px;padding:3px 10px;cursor:pointer;border-radius:5px;border:1px solid var(--border);">📂 Import .css<input type="file" id="css-file-input" accept=".css,text/css" style="display:none;" onchange="importCSSFile(this)"></label></div><textarea class="css-textarea" id="cfg-alert-custom-css" placeholder="/* e.g: .alert { border-radius: 0; } */"></textarea><div class="css-classes-hint">Available: .alert .alert-follow .alert-cheer .alert-sub .alert-resub .alert-giftsub<br>Inner: .alert-icon .alert-label .alert-main — Color var: --alert-color</div></div></div>
-              <div class="alert-style-save-bar"><span class="save-status" id="alert-style-save-status">✓ Saved</span><button class="btn btn-primary" onclick="saveAlertConfig()">Save Alert Settings</button></div>
-            </div>
-
-            <!-- ── Chat settings ── -->
-            <div id="overlay-chat-settings" style="display:none">
-              <div class="settings-group-subtitle ov-section">💬 Chat Overlay</div>
-              <div class="settings-group-subtitle">Chat Layout</div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Position</div><div class="setting-desc">Which side chat messages appear on.</div></div><div class="seg-control"><button class="seg-btn active" data-chatpos="left">← Left</button><button class="seg-btn" data-chatpos="right">Right →</button></div></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Max Messages</div><div class="setting-desc">Max chat lines visible at once.</div></div><input class="setting-input" id="cfg-chat-max" type="number" min="2" max="20" placeholder="8" style="width:70px;" /></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Message Lifetime (s)</div><div class="setting-desc">Seconds before a message fades out.</div></div><input class="setting-input" id="cfg-chat-lifetime" type="number" min="5" max="300" placeholder="30" style="width:70px;" /></div>
-              <div class="settings-group-subtitle">Chat Style</div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Font Size (px)</div></div><input class="setting-input" id="cfg-chat-fontsize" type="number" min="10" max="28" placeholder="15" style="width:70px;" /></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Background</div><div class="setting-desc">Message bubble colour and opacity %.</div></div><div style="display:flex;align-items:center;gap:8px;"><input type="color" id="cfg-chat-bg-color" value="#000000" style="width:34px;height:28px;padding:2px;border-radius:5px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;" /><input class="setting-input" id="cfg-chat-bg-opacity" type="number" min="0" max="100" placeholder="75" style="width:60px;" /><span style="font-size:11px;color:var(--text3);">%</span></div></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Show Badges</div><div class="setting-desc">Display mod / sub / VIP badge pills.</div></div><label class="toggle"><input type="checkbox" id="cfg-chat-badges" checked /><span class="toggle-track"></span></label></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Show Timestamps</div><div class="setting-desc">Puts the send time on each message.</div></div><label class="toggle"><input type="checkbox" id="cfg-chat-timestamps" /><span class="toggle-track"></span></label></div>
-
-              <div class="custom-css-wrap"><div class="custom-css-toggle" onclick="this.nextElementSibling.classList.toggle('open')"><span class="caret">▶</span><span>Custom CSS</span><span style="font-size:11px;color:var(--text3);margin-left:4px;">— paste from Overlay Editor</span></div><div class="custom-css-body"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;"><span style="font-size:11px;color:var(--text3);">From <a href="https://chaosinc.xyz/github/projects/cha0s-stream/overlay-editor" target="_blank" style="color:var(--accent);text-decoration:none;">Overlay Editor → Chat tab ↗</a></span></div><textarea class="css-textarea" id="cfg-chat-custom-css" placeholder="/* .chat-msg { } .chat-name { } */"></textarea><div class="css-classes-hint">body · .chat-msg · .chat-name · .chat-text · .chat-badge · .chat-badges · .chat-ts</div></div></div>
-              <div class="alert-style-save-bar"><span class="save-status" id="chat-save-status">✓ Saved</span><button class="btn btn-primary" onclick="saveChatConfig()">Save Chat Settings</button></div>
-            </div>
-
-            <!-- ── Now Playing settings ── -->
-            <!-- The overlay is configured entirely by query string, so these
-                 controls compose its URL rather than being read at runtime.
-                 Changing one rewrites the URL above; the source must be
-                 re-copied (or refreshed) for it to take effect. -->
-            <div id="overlay-np-settings" style="display:none">
-              <div class="settings-group-subtitle ov-section">🎵 Now Playing Overlay</div>
-              <div class="settings-group-subtitle">Style</div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Theme</div><div class="setting-desc">Each lays the card out differently, not just a recolour.</div></div><select class="setting-input" id="np-theme" style="width:130px;">
-                <option value="card">Card</option><option value="minimal">Minimal</option><option value="label">Label</option>
-                <option value="vinyl">Vinyl</option><option value="banner">Banner</option><option value="frosted">Frosted</option><option value="edge">Edge</option>
-              </select></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Accent Colour</div><div class="setting-desc">Auto pulls it from the album art each track.</div></div><div style="display:flex;align-items:center;gap:8px;"><label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer;"><input type="checkbox" id="np-accent-auto" checked /> Auto</label><input type="color" id="np-accent" value="#7c3aed" style="width:34px;height:28px;padding:2px;border-radius:5px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;" /></div></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Position</div><div class="setting-desc">Where the card sits inside the browser source.</div></div><select class="setting-input" id="np-align" style="width:130px;">
-                <option value="bottom-left">↙ Bottom Left</option><option value="bottom-right">↘ Bottom Right</option>
-                <option value="left">↖ Top Left</option><option value="right">↗ Top Right</option><option value="center">Center</option>
-              </select></div>
-              <div class="settings-group-subtitle">Size</div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Width (px)</div></div><input class="setting-input" id="np-width" type="number" min="180" max="1200" placeholder="440" style="width:80px;" /></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Text Size (px)</div><div class="setting-desc">Everything else scales off this.</div></div><input class="setting-input" id="np-size" type="number" min="9" max="48" placeholder="15" style="width:80px;" /></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Corner Radius (px)</div></div><input class="setting-input" id="np-radius" type="number" min="0" max="60" placeholder="14" style="width:80px;" /></div>
-              <div class="settings-group-subtitle">Show</div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Album Art</div><div class="setting-desc">Off leaves a text-only card, which is a lot narrower.</div></div><label class="toggle"><input type="checkbox" id="np-art" checked /><span class="toggle-track"></span></label></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Album Name</div><div class="setting-desc">The album line under the artist.</div></div><label class="toggle"><input type="checkbox" id="np-album" checked /><span class="toggle-track"></span></label></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Requested By</div><div class="setting-desc">Credits the viewer whose request this track was. Hidden on anything nobody requested.</div></div><label class="toggle"><input type="checkbox" id="np-req" checked /><span class="toggle-track"></span></label></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Progress Bar</div><div class="setting-desc">Needs a track length, so OS media keys never show one.</div></div><label class="toggle"><input type="checkbox" id="np-bar" checked /><span class="toggle-track"></span></label></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Times</div><div class="setting-desc">Elapsed and remaining either side of the bar.</div></div><label class="toggle"><input type="checkbox" id="np-times" checked /><span class="toggle-track"></span></label></div>
-
-              <div class="settings-group-subtitle">Preview</div>
-              <!-- Checkerboard shows what OBS will key out as transparent. -->
-              <div class="np-preview-wrap"><iframe class="np-preview" id="np-preview" title="Now Playing preview"></iframe></div>
-              <div class="alert-style-save-bar"><span class="save-status" id="np-save-status">✓ Saved</span><button class="btn btn-primary" onclick="saveNowPlayingConfig()">Save Now Playing Settings</button></div>
-            </div>
-          </div>
-
-          <div class="settings-group" data-cat="connections">
-            <div class="settings-group-title">Twitch</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Broadcaster Account</div><div class="setting-desc" id="oauth-status-text">Not connected — click to authorize.</div></div><div style="display:flex;gap:6px;flex-shrink:0;"><button id="btn-twitch-disconnect" class="btn btn-secondary btn-sm" style="display:none;" onclick="twitchDisconnect('broadcaster')">Disconnect</button><button id="btn-get-token" class="btn btn-primary btn-sm" onclick="startOAuth()">Connect Twitch</button></div></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Bot Account <span style="font-size:10px;font-weight:400;color:var(--text3)">(optional)</span></div><div class="setting-desc" id="oauth-bot-status-text">A separate account for chat responses.</div></div><div style="display:flex;gap:6px;flex-shrink:0;"><button id="btn-bot-disconnect" class="btn btn-secondary btn-sm" style="display:none;" onclick="twitchDisconnect('bot')">Disconnect</button><button id="btn-get-bot-token" class="btn btn-secondary btn-sm" onclick="startBotOAuth()">Connect Bot</button></div></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">7TV Emotes</div><div class="setting-desc">Render 7TV global and channel emotes in chat.</div></div><div style="display:flex;align-items:center;gap:8px;"><button class="btn btn-secondary" id="btn-refresh-seventv" onclick="refreshEmotes('seventv')" style="font-size:11px;padding:3px 10px;">Refresh</button><label class="toggle"><input type="checkbox" id="cfg-seventv-enabled" /><span class="toggle-track"></span></label></div></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">BTTV Emotes</div><div class="setting-desc">Render BetterTTV global and channel emotes in chat.</div></div><div style="display:flex;align-items:center;gap:8px;"><button class="btn btn-secondary" id="btn-refresh-bttv" onclick="refreshEmotes('bttv')" style="font-size:11px;padding:3px 10px;">Refresh</button><label class="toggle"><input type="checkbox" id="cfg-bttv-enabled" /><span class="toggle-track"></span></label></div></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">FFZ Emotes</div><div class="setting-desc">Render FrankerFaceZ global and channel emotes in chat.</div></div><div style="display:flex;align-items:center;gap:8px;"><button class="btn btn-secondary" id="btn-refresh-ffz" onclick="refreshEmotes('ffz')" style="font-size:11px;padding:3px 10px;">Refresh</button><label class="toggle"><input type="checkbox" id="cfg-ffz-enabled" /><span class="toggle-track"></span></label></div></div>
-            <details id="twitch-advanced" style="border-top:1px solid var(--border);"><summary style="padding:10px 14px;font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;user-select:none;"><span id="adv-arrow" style="font-size:9px;transition:transform var(--dur-base);">▶</span> Advanced</summary><div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Channel</div><div class="setting-desc">Auto-filled on connect.</div></div><input class="setting-input" id="cfg-twitch-channel" type="text" placeholder="yourchannel" /></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Bot Username</div><div class="setting-desc">Auto-filled on bot connect.</div></div><input class="setting-input" id="cfg-twitch-bot-username" type="text" placeholder="mybotaccount" /></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Broadcaster Token</div><div class="setting-desc">Filled automatically on connect.</div></div><div class="input-wrap"><input class="setting-input" id="cfg-twitch-oauth" type="password" placeholder="oauth:••••••••" /><button class="eye-btn" data-target="cfg-twitch-oauth">👁</button></div></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Bot Token</div><div class="setting-desc">Filled automatically on bot connect.</div></div><div class="input-wrap"><input class="setting-input" id="cfg-twitch-bot-oauth" type="password" placeholder="oauth:••••••••" /><button class="eye-btn" data-target="cfg-twitch-bot-oauth">👁</button></div></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Client ID</div><div class="setting-desc">Override the built-in client ID.</div></div><div class="input-wrap"><input class="setting-input" id="cfg-twitch-client-id" type="password" placeholder="built-in" /><button class="eye-btn" data-target="cfg-twitch-client-id">👁</button></div></div>
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Client Secret</div><div class="setting-desc">Only needed for confidential apps.</div></div><div class="input-wrap"><input class="setting-input" id="cfg-twitch-client-secret" type="password" placeholder="not required" /><button class="eye-btn" data-target="cfg-twitch-client-secret">👁</button></div></div>
-              <div style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--border);"><span style="font-size:10px;color:var(--text3);white-space:nowrap;">Redirect URI:</span><code id="redirect-uri-display" style="font-size:10px;color:var(--accent);background:var(--surface2);padding:3px 7px;border-radius:4px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">loading...</code><button class="btn btn-secondary btn-sm" onclick="copyRedirectUri()">Copy</button></div>
-            </div></details>
-          </div>
-          <div class="settings-group" data-cat="commands">
-            <div class="settings-group-title">Channel Point Redeems</div>
-            <div class="redeem-list" id="redeem-list"></div>
-            <div class="redeem-add-row"><input class="setting-input" id="new-redeem-name" type="text" placeholder="Exact redeem name..." style="flex:1;min-width:140px;" /><select class="setting-input" id="new-redeem-type" style="width:120px;"><option value="script">Run Script</option><option value="sound">Play Sound</option><option value="scene">OBS Scene</option><option value="source">OBS Source</option></select><div class="redeem-detail-fields" id="redeem-detail-fields"><input class="setting-input" id="new-redeem-detail" type="text" placeholder="Script URL / sound name / scene name..." style="flex:1;" /></div><button class="btn btn-primary btn-sm" id="btn-add-redeem">Add</button></div>
-          </div>
-          <div class="settings-group" data-cat="advanced">
-            <div class="settings-group-title">Updates</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Beta Updates</div><div class="setting-desc">Offer pre-release builds as well as stable ones. Already on if this build is itself a beta.</div></div><label class="toggle"><input type="checkbox" id="cfg-beta-updates" /><span class="toggle-track"></span></label></div>
-          </div>
-          <div class="settings-group" data-cat="advanced">
-            <div class="settings-group-title">Script Allowlist</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Allowed Domains</div><div class="setting-desc">Comma-separated trusted domains for !run, and directories for trigger scripts. Empty blocks everything, which is the safe default.</div></div><input class="setting-input" id="cfg-script-allowlist" type="text" placeholder="pub-xxx.r2.dev, pastebin.com" style="width:280px" /></div>
-          </div>
-          <div class="settings-group" data-cat="advanced">
-            <div class="settings-group-title">Listener</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Port</div><div class="setting-desc">Port the listener runs on</div></div><input class="setting-input" id="cfg-listener-port" type="text" placeholder="3000" /></div>
-          </div>
-          <div class="settings-group" data-cat="connections">
-            <div class="settings-group-title">Guard Relay</div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Connect to Guard</div><div class="setting-desc">Dial the Cha0s Stream Relay (stapi.chaosinc.xyz, run by this app's author) so Cha0s Guard can forward chat commands here and your mods can manage song requests from Guard. Your Twitch token and those commands pass through it, held in memory only; see PRIVACY.md. The app connects outward, so there is no port to open. <span id="relay-status-text" style="color:var(--text3);">disabled</span></div></div><label class="toggle"><input type="checkbox" id="cfg-relay-enabled" /><span class="toggle-track"></span></label></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Relay URL</div><div class="setting-desc">Leave blank for the default (wss://stapi.chaosinc.xyz/agent).</div></div><input class="setting-input" id="cfg-relay-url" type="text" placeholder="wss://stapi.chaosinc.xyz/agent" style="width:280px" /></div>
-            <div class="setting-row"><div class="setting-label"><div class="setting-name">Let Guard answer chat commands</div><div class="setting-desc">While connected, this app stops replying to <code>!</code> commands in chat so the two bots don't talk over each other. Keyword commands, chat overlay and TTS still run here. Guard needs its own switch on too (Dashboard → Twitch → Cha0s Stream), or nothing will answer <code>!</code> commands. If the relay drops, this app takes them back automatically.</div></div><label class="toggle"><input type="checkbox" id="cfg-relay-defer" /><span class="toggle-track"></span></label></div>
-          </div>
-          <div class="settings-group" id="sounds-group" data-cat="audio">
-            <div class="settings-group-title">TTS</div>
-            <div style="padding:0 0 4px;">
-              <div class="setting-row"><div class="setting-label"><div class="setting-name">Enable TTS</div><div class="setting-desc">Master switch — disabling this silences all TTS regardless of other settings.</div></div><div style="display:flex;align-items:center;gap:10px;"><button class="btn btn-secondary" id="btn-tts-test" onclick="testTTS()" style="font-size:11px;padding:3px 10px;">Test</button><label class="toggle"><input type="checkbox" id="cfg-tts-enabled" onchange="updateTTSUI()" /><span class="toggle-track"></span></label></div></div>
-              <div id="tts-settings-body">
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Voice</div><div class="setting-desc">OS voice name. Mac: <code style="font-size:10px;">Samantha</code>, <code style="font-size:10px;">Alex</code>. Windows: <code style="font-size:10px;">Microsoft David Desktop</code>. Leave blank for system default.</div></div><input class="setting-input" id="cfg-tts-voice" type="text" placeholder="System default" style="width:180px;" /></div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Rate</div><div class="setting-desc">Speech rate in words per minute. ~150 is normal speed. Leave blank for default.</div></div><input class="setting-input" id="cfg-tts-rate" type="number" placeholder="150" min="50" max="500" style="width:80px;" /></div>
-                <div class="settings-group-subtitle">Chat</div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Read chat messages</div><div class="setting-desc">Speak messages from chat aloud.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-chat-enabled" /><span class="toggle-track"></span></label></div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Minimum permission</div><div class="setting-desc">Only read messages from viewers at or above this level.</div></div><select class="cmd-perm-select" id="cfg-tts-chat-permission"><option value="everyone">Everyone</option><option value="subscriber">Subscribers+</option><option value="vip">VIPs+</option><option value="moderator">Moderators+</option><option value="lead_moderator">Lead Mods+</option><option value="broadcaster">Broadcaster only</option></select></div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Say username</div><div class="setting-desc">Prefix each message with "[name] says:" when reading chat.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-chat-say-name" checked /><span class="toggle-track"></span></label></div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Max message length</div><div class="setting-desc">Truncate messages longer than this (characters). Default 200.</div></div><input class="setting-input" id="cfg-tts-chat-max-length" type="number" placeholder="200" min="10" max="1000" style="width:80px;" /></div>
-                <div class="settings-group-subtitle">Bits</div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Cheer threshold</div><div class="setting-desc">Read cheer messages aloud when bits ≥ this value. Set to 0 to disable.</div></div><input class="setting-input" id="cfg-tts-bits-threshold" type="number" placeholder="0" min="0" style="width:80px;" /></div>
-                <div class="settings-group-subtitle">Channel Points</div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Read redemptions</div><div class="setting-desc">Speak channel point redemption text input aloud.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-redemptions-enabled" /><span class="toggle-track"></span></label></div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Redemption names</div><div class="setting-desc">Comma-separated reward names to read (e.g. <code style="font-size:10px;">TTS, Shoutout</code>). Leave blank to read all redemptions with text input.</div></div><input class="setting-input" id="cfg-tts-redemption-names" type="text" placeholder="All redemptions with input" /></div>
-                <div class="settings-group-subtitle">Alerts</div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Speak alerts</div><div class="setting-desc">Announce follows, subs, cheers, etc. aloud.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-alerts-enabled" /><span class="toggle-track"></span></label></div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Alert types</div><div class="setting-desc">Which events to speak. Comma-separated: <code style="font-size:10px;">follow, cheer, sub, resub, giftsub</code></div></div><input class="setting-input" id="cfg-tts-alert-types" type="text" placeholder="follow,cheer,sub,resub,giftsub" /></div>
-              </div>
-            </div>
-          </div>
-          <div class="settings-group" data-cat="audio">
-            <div class="settings-group-title">Sounds</div>
-            <div style="padding:10px 14px;display:flex;flex-direction:column;gap:10px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;"><div style="font-size:12px;color:var(--text3);">Folder: <code id="sounds-dir-label" style="background:var(--surface2);padding:1px 6px;border-radius:4px;font-size:11px;color:var(--text2);">sounds/</code></div><label class="btn btn-secondary" style="cursor:pointer;font-size:12px;padding:5px 12px;">⬆ Upload<input type="file" id="sounds-upload-input" accept=".mp3,.wav,.ogg,.flac" multiple style="display:none;" onchange="handleSoundsUpload(this)"></label></div>
-              <div class="sounds-drop-zone" id="sounds-drop-zone" onclick="document.getElementById('sounds-upload-input').click()">Drop .mp3 / .wav / .ogg / .flac files here, or click to browse</div>
-              <div id="sounds-list" style="display:flex;flex-direction:column;gap:4px;"><div class="empty-state" style="padding:12px 0;font-size:12px;">No sounds yet</div></div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Never read these users</div><div class="setting-desc">Comma-separated logins TTS skips entirely. Common bots (Nightbot, StreamElements, Moobot, Fossabot and friends) and this app's own bot account are always skipped. <strong>Add Cha0s Guard's bot account here</strong>, or it reads back replies to commands this app just ran.</div></div><input class="setting-input" id="cfg-tts-ignore-users" type="text" placeholder="somebot, anotherbot" style="width:280px" /></div>
-                <div class="setting-row"><div class="setting-label"><div class="setting-name">Name pronunciations</div><div class="setting-desc">Comma-separated <code>login=spoken name</code> pairs, e.g. <code>cha0s_1nc=Chaos Inc</code>. Without one, underscores become spaces and a lone digit standing in for a letter is read as that letter, so <code>H3ll0</code> is read "Hello". Runs of digits are left alone, so <code>Player123</code> keeps its number.</div></div><input class="setting-input" id="cfg-tts-name-aliases" type="text" placeholder="cha0s_1nc=Chaos Inc" style="width:280px" /></div>
-            </div>
-          </div>
-          <div class="settings-actions"><span class="save-status" id="save-status">✓ Saved</span><button class="btn btn-secondary" id="btn-check-updates" style="margin-right:auto">Check for Updates</button><button class="btn btn-secondary" id="btn-reset">Reset</button><button class="btn btn-primary" id="btn-save">Save All Settings</button></div>
+            <div class="set-foot" id="settings-actions"><p class="set-hint">Changes here apply when you save. Save stores every setting.</p><span class="save-status" id="save-status" role="status">Saved</span><button type="button" class="btn btn-primary" id="btn-save">Save</button></div>
+          </section>
         </div>
       </div>
       <div class="panel-view" id="tab-dev">
@@ -1170,7 +1013,8 @@
           if (data.mediaMode) setMediaModeUI(data.mediaMode);
           if (data.srMode) setSrModeUI(data.srMode);
           srEnabled = data.srEnabled !== false;
-          document.getElementById('cfg-sr-enabled').checked = srEnabled;
+          settingsSaved.SONG_REQUEST_ENABLED = srEnabled ? 'true' : 'false';
+          applyCatToggle();
           // Load queue/wishlist, replacing what a previous connection left on screen.
           document.querySelectorAll('.queue-item, .wishlist-item').forEach(el => el.remove());
           refreshRequestEmptyStates();
@@ -1582,7 +1426,7 @@
       if (status) {
         status.textContent = connected
           ? `✓ Connected as ${name}`
-          : (isBot ? 'A separate account for chat responses.' : 'Not connected — click to authorize.');
+          : (isBot ? 'A separate account for chat responses.' : 'Not connected. Connect to authorize.');
       }
     }
 
@@ -1640,6 +1484,8 @@
         el.innerHTML = `<span class="dot${blank ? ' paused' : o.state === 'live' ? ' on' : ''}"></span>${label}`;
         if (blank) el.dataset.tip = 'OBS has this on air, but the overlay is switched off, so it renders blank.';
         else delete el.dataset.tip;
+        const note = document.querySelector(`[data-ovnote="${name}"]`);
+        if (note) note.hidden = label !== 'Not added';
       }
     }
 
@@ -1649,7 +1495,7 @@
       const status     = document.getElementById('spotify-status-text');
       if (btn)        btn.textContent = connected ? '✓ Connected' : 'Connect Spotify';
       if (disconnBtn) disconnBtn.style.display = connected ? '' : 'none';
-      if (status)     status.textContent = connected ? '✓ Connected — Spotify Premium required for controls.' : 'Not connected — requires Spotify Premium.';
+      if (status)     status.textContent = connected ? '✓ Connected. Spotify Premium is required for controls.' : 'Not connected. Requires Spotify Premium.';
     }
 
     function spotifyConnect() {
@@ -1822,57 +1668,66 @@
     checkLocalPlayers();
     setInterval(checkLocalPlayers, 15000);
 
-    // --- Media mode UI ---
     // --- Settings categories -------------------------------------------------
-    // Every group stays in the DOM; this only decides what is on screen. Landing on
-    // a grid instead of a 14-section wall is the whole point, so null means "grid".
-    let settingsCat = null;
-    // One level below a category: which overlay's own settings are open.
-    let overlayCat = null;
+    // Every group stays in the DOM; this only decides what is on screen. Both
+    // choices last for the session.
+    let settingsCat = 'commands';
+    let overlayCat = 'events';
+    let cmdTab = 'builtin';
     // Last loaded settings, so the category switches can read their own key
     // without refetching every time a category is opened.
     let settingsSaved = {};
 
-    const SETTINGS_CAT_NAMES = {
-      commands: 'Commands', media: 'Media', requests: 'Song Requests',
-      connections: 'Connections', overlays: 'Overlays', audio: 'Audio', advanced: 'Advanced',
+    const SETTINGS_CAT_HELP = {
+      commands: 'Off stops answering chat commands, custom commands and redeems included.',
+      media: "Off stops controlling the player. Now Playing and every media command go quiet.",
+      requests: 'Off stops new requests. The queue stays as it is.',
+      connections: 'Each service connects on its own, so there is no switch for the whole category.',
+      overlays: "Off stops serving every overlay. Browser sources go blank until it's back on.",
+      audio: 'Off stops text to speech and sound effects playing on this computer.',
+      advanced: 'Things most people never change.',
     };
-
-    const OVERLAY_CAT_NAMES = { events: 'Events', chat: 'Chat', nowplaying: 'Now Playing' };
+    // Categories with settings that wait for Save. Overlays has per-overlay
+    // buttons, except Events, whose delivery settings only the full save writes.
+    const MANUAL_SAVE_CATS = ['media', 'requests', 'connections', 'audio', 'advanced'];
     const OVERLAY_PANELS = {
       events: 'overlay-alerts-settings', chat: 'overlay-chat-settings', nowplaying: 'overlay-np-settings',
     };
 
+    /** Mark the chosen button in a group, for the eye and for a screen reader. */
+    function pick(selector, isOn) {
+      document.querySelectorAll(selector).forEach(b => {
+        const on = isOn(b);
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on);
+      });
+    }
+
     function applySettingsCat() {
-      const grid = document.getElementById('settings-cats');
-      const bar  = document.getElementById('settings-catbar');
-      if (!grid || !bar) return;
-      grid.hidden = settingsCat !== null;
-      bar.hidden  = settingsCat === null;
-      const label = document.getElementById('settings-cat-name');
-      if (label) {
-        const cat = settingsCat ? SETTINGS_CAT_NAMES[settingsCat] || '' : '';
-        label.textContent = overlayCat ? `${cat} \u203a ${OVERLAY_CAT_NAMES[overlayCat]}` : cat;
-      }
-
-      // Overlays go one level deeper: the card grid, then one overlay's own
-      // settings. Every panel stays in the DOM either way.
-      const ovGrid = document.getElementById('overlay-cats');
-      if (ovGrid) ovGrid.hidden = overlayCat !== null;
-      const ovIntro = document.getElementById('overlay-intro');
-      if (ovIntro) ovIntro.style.display = overlayCat ? 'none' : '';
-      for (const [key, id] of Object.entries(OVERLAY_PANELS)) {
-        const panel = document.getElementById(id);
-        if (panel) panel.style.display = overlayCat === key ? '' : 'none';
-      }
-
-      document.querySelectorAll('#tab-settings .settings-group[data-cat]').forEach(g => {
+      let name = '';
+      document.querySelectorAll('.set-cat').forEach(b => {
+        const on = b.dataset.gocat === settingsCat;
+        if (on) { b.setAttribute('aria-current', 'true'); name = b.querySelector('.set-cat-name').textContent; }
+        else b.removeAttribute('aria-current');
+      });
+      document.getElementById('settings-cat-name').textContent = name;
+      document.getElementById('settings-cat-help').textContent = SETTINGS_CAT_HELP[settingsCat] || '';
+      document.querySelectorAll('#tab-settings .set-group[data-cat]').forEach(g => {
         const inCat = g.dataset.cat === settingsCat;
         // A media backend's group only applies to the mode actually selected, so
         // Cider's fields do not sit there confusing someone running Jellyfin.
         const modeOk = !g.dataset.mode || g.dataset.mode === mediaMode;
         g.hidden = !(inCat && modeOk);
       });
+      for (const [key, id] of Object.entries(OVERLAY_PANELS)) {
+        document.getElementById(id).style.display = overlayCat === key ? '' : 'none';
+        document.getElementById(`ov-card-${key}`).classList.toggle('selected', overlayCat === key);
+      }
+      pick('.ov-pick[data-goov]', b => b.dataset.goov === overlayCat);
+      pick('.seg-btn[data-cmdtab]', b => b.dataset.cmdtab === cmdTab);
+      document.querySelectorAll('[data-cmdpane]').forEach(p => { p.hidden = p.dataset.cmdpane !== cmdTab; });
+      document.getElementById('settings-actions').hidden =
+        !(MANUAL_SAVE_CATS.includes(settingsCat) || (settingsCat === 'overlays' && overlayCat === 'events'));
     }
 
     // Only categories where "off" means something get a switch. Connections has one
@@ -1889,71 +1744,89 @@
     // keys must not read as switched off.
     const catFeatureOn = key => (settingsSaved?.[key] ?? 'true') !== 'false';
 
-    // The one switch nobody can guess the scope of from looking at it.
-    const SETTINGS_CAT_TIPS = {
-      commands: 'Stop answering chat commands entirely. Custom commands and redeems included.',
-      media:    'Stop controlling the player. Now Playing and every media command go quiet.',
-      audio:    'Stop text to speech and sound effects playing on this machine.',
-      requests: 'Stop taking song requests. The queue stays as it is.',
-      overlays: 'Stop serving every overlay. Browser sources go blank until this is back on.',
-    };
-
     function applyCatToggle() {
       const wrap = document.getElementById('settings-cat-toggle-wrap');
       const box  = document.getElementById('settings-cat-toggle');
-      const key  = settingsCat && SETTINGS_CAT_TOGGLE[settingsCat];
-      if (!wrap || !box) return;
+      const key  = SETTINGS_CAT_TOGGLE[settingsCat];
       wrap.hidden = !key;
       if (key) {
         box.checked = catFeatureOn(key);
-        wrap.setAttribute('data-tip', SETTINGS_CAT_TIPS[settingsCat] || '');
+        box.setAttribute('aria-label', `${document.getElementById('settings-cat-name').textContent} on`);
+        document.getElementById('settings-cat-state').textContent = box.checked ? 'On' : 'Off';
       }
-      document.querySelectorAll('.settings-cat[data-gocat]').forEach(card => {
-        const k = SETTINGS_CAT_TOGGLE[card.dataset.gocat];
-        card.classList.toggle('is-off', !!k && !catFeatureOn(k));
+      document.querySelectorAll('.set-cat').forEach(b => {
+        const k = SETTINGS_CAT_TOGGLE[b.dataset.gocat];
+        b.classList.toggle('is-off', !!k && !catFeatureOn(k));
       });
     }
 
-    document.getElementById('settings-cat-toggle')?.addEventListener('change', async (e) => {
+    document.getElementById('settings-cat-toggle').addEventListener('change', async (e) => {
       const key = SETTINGS_CAT_TOGGLE[settingsCat];
       if (!key) return;
       const value = e.target.checked ? 'true' : 'false';
       settingsSaved = settingsSaved || {};
       settingsSaved[key] = value;
+      applyCatToggle();
       await fetch('/settings', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [key]: value }),
       }).catch(() => {});
-      applyCatToggle();
     });
 
     function showSettingsCat(cat, overlay = null) {
-      settingsCat = cat;
-      overlayCat = cat === 'overlays' ? overlay : null;
+      if (cat) settingsCat = cat;
+      if (overlay) overlayCat = overlay;
       applySettingsCat();
       applyCatToggle();
-      // Restarting the animation needs the class gone for a frame, or a second
-      // click on another category just leaves the finished animation in place.
-      const view = document.querySelector('#tab-settings .settings-view');
-      if (!view) return;
-      view.classList.remove('settings-cat-opening');
-      void view.offsetWidth;                       // one forced reflow, deliberately
-      view.classList.add('settings-cat-opening');
     }
 
-    document.querySelectorAll('.settings-cat[data-gocat]').forEach(btn => {
-      btn.addEventListener('click', () => showSettingsCat(btn.dataset.gocat));
+    document.querySelectorAll('.set-cat').forEach(btn => {
+      btn.addEventListener('click', () => {
+        showSettingsCat(btn.dataset.gocat);
+        document.querySelector('#tab-settings .set-body').scrollTop = 0;
+      });
     });
-    document.querySelectorAll('.ov-card-body[data-goov]').forEach(btn => {
+    document.querySelectorAll('.ov-pick[data-goov]').forEach(btn => {
       btn.addEventListener('click', () => showSettingsCat('overlays', btn.dataset.goov));
     });
-    // One level at a time, so Back out of an overlay lands on the overlay grid
-    // rather than jumping all the way to the top.
-    document.getElementById('settings-back')?.addEventListener('click', () => {
-      overlayCat ? showSettingsCat('overlays') : showSettingsCat(null);
+    document.querySelectorAll('.seg-btn[data-cmdtab]').forEach(btn => {
+      btn.addEventListener('click', () => { cmdTab = btn.dataset.cmdtab; applySettingsCat(); });
     });
-    // Without this the groups have no hidden attribute yet and every one of them
-    // paints on first load, which is exactly the wall this replaces.
+    document.querySelectorAll('[data-disclose]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.disclose);
+        target.hidden = !target.hidden;
+        btn.setAttribute('aria-expanded', !target.hidden);
+      });
+    });
+
+    // A few selects show as a row of choices. The select keeps the value, so
+    // everything that reads or writes it by id still works.
+    function syncChips() {
+      document.querySelectorAll('select[data-chips]').forEach(sel =>
+        pick(`[data-chipfor="${sel.id}"] .seg-btn`, b => b.dataset.value === sel.value));
+    }
+    document.querySelectorAll('select[data-chips]').forEach(sel => {
+      const group = document.createElement('div');
+      group.className = 'chips';
+      group.dataset.chipfor = sel.id;
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', sel.closest('.setting-row').querySelector('.setting-name').textContent);
+      for (const opt of sel.options) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'seg-btn'; b.dataset.value = opt.value; b.textContent = opt.textContent;
+        b.addEventListener('click', () => {
+          sel.value = opt.value;
+          sel.dispatchEvent(new Event('input'));
+          syncChips();
+        });
+        group.append(b);
+      }
+      sel.after(group);
+      sel.hidden = true;
+    });
+
+    // Without this every group paints on first load.
     applySettingsCat();
     applyCatToggle();
 
@@ -1962,12 +1835,10 @@
       // Switching backends while sitting in Media has to repaint, or the fields on
       // screen keep belonging to the player you just switched away from.
       applySettingsCat();
-      document.querySelectorAll('.seg-btn[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      pick('.seg-btn[data-mode]', b => b.dataset.mode === mode);
       const modeVal = document.getElementById('mode-val');
       const MODE_LABELS = { cascade: 'Cascade', cider: 'Cider', os: 'OS Media Keys', spotify: 'Spotify', jellyfin: 'Jellyfin' };
       if (modeVal) modeVal.textContent = MODE_LABELS[mode] || 'Jellyfin';
-      const jellyfinOnly = mode !== 'jellyfin';
-      document.querySelectorAll('.jellyfin-only').forEach(el => el.classList.toggle('dimmed', jellyfinOnly));
     }
 
     document.querySelectorAll('.seg-btn[data-mode]').forEach(btn => {
@@ -1977,7 +1848,7 @@
     // --- SR mode UI ---
     function setSrModeUI(mode) {
       srMode = mode;
-      document.querySelectorAll('.seg-btn[data-srmode]').forEach(b => b.classList.toggle('active', b.dataset.srmode === mode));
+      pick('.seg-btn[data-srmode]', b => b.dataset.srmode === mode);
       document.getElementById('sr-redeem-name-row').style.display = mode === 'channel_points' ? 'flex' : 'none';
       document.getElementById('sr-mode-badge').textContent = mode === 'channel_points' ? 'channel points' : 'chat: !sr';
     }
@@ -1992,7 +1863,7 @@
     // --- Alert mode UI ---
     function setAlertModeUI(mode) {
       alertMode = mode;
-      document.querySelectorAll('.seg-btn[data-alertmode]').forEach(b => b.classList.toggle('active', b.dataset.alertmode === mode));
+      pick('.seg-btn[data-alertmode]', b => b.dataset.alertmode === mode);
       const showObs = mode === 'obs_websocket' || mode === 'both';
       document.getElementById('alert-obs-source-row').style.display  = showObs ? 'flex' : 'none';
       document.getElementById('alert-obs-duration-row').style.display = showObs ? 'flex' : 'none';
@@ -2006,8 +1877,7 @@
     let srApproval = 'approve';
     function setSrApprovalUI(mode) {
       srApproval = mode === 'open' ? 'open' : 'approve';
-      document.querySelectorAll('.seg-btn[data-srapproval]').forEach(b =>
-        b.classList.toggle('active', b.dataset.srapproval === srApproval));
+      pick('.seg-btn[data-srapproval]', b => b.dataset.srapproval === srApproval);
     }
     document.querySelectorAll('.seg-btn[data-srapproval]').forEach(btn =>
       btn.addEventListener('click', () => setSrApprovalUI(btn.dataset.srapproval)));
@@ -2085,6 +1955,7 @@
       v('np-art').checked = cfg.art; v('np-album').checked = cfg.album;
       v('np-req').checked = cfg.req !== false;
       v('np-bar').checked = cfg.bar; v('np-times').checked = cfg.times;
+      syncChips();
     }
 
     /** The overlay has no state of its own - its settings ARE its URL. Mirrors
@@ -2124,8 +1995,7 @@
     function saveNowPlayingConfig() {
       refreshNowPlayingUrl();
       persistSettings({ NOWPLAYING_CONFIG: JSON.stringify(nowPlayingCfg) });
-      const st = document.getElementById('np-save-status');
-      if (st) { st.textContent = '✓ Saved'; st.style.opacity = '1'; setTimeout(() => st.style.opacity = '0.5', 1800); }
+      showOverlaySaveStatus('np-save-status');
     }
 
     function setOverlayUrls() {
@@ -2189,41 +2059,52 @@
     function renderCommandsTable() {
       const list = document.getElementById('commands-list');
       if (!Object.keys(commandsConfig).length) {
-        list.innerHTML = '<div style="padding:14px;font-size:12px;color:var(--text3)">No commands loaded yet.</div>';
+        list.innerHTML = '<div class="tbl-empty">No commands loaded yet.</div>';
         return;
       }
-      list.innerHTML = Object.entries(commandsConfig).map(([name, cfg]) => `
-        <div class="command-row ${cfg.enabled ? '' : 'disabled'}" id="cmd-row-${escHtml(name)}">
+      list.innerHTML = Object.entries(commandsConfig).map(([name, cfg]) => { const n = escHtml(name); return `
+        <div class="command-row ${cfg.enabled ? '' : 'disabled'}" id="cmd-row-${n}">
           <label class="toggle" title="${cfg.enabled ? 'Enabled' : 'Disabled'}">
-            <input type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="toggleCommand('${name}', this.checked)" />
+            <input type="checkbox" aria-label="Enable !${n}" ${cfg.enabled ? 'checked' : ''} onchange="toggleCommand('${n}', this.checked)" />
             <span class="toggle-track"></span>
           </label>
-          <span class="cmd-name">!${escHtml(name)}</span>
-          <span class="cmd-desc">${escHtml(cfg.description)}</span>
-          <select class="cmd-perm-select" onchange="setCommandPerm('${name}', this.value)">
-            ${PERM_LEVELS.filter(p => !MOD_FLOOR_COMMANDS.includes(name) || PERM_LEVELS.indexOf(p) >= PERM_LEVELS.indexOf('moderator')).map(p => `<option value="${p}" ${cfg.permission === p ? 'selected' : ''}>${PERM_LABELS[p]}</option>`).join('')}
+          <span class="cmd-cell"><span class="cmd-name">!${n}</span><span class="cmd-desc">${escHtml(cfg.description)}</span></span>
+          <select class="setting-input" aria-label="Who can use !${n}" onchange="setCommandPerm('${n}', this.value)">
+            ${permOptions(name, cfg.permission)}
           </select>
-          <div class="sources-dropdown" id="sd-${name}">
-            <div class="sources-trigger" onclick="toggleSourcesPanel('${name}', event)">
-              <span id="sl-${name}">${sourcesLabel(cfg.sources)}</span>
-              <span class="caret">▼</span>
-            </div>
-            <div class="sources-panel" id="sp-${name}">
-              ${ALL_SOURCES.map(s => `
-                <div class="source-check-row">
-                  <input type="checkbox" id="sc-${name}-${s}" ${(cfg.sources||[]).includes(s) ? 'checked' : ''}
-                    onchange="toggleSource('${name}', '${s}', this.checked)" />
-                  <label for="sc-${name}-${s}">${SOURCE_LABELS[s]}</label>
-                </div>`).join('')}
-            </div>
-          </div>
-          <input class="setting-input" style="font-size:11px;padding:4px 7px;width:100%;"
-            type="text" placeholder="No response"
+          ${sourcesDropdown(name, n, cfg.sources, 'toggleSource', `!${n}`)}
+          <input class="setting-input" type="text" placeholder="No reply" aria-label="Response for !${n}"
             value="${escHtml(cfg.response || '')}"
-            oninput="setCommandResponse('${name}', this.value)"
+            oninput="setCommandResponse('${n}', this.value)"
             title="Variables: {user} {song} {result} {query}" />
         </div>
-      `).join('');
+      `; }).join('');
+    }
+
+    function permOptions(name, current) {
+      return PERM_LEVELS
+        .filter(p => !MOD_FLOOR_COMMANDS.includes(name) || PERM_LEVELS.indexOf(p) >= PERM_LEVELS.indexOf('moderator'))
+        .map(p => `<option value="${p}" ${current === p ? 'selected' : ''}>${PERM_LABELS[p]}</option>`).join('');
+    }
+
+    // Custom rows prefix their ids with "c-" so a custom name cannot collide with a built-in one.
+    function sourcesDropdown(name, n, sources, handler, what) {
+      const id = handler === 'toggleSource' ? n : `c-${n}`;
+      return `
+          <div class="sources-dropdown" id="sd-${id}">
+            <button type="button" class="sources-trigger" aria-label="Sources for ${what}" onclick="toggleSourcesPanel('${id}', event)">
+              <span id="sl-${id}">${escHtml(sourcesLabel(sources))}</span>
+              <span class="caret" aria-hidden="true">\u25bc</span>
+            </button>
+            <div class="sources-panel" id="sp-${id}">
+              ${ALL_SOURCES.map(s => `
+                <div class="source-check-row">
+                  <input type="checkbox" id="sc-${id}-${s}" ${(sources||[]).includes(s) ? 'checked' : ''}
+                    onchange="${handler}('${n}', '${s}', this.checked)" />
+                  <label for="sc-${id}-${s}">${SOURCE_LABELS[s]}</label>
+                </div>`).join('')}
+            </div>
+          </div>`;
     }
 
     function toggleSourcesPanel(name, e) {
@@ -2253,8 +2134,12 @@
       panel.classList.add('open');
     }
 
-    document.addEventListener('click', () => {
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('.sources-panel')) return;
       document.querySelectorAll('.sources-panel.open').forEach(p => p.classList.remove('open'));
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') document.querySelectorAll('.sources-panel.open').forEach(p => p.classList.remove('open'));
     });
 
     /**
@@ -2320,53 +2205,39 @@
     function renderCustomCommandsTable() {
       const list = document.getElementById('custom-commands-list');
       if (!list) return;
-      if (!Object.keys(customCommandsConfig).length) {
-        list.innerHTML = '<div style="padding:14px;font-size:12px;color:var(--text3)">No custom commands yet.</div>';
+      const count = Object.keys(customCommandsConfig).length;
+      document.querySelector('[data-cmdtab="custom"]').textContent = count ? `Custom (${count})` : 'Custom';
+      if (!count) {
+        list.innerHTML = '<div class="tbl-empty">No custom commands yet.</div>';
         return;
       }
       list.innerHTML = Object.entries(customCommandsConfig).map(([name, cfg]) => {
         const match = cfg.match || 'command';
-        const triggerDisplay = match === 'command'
-          ? `!${name}`
-          : (cfg.trigger || name);
+        const n = escHtml(name);
+        const triggerDisplay = escHtml(match === 'command' ? `!${name}` : (cfg.trigger || name));
         return `
-        <div class="command-row ${cfg.enabled ? '' : 'disabled'}" id="ccmd-row-${name}" style="grid-template-columns: 36px 90px 90px 130px 100px 1fr 28px;">
+        <div class="command-row ${cfg.enabled ? '' : 'disabled'}" id="ccmd-row-${n}">
           <label class="toggle" title="${cfg.enabled ? 'Enabled' : 'Disabled'}">
-            <input type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="toggleCustomCommand('${name}', this.checked)" />
+            <input type="checkbox" aria-label="Enable ${triggerDisplay}" ${cfg.enabled ? 'checked' : ''} onchange="toggleCustomCommand('${n}', this.checked)" />
             <span class="toggle-track"></span>
           </label>
-          <input class="setting-input" style="font-size:11px;padding:4px 7px;width:100%;"
-            type="text" value="${escHtml(triggerDisplay)}"
-            oninput="setCustomCommandTrigger('${name}', this.value)"
+          <input class="setting-input" type="text" value="${triggerDisplay}" aria-label="Trigger"
+            oninput="setCustomCommandTrigger('${n}', this.value)"
             title="${match === 'command' ? '! command name' : 'Text to match in chat'}" />
-          <select class="cmd-perm-select" onchange="setCustomCommandMatch('${name}', this.value)">
-            <option value="command" ${match === 'command' ? 'selected' : ''}>! Command</option>
+          <select class="setting-input" aria-label="Match for ${triggerDisplay}" onchange="setCustomCommandMatch('${n}', this.value)">
+            <option value="command" ${match === 'command' ? 'selected' : ''}>!command</option>
             <option value="contains" ${match === 'contains' ? 'selected' : ''}>Contains</option>
             <option value="starts" ${match === 'starts' ? 'selected' : ''}>Starts with</option>
           </select>
-          <select class="cmd-perm-select" onchange="setCustomCommandPerm('${name}', this.value)">
-            ${PERM_LEVELS.filter(p => !MOD_FLOOR_COMMANDS.includes(name) || PERM_LEVELS.indexOf(p) >= PERM_LEVELS.indexOf('moderator')).map(p => `<option value="${p}" ${cfg.permission === p ? 'selected' : ''}>${PERM_LABELS[p]}</option>`).join('')}
+          <select class="setting-input" aria-label="Who can use ${triggerDisplay}" onchange="setCustomCommandPerm('${n}', this.value)">
+            ${permOptions(name, cfg.permission)}
           </select>
-          <div class="sources-dropdown" id="sd-c-${name}">
-            <div class="sources-trigger" onclick="toggleSourcesPanel('c-${name}', event)">
-              <span id="sl-c-${name}">${sourcesLabel(cfg.sources)}</span>
-              <span class="caret">▼</span>
-            </div>
-            <div class="sources-panel" id="sp-c-${name}">
-              ${ALL_SOURCES.map(s => `
-                <div class="source-check-row">
-                  <input type="checkbox" id="sc-c-${name}-${s}" ${(cfg.sources||[]).includes(s) ? 'checked' : ''}
-                    onchange="toggleCustomSource('${name}', '${s}', this.checked)" />
-                  <label for="sc-c-${name}-${s}">${SOURCE_LABELS[s]}</label>
-                </div>`).join('')}
-            </div>
-          </div>
-          <input class="setting-input" style="font-size:11px;padding:4px 7px;width:100%;"
-            type="text" placeholder="Response text"
+          ${sourcesDropdown(name, n, cfg.sources, 'toggleCustomSource', triggerDisplay)}
+          <input class="setting-input" type="text" placeholder="Response text" aria-label="Response for ${triggerDisplay}"
             value="${escHtml(cfg.response || '')}"
-            oninput="setCustomCommandResponse('${name}', this.value)"
+            oninput="setCustomCommandResponse('${n}', this.value)"
             title="Variables: {user}" />
-          <button onclick="deleteCustomCommand('${name}')" title="Delete" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px;padding:0;line-height:1;">✕</button>
+          <button type="button" class="link-btn danger" onclick="deleteCustomCommand('${n}')" aria-label="Delete ${triggerDisplay}">Delete</button>
         </div>`;
       }).join('');
     }
@@ -2557,7 +2428,8 @@
     document.getElementById('btn-save-triggers').addEventListener('click', saveTriggers);
     document.getElementById('btn-add-custom-cmd').addEventListener('click', () => {
       const form = document.getElementById('custom-cmd-add-form');
-      form.style.display = form.style.display === 'none' ? 'block' : 'none';
+      form.style.display = form.style.display === 'none' ? 'flex' : 'none';
+      document.getElementById('btn-add-custom-cmd').setAttribute('aria-expanded', form.style.display !== 'none');
     });
 
     fetch('/api/custom-commands').then(r => r.json()).then(d => {
@@ -2608,12 +2480,9 @@
       });
     }
 
-    document.getElementById('twitch-advanced')?.addEventListener('toggle', function() {
-      const arrow = document.getElementById('adv-arrow');
-      if (arrow) arrow.style.transform = this.open ? 'rotate(90deg)' : '';
-    });
-
     function updateOAuthLink() {
+      // listener.js builds Spotify's from its own port, which is the one serving this page.
+      document.getElementById('spotify-redirect-uri').textContent = `http://127.0.0.1:${location.port || 3000}/api/spotify/callback`;
       fetch('/twitch/auth/info').then(r => r.json()).then(data => {
         const el = document.getElementById('redirect-uri-display');
         if (el && data.redirectUri) { el.textContent = data.redirectUri; el.dataset.uri = data.redirectUri; }
@@ -2754,7 +2623,6 @@
         writeNowPlayingForm(nowPlayingCfg);
         applyOverlayEnabledUI();
         setOverlayUrls();
-        document.getElementById('cfg-sr-enabled').checked = saved.SONG_REQUEST_ENABLED !== 'false';
         // Unset means ON — that is what the server does (`!== 'false'`). Reading
         // these as `=== 'true'` showed them off on a fresh install, and saving
         // Settings then wrote 'false' and genuinely turned them off.
@@ -2808,7 +2676,7 @@
       });
       settings.MEDIA_CONTROL_MODE = mediaMode;
       settings.SONG_REQUEST_MODE = srMode;
-      settings.SONG_REQUEST_ENABLED = document.getElementById('cfg-sr-enabled').checked ? 'true' : 'false';
+      settings.SONG_REQUEST_ENABLED = catFeatureOn('SONG_REQUEST_ENABLED') ? 'true' : 'false';
       settings.SEVENTV_ENABLED      = document.getElementById('cfg-seventv-enabled').checked ? 'true' : 'false';
       settings.BTTV_ENABLED         = document.getElementById('cfg-bttv-enabled').checked    ? 'true' : 'false';
       settings.FFZ_ENABLED          = document.getElementById('cfg-ffz-enabled').checked     ? 'true' : 'false';
@@ -2849,6 +2717,7 @@
       btn.addEventListener('click', () => {
         const input = document.getElementById(btn.dataset.target);
         input.type = input.type === 'password' ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', input.type === 'text');
       });
     });
 
@@ -2869,22 +2738,25 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ redeems: redeemActions })
         });
+        showOverlaySaveStatus('redeem-save-status');
       } catch {}
     }
+    document.getElementById('btn-save-redeems').addEventListener('click', saveRedeems);
 
     function renderRedeemList() {
       const list = document.getElementById('redeem-list');
       const entries = Object.entries(redeemActions);
       if (entries.length === 0) {
-        list.innerHTML = '<div style="padding:12px 14px;font-size:12px;color:var(--text3)">No redeems configured yet.</div>';
+        list.innerHTML = '<div class="tbl-empty">No redeems configured yet.</div>';
         return;
       }
+      const types = { script: 'Run script', sound: 'Play sound', scene: 'OBS scene', source: 'OBS source' };
       list.innerHTML = entries.map(([name, action]) => `
         <div class="redeem-item">
           <span class="redeem-name">${escHtml(name)}</span>
-          <span class="redeem-type-badge">${escHtml(action.type)}</span>
-          <span style="font-size:11px;color:var(--text3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:8px">${escHtml(getRedeemDetail(action))}</span>
-          <button class="btn btn-danger btn-sm" data-name="${escHtml(name)}" onclick="deleteRedeem(this.dataset.name)">Remove</button>
+          <span class="tag">${escHtml(types[action.type] || action.type)}</span>
+          <span class="redeem-detail">${escHtml(getRedeemDetail(action))}</span>
+          <button type="button" class="link-btn danger" data-name="${escHtml(name)}" onclick="deleteRedeem(this.dataset.name)" aria-label="Delete ${escHtml(name)}">Delete</button>
         </div>
       `).join('');
     }
@@ -2907,14 +2779,14 @@
       const fields = document.getElementById('redeem-detail-fields');
       if (type === 'source') {
         fields.innerHTML = `
-          <input class="setting-input" id="new-redeem-detail" type="text" placeholder="Source name..." style="flex:1;" />
-          <select class="setting-input" id="new-redeem-source-vis" style="width:80px;">
+          <input class="setting-input" id="new-redeem-detail" type="text" placeholder="Source name" aria-label="Source name" />
+          <select class="setting-input set-num" id="new-redeem-source-vis" aria-label="Source visibility">
             <option value="true">On</option>
             <option value="false">Off</option>
           </select>`;
       } else {
-        const placeholders = { script: 'Script URL...', sound: 'Sound name or URL...', scene: 'Scene name...' };
-        fields.innerHTML = `<input class="setting-input" id="new-redeem-detail" type="text" placeholder="${placeholders[type] || ''}" style="flex:1;" />`;
+        const placeholders = { script: 'Script URL', sound: 'Sound name or URL', scene: 'Scene name' };
+        fields.innerHTML = `<input class="setting-input" id="new-redeem-detail" type="text" placeholder="${placeholders[type] || ''}" aria-label="${placeholders[type] || 'Action detail'}" />`;
       }
     });
 
@@ -3174,7 +3046,7 @@
         const msg = document.getElementById('update-banner-msg');
         const installBtn = document.getElementById('update-install-btn');
         banner.classList.add('visible');
-        if (data.status === 'available') { msg.textContent = `v${data.version} is available — downloading...`; installBtn.style.display = 'none'; }
+        if (data.status === 'available') { msg.textContent = `v${data.version} is available. Downloading...`; installBtn.style.display = 'none'; }
         else if (data.status === 'downloading') { msg.textContent = `Downloading update... ${data.percent}%`; installBtn.style.display = 'none'; }
         else if (data.status === 'downloaded') { msg.textContent = `v${data.version} is ready to install`; installBtn.style.display = 'block'; }
       });
@@ -3191,7 +3063,7 @@
       btn.textContent = res?.hasUpdate ? 'Update found'
         : res?.error ? 'Check failed'
         : 'Up to date';
-      setTimeout(() => { btn.textContent = 'Check for Updates'; btn.disabled = false; }, 3000);
+      setTimeout(() => { btn.textContent = 'Check for updates'; btn.disabled = false; }, 3000);
     });
 
     // Lives in the app's own store rather than the settings the listener sees,
@@ -3217,13 +3089,6 @@
 
     let alertAppearance = JSON.parse(JSON.stringify(ALERT_APPEARANCE_DEFAULTS));
 
-    function toggleCustomCss() {
-      const toggle = document.getElementById('css-toggle');
-      const body   = document.getElementById('css-body');
-      toggle.classList.toggle('open');
-      body.classList.toggle('open');
-    }
-
     function importCSSFile(input) {
       const file = input.files[0];
       if (!file) return;
@@ -3231,8 +3096,7 @@
       reader.onload = (e) => {
         const ta = document.getElementById('cfg-alert-custom-css');
         ta.value = e.target.result;
-        const body = document.getElementById('css-body');
-        if (!body.classList.contains('open')) toggleCustomCss();
+        if (document.getElementById('css-body').hidden) document.getElementById('css-body-btn').click();
       };
       reader.readAsText(file);
       input.value = '';
@@ -3240,39 +3104,35 @@
 
     document.querySelectorAll('.seg-btn[data-alertpos]').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.seg-btn[data-alertpos]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        pick('.seg-btn[data-alertpos]', b => b === btn);
         alertAppearance.position = btn.dataset.alertpos;
       });
     });
 
     document.querySelectorAll('.seg-btn[data-alertanim]').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.seg-btn[data-alertanim]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        pick('.seg-btn[data-alertanim]', b => b === btn);
         alertAppearance.animation = btn.dataset.alertanim;
       });
     });
 
     document.querySelectorAll('.seg-btn[data-chatpos]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.seg-btn[data-chatpos]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-      });
+      btn.addEventListener('click', () => pick('.seg-btn[data-chatpos]', b => b === btn));
     });
 
-    document.querySelectorAll('.seg-btn[data-tickspeed]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.seg-btn[data-tickspeed]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-      });
+    // Each alert row's dot and one-line preview follow the fields under Edit.
+    function syncAlertRow(type) {
+      document.getElementById(`alert-type-${type}-dot`).style.background = document.getElementById(`alert-type-${type}-color`).value;
+      document.getElementById(`alert-type-${type}-preview`).textContent = document.getElementById(`alert-type-${type}-message`).value;
+    }
+    Object.keys(ALERT_APPEARANCE_DEFAULTS.types).forEach(type => {
+      document.getElementById(`alert-type-${type}-edit`).addEventListener('input', () => syncAlertRow(type));
+      syncAlertRow(type);
     });
 
     function populateAlertAppearanceUI() {
-      document.querySelectorAll('.seg-btn[data-alertpos]').forEach(b =>
-        b.classList.toggle('active', b.dataset.alertpos === alertAppearance.position));
-      document.querySelectorAll('.seg-btn[data-alertanim]').forEach(b =>
-        b.classList.toggle('active', b.dataset.alertanim === alertAppearance.animation));
+      pick('.seg-btn[data-alertpos]', b => b.dataset.alertpos === alertAppearance.position);
+      pick('.seg-btn[data-alertanim]', b => b.dataset.alertanim === alertAppearance.animation);
 
       const durEl = document.getElementById('cfg-alert-display-duration');
       if (durEl) durEl.value = alertAppearance.duration;
@@ -3290,6 +3150,7 @@
         if (color)  color.value   = cfg.color   || '';
         if (msg)    msg.value     = cfg.message  || '';
         if (snd)    snd.value     = cfg.sound    || '';
+        syncAlertRow(type);
       }
     }
 
@@ -3343,8 +3204,6 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ custom: alertAppearance })
         });
-        const status = document.getElementById('alert-style-save-status');
-        if (status) { status.classList.add('visible'); setTimeout(() => status.classList.remove('visible'), 3000); }
       } catch {}
     }
 
@@ -3361,7 +3220,7 @@
         const c = await r.json();
 
         // Position
-        document.querySelectorAll('.seg-btn[data-chatpos]').forEach(b => b.classList.toggle('active', b.dataset.chatpos === (c.position || 'left')));
+        pick('.seg-btn[data-chatpos]', b => b.dataset.chatpos === (c.position || 'left'));
 
         // Numeric fields
         const set = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.value = val; };
@@ -3406,11 +3265,11 @@
 
     // --- Event Triggers ---
     var TRIGGER_META = {
-      follow:  { label: 'New Follow', icon: '💜', vars: '{user}' },
-      cheer:   { label: 'Cheer',      icon: '⚡',    vars: '{user}, {bits}, {message}' },
-      sub:     { label: 'New Sub',    icon: '⭐',    vars: '{user}, {tier}' },
-      resub:   { label: 'Resub',      icon: '🔁', vars: '{user}, {tier}, {months}, {message}' },
-      giftsub: { label: 'Gift Subs',  icon: '🎁', vars: '{user}, {count}, {tier}' }
+      follow:  { label: 'Follow',   vars: '{user}' },
+      cheer:   { label: 'Cheer',    vars: '{user}, {bits}, {message}' },
+      sub:     { label: 'Sub',      vars: '{user}, {tier}' },
+      resub:   { label: 'Resub',    vars: '{user}, {tier}, {months}, {message}' },
+      giftsub: { label: 'Gift sub', vars: '{user}, {count}, {tier}' }
     };
     var triggersConfig = {};
 
@@ -3434,26 +3293,25 @@
         var t = triggersConfig[type] || { enabled: false, response: '', sound: '', script: '' };
         var row = document.createElement('div');
         row.className = 'trigger-row';
-        row.style.gridTemplateColumns = '36px 110px 1fr 160px 160px 60px';
-        var safeResp = escHtml(t.response || '');
-        var safeSound = escHtml(t.sound || '');
+        var safeResp   = escHtml(t.response || '');
+        var safeSound  = escHtml(t.sound || '');
         var safeScript = escHtml(t.script || '');
         row.innerHTML =
-          '<label class="toggle" style="margin:auto;">'
-          + '<input type="checkbox" id="trigger-' + type + '-enabled"' + (t.enabled ? ' checked' : '') + '>'
+          '<label class="toggle">'
+          + '<input type="checkbox" aria-label="Enable ' + meta.label + ' trigger" id="trigger-' + type + '-enabled"' + (t.enabled ? ' checked' : '') + '>'
           + '<span class="toggle-track"></span>'
           + '</label>'
-          + '<div class="trigger-event-label">' + meta.icon + ' ' + meta.label + '</div>'
+          + '<div class="trigger-event-label">' + meta.label + '</div>'
           + '<div>'
-          + '<input class="trigger-response-input" id="trigger-' + type + '-response" type="text" value="' + safeResp + '" placeholder="Chat message…" />'
+          + '<input class="setting-input" id="trigger-' + type + '-response" type="text" value="' + safeResp + '" placeholder="Chat message" aria-label="' + meta.label + ' chat response" />'
           + '<div class="trigger-vars-hint">Variables: ' + meta.vars + '</div>'
           + '</div>'
-          + '<div style="display:flex;gap:4px;">'
-          + '<input class="trigger-response-input" id="trigger-' + type + '-sound" type="text" value="' + safeSound + '" placeholder="soundname or https://…" style="flex:1;min-width:0;" />'
-          + '<button class="btn btn-secondary" style="padding:0 6px;font-size:13px;flex-shrink:0;" onclick="triggerSoundUpload(\'' + type + '\')" title="Upload sound file">📂</button>'
+          + '<div class="trigger-sound">'
+          + '<input class="setting-input" id="trigger-' + type + '-sound" type="text" value="' + safeSound + '" placeholder="Name or URL" aria-label="' + meta.label + ' sound" />'
+          + '<button type="button" class="btn btn-secondary btn-sm" onclick="triggerSoundUpload(\'' + type + '\')" aria-label="Upload a sound for ' + meta.label + '">Upload</button>'
           + '</div>'
-          + '<input class="trigger-script-input" id="trigger-' + type + '-script" type="text" value="' + safeScript + '" placeholder="/path/to/script.sh" />'
-          + '<button class="btn btn-secondary" style="font-size:11px;padding:3px 8px;" onclick="testTrigger(\'' + type + '\')" id="trigger-' + type + '-test-btn">Test</button>';
+          + '<input class="setting-input" id="trigger-' + type + '-script" type="text" value="' + safeScript + '" placeholder="Optional" aria-label="' + meta.label + ' script path" />'
+          + '<button type="button" class="link-btn" onclick="testTrigger(\'' + type + '\')" id="trigger-' + type + '-test-btn">Test</button>';
         list.appendChild(row);
       }
     }
@@ -3519,21 +3377,20 @@
       if (!list) return;
       if (label && dir) label.textContent = dir;
       if (!sounds.length) {
-        list.innerHTML = '<div class="empty-state" style="padding:12px 0;font-size:12px;">No sounds yet — upload some!</div>';
+        list.innerHTML = '<div class="tbl-empty">No sounds yet. Upload some.</div>';
         return;
       }
       list.innerHTML = '';
       sounds.forEach(function(filename) {
-        var name = filename.replace(/\.[^.]+$/, '');
+        var safe = escHtml(filename);
+        var safeName = escHtml(filename.replace(/\.[^.]+$/, ''));
         var item = document.createElement('div');
         item.className = 'sound-item';
-        var safe = escHtml(filename);
-        var safeName = escHtml(name);
         item.innerHTML =
           '<span class="sound-name" title="' + safe + '">' + safe + '</span>'
-          + '<div style="display:flex;gap:6px;flex-shrink:0;">'
-          + '<button class="btn btn-secondary btn-sm" data-name="' + safeName + '" onclick="previewSoundFile(this.dataset.name)" title="Preview">&#9654;</button>'
-          + '<button class="btn btn-secondary btn-sm" style="color:var(--red,#ff453a);" data-name="' + safe + '" onclick="deleteSoundFile(this.dataset.name)" title="Delete">&#x2715;</button>'
+          + '<div class="set-ctl">'
+          + '<button type="button" class="link-btn" data-name="' + safeName + '" onclick="previewSoundFile(this.dataset.name)" aria-label="Preview ' + safe + '">Play</button>'
+          + '<button type="button" class="link-btn danger" data-name="' + safe + '" onclick="deleteSoundFile(this.dataset.name)" aria-label="Delete ' + safe + '">Delete</button>'
           + '</div>';
         list.appendChild(item);
       });
@@ -3744,7 +3601,8 @@
 
       // Checkboxes
       const cb = (id, val) => { const el = document.getElementById(id); if (el) el.checked = val; };
-      cb('cfg-sr-enabled',               true);
+      settingsSaved.SONG_REQUEST_ENABLED = 'true';
+      applyCatToggle();
       cb('cfg-seventv-enabled',          true);
       cb('cfg-bttv-enabled',             true);
       cb('cfg-ffz-enabled',              true);
@@ -3887,17 +3745,6 @@
     });
 
     loadTheme();
-
-    // --- Collapsible settings groups ---
-    document.querySelectorAll('.settings-group-title').forEach(title => {
-      const chevron = document.createElement('span');
-      chevron.className = 'sg-chevron';
-      chevron.textContent = '▾';
-      title.appendChild(chevron);
-      title.addEventListener('click', () => {
-        title.closest('.settings-group').classList.toggle('collapsed');
-      });
-    });
 
     // --- Sidebar player toggle ---
     document.getElementById('mode-val')?.addEventListener('click', () => {
