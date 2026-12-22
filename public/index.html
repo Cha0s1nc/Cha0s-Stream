@@ -269,35 +269,72 @@
     .pane-add:hover { border-color: var(--accent); color: var(--text); }
     .pane-toolbar-hint { font-size: 11px; color: var(--text3); margin-left: auto; }
     .stream-event { font-size: 12px; padding: 6px 8px; background: var(--surface); border-radius: 6px; border-left: 2px solid var(--accent); }
-    /* OBS panel */
-    .obs-panel { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0; }
-    .obs-panel::-webkit-scrollbar { width: 4px; }
-    .obs-panel::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
-    .obs-section { border-bottom: 1px solid var(--border); padding: 14px 16px; }
-    .obs-section-title { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
-    .obs-status-bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface2); flex-shrink: 0; }
-    .obs-status-pill { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 20px; border: 1px solid var(--border); color: var(--text3); background: var(--surface); }
-    .obs-status-pill.active { border-color: var(--green-edge); color: var(--green); background: var(--green-tint); }
-    .obs-status-pill.active .dot { background: var(--green); }
-    .obs-status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text3); flex-shrink: 0; }
-    .obs-status-pill .timecode { font-family: var(--font-mono); font-size: 10px; opacity: 0.8; }
-    .obs-ctrl-row { display: flex; gap: 6px; }
+    /* OBS column in a chat pane */
     .obs-ctrl-btn { flex: 1; font-family: var(--font); font-size: 12px; font-weight: 600; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text2); cursor: pointer; transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), opacity var(--dur-base), transform var(--dur-fast) var(--ease-out); text-align: center; }
     .obs-ctrl-btn:hover { border-color: var(--accent); color: var(--text); }
     .obs-ctrl-btn.danger:hover { border-color: var(--red); color: var(--red); }
     .obs-ctrl-btn.active { background: var(--green-tint); border-color: var(--green-edge); color: var(--green); }
     .obs-ctrl-btn.active.danger, .obs-ctrl-btn.active.danger:hover { background: var(--red-tint); border-color: var(--red-edge); color: var(--red); }
-    .scene-grid { display: flex; flex-direction: column; gap: 4px; }
     .scene-btn { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text2); cursor: pointer; font-family: var(--font); font-size: 12px; font-weight: 500; transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), opacity var(--dur-base), transform var(--dur-fast) var(--ease-out); text-align: left; width: 100%; }
     .scene-btn:hover { border-color: var(--accent); color: var(--text); }
     .scene-btn.active { border-color: var(--accent); background: var(--accent-glow); color: var(--text); font-weight: 600; }
     .scene-btn .scene-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); flex-shrink: 0; }
     .scene-btn.active .scene-dot { background: var(--accent); }
-    .source-list { display: flex; flex-direction: column; gap: 4px; }
-    .source-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border-strong); font-size: 12px; color: var(--text2); gap: 8px; }
-    .source-row.enabled { color: var(--text); }
-    .source-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    /* OBS column in stream splitscreen */
+    .obs-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; margin: 0 32px 32px; }
+    .obs-error { margin: 0; color: var(--red); font: var(--calm-type-regular); flex-shrink: 0; }
+    .card.obs-off { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; flex-shrink: 0; }
+    .obs-off div { display: flex; flex-direction: column; gap: 4px; }
+    .obs-off span { color: var(--text2); }
+    .card.obs-strip { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 40px; padding: 14px 20px; flex-shrink: 0; overflow: visible; }
+    .obs-stat { display: flex; flex-direction: column; gap: 4px; }
+    .obs-stat strong { font: var(--calm-type-strong); font-variant-numeric: tabular-nums; }
+    .obs-live { flex-direction: row; align-items: center; gap: 14px; }
+    .obs-live > div { display: flex; flex-direction: column; gap: 4px; min-width: 52px; }
+    .obs-strip .dot { background: var(--text3); }
+    .obs-strip .dot.live { background: var(--red); }
+    .obs-actions { display: flex; gap: 8px; margin-left: auto; }
+    .obs-actions .btn i { width: 9px; height: 9px; background: currentColor; flex-shrink: 0; }
+    .obs-actions .btn i.rec { border-radius: 50%; }
+    .obs-grid { flex: 1; min-height: 420px; display: grid; grid-template-columns: minmax(220px, 360px) minmax(0, 1fr); grid-template-rows: minmax(150px, 1fr) auto; gap: 16px; }
+    .obs-scenes { grid-row: span 2; }
+    .obs-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+    #obs-scene-list { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+    #obs-scene-list .scene-btn { flex-direction: column; align-items: flex-start; gap: 3px; border-color: transparent; background: none; padding: 9px 12px; border-radius: var(--calm-radius-md); flex-shrink: 0; }
+    #obs-scene-list .scene-btn:hover { background: var(--hover); border-color: transparent; }
+    #obs-scene-list .scene-btn.active { background: var(--hover); }
+    .scene-title { font: var(--calm-type-row); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .scene-hint { font: var(--calm-type-small); color: var(--text3); }
+    .scene-btn .tag { background: var(--red-tint); color: var(--red); }
+    .scene-btn:not(.active) .tag, .scene-btn.active .scene-hint { display: none; }
+    .source-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--border); }
+    .source-row:last-child { border-bottom: none; }
+    .source-name, .source-kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .source-row:not(.enabled) .source-name { color: var(--text3); }
+    .source-kind { font: var(--calm-type-small); color: var(--text3); }
+    .source-kind.overlay { color: var(--accent); }
+    .source-vis { min-width: 76px; }
+    .obs-overlays { max-height: 340px; }
+    .obs-ov { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto; align-items: center; gap: 4px 16px; padding: 10px 20px; border-bottom: 1px solid var(--border); }
+    .obs-ov:last-child { border-bottom: none; }
+    .obs-ov-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font: var(--calm-type-strong); }
+    .obs-ov-name .ov-state { margin: 0; font-weight: 400; }
+    .obs-ov-hint { grid-column: 1; grid-row: 2; font: var(--calm-type-small); color: var(--text3); }
+    .obs-ov code { grid-column: 2; grid-row: 1 / span 2; font: var(--calm-type-small); color: var(--text3); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .obs-ov .btn { grid-column: 3; grid-row: 1 / span 2; }
+    .obs-page .scene-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .obs-page.off .obs-needs { display: none; }
+    .obs-page.off .obs-grid { display: flex; flex-direction: column; flex: none; min-height: 0; }
+    @media (max-width: 1000px) {
+      .obs-page { margin: 0 16px 16px; }
+      .obs-strip { gap: 12px 24px; }
+      .obs-actions { margin-left: 0; width: 100%; }
+      .obs-grid { display: flex; flex-direction: column; flex: none; min-height: 0; }
+      .obs-scenes, .obs-sources { flex-shrink: 0; max-height: 260px; }
+      .obs-overlays { flex-shrink: 0; max-height: none; }
+      .obs-ov { grid-template-columns: minmax(0, 1fr) auto; }
+      .obs-ov code { display: none; }
+      .obs-ov .btn { grid-column: 2; }
+    }
     .filter-group { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 32px 20px; flex-shrink: 0; }
     .filter-btn { font: var(--calm-type-small); padding: 4px 10px; border-radius: var(--calm-radius-pill); border: none; background: var(--surface2); color: var(--text2); cursor: pointer; transition: background var(--dur-base), color var(--dur-base), transform var(--dur-fast); }
     .filter-btn:hover { color: var(--text); }
@@ -735,28 +772,62 @@
       </div>
       <div class="panel-view" id="tab-obs">
         <h1 class="page-title">OBS</h1>
-        <div class="page-card">
-          <div class="obs-status-bar">
-            <div class="obs-status-pill" id="obs-stream-pill"><span class="dot"></span><span id="obs-stream-label">Not Streaming</span><span class="timecode" id="obs-stream-time" style="display:none"></span></div>
-            <div class="obs-status-pill" id="obs-record-pill"><span class="dot"></span><span id="obs-record-label">Not Recording</span><span class="timecode" id="obs-record-time" style="display:none"></span></div>
-            <button class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="loadObsPanel()">↻ Refresh</button>
+        <div class="obs-page" id="obs-page">
+          <p class="obs-error" id="obs-error" role="alert" hidden></p>
+          <div class="card obs-off" id="obs-off" hidden>
+            <div><strong>OBS is not connected</strong><span>Open OBS and check that its WebSocket server is on.</span></div>
+            <button class="btn btn-primary" onclick="reconnectService('obs')">Reconnect</button>
           </div>
-          <div class="obs-panel" id="obs-panel-inner">
-            <div class="obs-section">
-              <div class="obs-section-title">Stream &amp; Recording</div>
-              <div class="obs-ctrl-row">
-                <button class="obs-ctrl-btn" id="obs-btn-stream" onclick="obsStreamToggle()">▶ Start Stream</button>
-                <button class="obs-ctrl-btn danger" id="obs-btn-record" onclick="obsRecordToggle()">⏺ Start Recording</button>
+          <div class="card obs-strip obs-needs">
+            <div class="obs-stat obs-live"><span class="dot" id="obs-live-dot"></span><div><span class="caps" id="obs-stream-label">Stream</span><strong id="obs-stream-time">n/a</strong></div></div>
+            <div class="obs-stat"><span class="caps">Recording</span><strong id="obs-record-time">n/a</strong></div>
+            <div class="obs-stat"><span class="caps">Frame rate</span><strong id="obs-fps">n/a</strong></div>
+            <div class="obs-stat"><span class="caps">CPU</span><strong id="obs-cpu">n/a</strong></div>
+            <div class="obs-stat"><span class="caps">Dropped</span><strong id="obs-dropped">n/a</strong></div>
+            <div class="obs-stat"><span class="caps">Bitrate</span><strong id="obs-bitrate">n/a</strong></div>
+            <div class="obs-actions">
+              <button class="btn btn-secondary" id="obs-btn-record" onclick="obsRecordToggle()" disabled><i class="rec" aria-hidden="true"></i><span>Start recording</span></button>
+              <button class="btn btn-secondary" id="obs-btn-stream" onclick="obsStreamToggle()" disabled><i aria-hidden="true"></i><span>Start stream</span></button>
+            </div>
+          </div>
+          <div class="obs-grid">
+            <section class="card obs-scenes obs-needs" aria-labelledby="obs-scenes-title">
+              <div class="card-head"><h2 class="caps" id="obs-scenes-title">Scenes</h2></div>
+              <div class="obs-scroll" id="obs-scene-list"><div class="empty-state">Loading…</div></div>
+            </section>
+            <section class="card obs-sources obs-needs" aria-labelledby="obs-sources-title">
+              <div class="card-head"><h2 class="caps" id="obs-sources-title">Sources</h2><span class="tag" id="obs-source-count" hidden></span></div>
+              <div class="obs-scroll" id="obs-source-list"><div class="empty-state">Loading…</div></div>
+            </section>
+            <section class="card obs-overlays" aria-labelledby="obs-overlays-title">
+              <div class="card-head"><h2 class="caps" id="obs-overlays-title">Stream overlays</h2></div>
+              <div class="obs-scroll">
+              <div class="obs-ov">
+                <div class="obs-ov-name">Now playing<span class="ov-state" data-ov-state="nowplaying"></span></div>
+                <span class="obs-ov-hint" data-ov-hint="nowplaying"></span>
+                <code id="obs-url-nowplaying">loading…</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyUrl('obs-url-nowplaying')" aria-label="Copy Now playing overlay URL">Copy URL</button>
               </div>
-            </div>
-            <div class="obs-section">
-              <div class="obs-section-title">Scenes</div>
-              <div class="scene-grid" id="obs-scene-list"><div class="empty-state" style="padding:8px 0;font-size:12px">Loading…</div></div>
-            </div>
-            <div class="obs-section">
-              <div class="obs-section-title">Sources <span id="obs-sources-scene-label" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text2);font-size:11px;"></span></div>
-              <div class="source-list" id="obs-source-list"><div class="empty-state" style="padding:8px 0;font-size:12px">Loading…</div></div>
-            </div>
+              <div class="obs-ov">
+                <div class="obs-ov-name">Chat<span class="ov-state" data-ov-state="chat"></span></div>
+                <span class="obs-ov-hint" data-ov-hint="chat"></span>
+                <code id="obs-url-chat">loading…</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyUrl('obs-url-chat')" aria-label="Copy Chat overlay URL">Copy URL</button>
+              </div>
+              <div class="obs-ov">
+                <div class="obs-ov-name">Events<span class="ov-state" data-ov-state="events"></span></div>
+                <span class="obs-ov-hint" data-ov-hint="events"></span>
+                <code id="obs-url-events">loading…</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyUrl('obs-url-events')" aria-label="Copy Events overlay URL">Copy URL</button>
+              </div>
+              <div class="obs-ov">
+                <div class="obs-ov-name">Combined<span class="ov-state" data-ov-state="combined"></span></div>
+                <span class="obs-ov-hint" data-ov-hint="combined"></span>
+                <code id="obs-url-combined">loading…</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyUrl('obs-url-combined')" aria-label="Copy Combined overlay URL">Copy URL</button>
+              </div>
+              </div>
+            </section>
           </div>
         </div>
       </div>
@@ -1165,6 +1236,7 @@
           if (data.commands) { commandsConfig = data.commands; renderCommandsTable(); }
           if (data.customCommands) { customCommandsConfig = data.customCommands; renderCustomCommandsTable(); }
           loadTriggers();
+          loadObsPanel();
           if (data.plugins) { renderPlugins(data.plugins); }
           // Apply modes from server
           if (data.mediaMode) setMediaModeUI(data.mediaMode);
@@ -1185,6 +1257,7 @@
           setPaneBotName(data.botUsername || '');
         } else if (data.event === 'status') {
           updateService(data.service, data.connected, data.paused || false);
+          if (data.service === 'obs') loadObsPanel();
           // Load 7TV emotes when Twitch first connects (broadcasterId is now set)
           if (data.service === 'twitch' && data.connected && !streamTwitchWasConnected) {
             streamTwitchWasConnected = true;
@@ -1272,14 +1345,7 @@
           addStreamEvent(data);
         } else if (['obs_scene','obs_stream_state','obs_record_state','obs_source'].includes(data.event)) {
           applyObsWsEvent(data);
-          // Keep an OBS pane in sync too, if one is open
-          if (document.querySelector('#stream-wrap [data-kind="obs"]')) {
-            const sb = document.getElementById('obs-split-stream-btn');
-            const rb = document.getElementById('obs-split-record-btn');
-            if (data.event === 'obs_stream_state') { if (sb) sb.textContent = data.streaming ? '⏹ Stop' : '▶ Stream'; }
-            if (data.event === 'obs_record_state') { if (rb) rb.textContent = data.recording ? '⏹ Stop' : '⏺ Record'; }
-            if (data.event === 'obs_scene') syncObsSplitCol();
-          }
+          if (data.event === 'obs_scene' && document.querySelector('#stream-wrap [data-kind="obs"]')) syncObsSplitCol();
         }
       };
     }
@@ -1385,116 +1451,184 @@
     let obsCurrentScene = null;
     let obsStreaming = false;
     let obsRecording = false;
+    let obsKnown = false;           // false until OBS has said what it is doing
     let obsSourcesScene = null;
     let obsStatusInterval = null;
 
+    const obsTabActive = () => document.getElementById('tab-obs').classList.contains('active');
+
     async function loadObsPanel() {
-      if (!document.getElementById('tab-obs')?.classList.contains('active') &&
-          !document.querySelector('#stream-wrap [data-kind="obs"]')) return;
+      if (!obsTabActive() && !document.querySelector('#stream-wrap [data-kind="obs"]')) return;
+      refreshObsOverlayUrls();
       await Promise.all([loadObsScenes(), loadObsSources(), loadObsStatus()]);
     }
 
+    function setObsOff(off) {
+      document.getElementById('obs-page').classList.toggle('off', off);
+      document.getElementById('obs-off').hidden = !off;
+    }
+
+    let obsErrorTimer = null;
+    function showObsError(msg) {
+      const el = document.getElementById('obs-error');
+      el.textContent = msg;
+      el.hidden = false;
+      paneHint(msg);   // the chat page's OBS pane has no line of its own
+      clearTimeout(obsErrorTimer);
+      obsErrorTimer = setTimeout(() => { el.hidden = true; }, 6000);
+    }
+
+    async function obsPost(path, body, failed) {
+      try {
+        const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (r.ok) return true;
+        showObsError(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
+      } catch { showObsError(`${failed}. Cha0s Stream is not answering.`); }
+      return false;
+    }
+
+    // Saved settings, read without touching the Settings form.
+    async function readSavedSettings() {
+      if (isElectron) return window.electronAPI.getSettings();
+      const r = await fetch('/settings');
+      return r.ok ? r.json() : {};
+    }
+
+    async function refreshObsOverlayUrls() {
+      for (const [key, from] of [['chat', 'overlay-chat-url'], ['events', 'overlay-alerts-url'], ['combined', 'overlay-browser-url']]) {
+        document.getElementById(`obs-url-${key}`).textContent = document.getElementById(from).textContent;
+      }
+      let cfg = {};
+      try { cfg = JSON.parse((await readSavedSettings()).NOWPLAYING_CONFIG || '{}'); } catch {}
+      document.getElementById('obs-url-nowplaying').textContent = buildNowPlayingUrl({ ...NP_DEFAULTS, ...cfg });
+    }
+
     async function loadObsScenes() {
+      const list = document.getElementById('obs-scene-list');
       try {
         const r = await fetch('/api/obs/scenes');
-        if (!r.ok) { renderObsScenesError(); return; }
+        if (!r.ok) throw new Error();
         const { scenes, current } = await r.json();
         obsCurrentScene = current;
-        const list = document.getElementById('obs-scene-list');
-        if (!list) return;
         list.innerHTML = scenes.map(s => `
-          <button class="scene-btn ${s === current ? 'active' : ''}" data-scene="${escHtml(s)}">
-            <span class="scene-dot"></span>${escHtml(s)}
-          </button>`).join('');
+          <button class="scene-btn ${s === current ? 'active' : ''}" data-scene="${escHtml(s)}" ${s === current ? 'aria-current="true"' : ''}>
+            <span class="scene-title">${escHtml(s)}</span><span class="tag">On air</span><span class="scene-hint">Click to go live</span>
+          </button>`).join('') || '<div class="empty-state">No scenes</div>';
         list.querySelectorAll('.scene-btn').forEach(btn => {
           btn.addEventListener('click', () => obsSetScene(btn.dataset.scene));
         });
-      } catch { renderObsScenesError(); }
-    }
-
-    function renderObsScenesError() {
-      const list = document.getElementById('obs-scene-list');
-      if (list) list.innerHTML = '<div class="empty-state" style="padding:8px 0;font-size:12px;color:var(--red)">OBS not connected</div>';
+      } catch { list.innerHTML = '<div class="empty-state">Could not load scenes</div>'; }
     }
 
     async function loadObsSources() {
+      const list = document.getElementById('obs-source-list');
+      const count = document.getElementById('obs-source-count');
       try {
         const r = await fetch('/api/obs/sources');
-        if (!r.ok) return;
+        if (!r.ok) throw new Error();
         const { scene, sources } = await r.json();
         obsSourcesScene = scene;
-        const label = document.getElementById('obs-sources-scene-label');
-        if (label) label.textContent = scene ? `— ${scene}` : '';
-        const list = document.getElementById('obs-source-list');
-        if (!list) return;
-        if (!sources.length) { list.innerHTML = '<div class="empty-state" style="padding:8px 0;font-size:12px">No sources in scene</div>'; return; }
+        document.getElementById('obs-sources-title').textContent = scene ? `Sources in ${scene}` : 'Sources';
+        count.textContent = sources.length;
+        count.hidden = false;
+        // A reload replaces the rows, so put keyboard focus back where it was.
+        const focused = list.contains(document.activeElement) ? document.activeElement.closest('.source-row')?.id : null;
         list.innerHTML = sources.map(src => `
-          <div class="source-row ${src.enabled ? 'enabled' : ''}" id="src-row-${src.id}">
+          <div class="source-row ${src.enabled ? 'enabled' : ''}" id="src-row-${Number(src.id)}">
             <span class="source-name" title="${escHtml(src.name)}">${escHtml(src.name)}</span>
-            <label class="toggle"><input type="checkbox" ${src.enabled ? 'checked' : ''} onchange="obsToggleSource(${src.id}, this.checked)" /><span class="toggle-track"></span></label>
-          </div>`).join('');
-      } catch {}
+            <span class="source-kind ${src.overlay ? 'overlay' : ''}">${escHtml(src.kind || '')}</span>
+            <button class="btn btn-secondary btn-sm source-vis" aria-pressed="${!!src.enabled}" aria-label="Show ${escHtml(src.name)}" onclick="obsToggleSource(${Number(src.id)}, this.getAttribute('aria-pressed') !== 'true')">${src.enabled ? 'Shown' : 'Hidden'}</button>
+          </div>`).join('') || '<div class="empty-state">No sources in this scene</div>';
+        if (focused) document.querySelector(`#${focused} button`)?.focus();
+      } catch {
+        count.hidden = true;
+        list.innerHTML = '<div class="empty-state">Could not load sources</div>';
+      }
+    }
+
+    function setSourceRow(id, enabled) {
+      const row = document.getElementById(`src-row-${id}`);
+      if (!row) return;
+      row.classList.toggle('enabled', enabled);
+      const btn = row.querySelector('.source-vis');
+      btn.setAttribute('aria-pressed', !!enabled);
+      btn.textContent = enabled ? 'Shown' : 'Hidden';
     }
 
     async function loadObsStatus() {
+      let d = null;
       try {
         const r = await fetch('/api/obs/status');
-        if (!r.ok) { updateObsStatusPills(false, false, null, null); return; }
-        const d = await r.json();
-        updateObsStatusPills(d.streaming, d.recording, d.streamTime, d.recordTime);
-      } catch { updateObsStatusPills(false, false, null, null); }
-    }
-
-    function updateObsStatusPills(streaming, recording, streamTime, recordTime) {
-      obsStreaming = streaming;
-      obsRecording = recording;
-
-      const sp = document.getElementById('obs-stream-pill');
-      const sl = document.getElementById('obs-stream-label');
-      const st = document.getElementById('obs-stream-time');
-      if (sp && sl) {
-        sp.classList.toggle('active', streaming);
-        sl.textContent = streaming ? 'Live' : 'Not Streaming';
-        if (st) { st.style.display = streaming && streamTime ? '' : 'none'; st.textContent = streamTime ? streamTime.split('.')[0] : ''; }
-      }
-
-      const rp = document.getElementById('obs-record-pill');
-      const rl = document.getElementById('obs-record-label');
-      const rt = document.getElementById('obs-record-time');
-      if (rp && rl) {
-        rp.classList.toggle('active', recording);
-        rl.textContent = recording ? 'Recording' : 'Not Recording';
-        if (rt) { rt.style.display = recording && recordTime ? '' : 'none'; rt.textContent = recordTime ? recordTime.split('.')[0] : ''; }
-      }
-
-      const sb = document.getElementById('obs-btn-stream');
-      if (sb) { sb.textContent = streaming ? '⏹ Stop Stream' : '▶ Start Stream'; sb.classList.toggle('active', streaming); }
-      const rb = document.getElementById('obs-btn-record');
-      if (rb) { rb.textContent = recording ? '⏹ Stop Recording' : '⏺ Start Recording'; rb.classList.toggle('active', recording); }
-    }
-
-    async function obsSetScene(scene) {
-      try {
-        await fetch('/api/obs/scene', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene }) });
+        if (r.status === 503) {
+          setObsOff(true);
+          obsKnown = false;
+          updateObsStatusPills({});
+          return;
+        }
+        if (r.ok) d = await r.json();
       } catch {}
+      const wasOff = !document.getElementById('obs-off').hidden;
+      setObsOff(false);
+      obsKnown = !!d;
+      updateObsStatusPills(d || {});
+      if (wasOff && d) loadObsPanel();
+    }
+
+    // "01:42:10.123" reads as 1:42:10.
+    const obsClock = t => t ? t.split('.')[0].replace(/^0(\d)/, '$1') : '';
+
+    function updateObsStatusPills(d) {
+      obsStreaming = !!d.streaming;
+      obsRecording = !!d.recording;
+      const set = (id, text) => { document.getElementById(id).textContent = text; };
+      set('obs-stream-label', !obsKnown ? 'Stream' : obsStreaming ? 'Live' : 'Stream');
+      set('obs-stream-time', !obsKnown ? 'n/a' : obsStreaming ? obsClock(d.streamTime) || 'On' : 'Offline');
+      set('obs-record-time', !obsKnown ? 'n/a' : obsRecording ? obsClock(d.recordTime) || 'On' : 'Off');
+      set('obs-fps', d.fps != null ? `${Math.round(d.fps)} fps` : 'n/a');
+      set('obs-cpu', d.cpu != null ? `${Math.round(d.cpu)}%` : 'n/a');
+      set('obs-dropped', d.droppedPercent != null ? `${d.droppedPercent.toFixed(1)}%` : 'n/a');
+      set('obs-bitrate', d.bitrateKbps != null ? `${d.bitrateKbps.toLocaleString('en-US')} kbps` : 'n/a');
+      document.getElementById('obs-live-dot').classList.toggle('live', obsStreaming);
+
+      const button = (id, text, danger) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.querySelector('span').textContent = text;
+        b.classList.toggle('btn-danger', danger);
+        b.classList.toggle('btn-secondary', !danger);
+        b.disabled = !obsKnown;
+      };
+      button('obs-btn-stream', obsStreaming ? 'End stream' : 'Start stream', obsStreaming);
+      button('obs-btn-record', obsRecording ? 'Stop recording' : 'Start recording', false);
+      updateObsSplitButtons();
+    }
+
+    function updateObsSplitButtons() {
+      const sb = document.getElementById('obs-split-stream-btn');
+      const rb = document.getElementById('obs-split-record-btn');
+      if (sb) { sb.textContent = obsStreaming ? '⏹ Stop' : '▶ Stream'; sb.disabled = !obsKnown; }
+      if (rb) { rb.textContent = obsRecording ? '⏹ Stop' : '⏺ Record'; rb.disabled = !obsKnown; }
+    }
+
+    function obsSetScene(scene) {
+      obsPost('/api/obs/scene', { scene }, 'Could not switch scene');
     }
 
     async function obsToggleSource(id, enabled) {
       if (!obsSourcesScene) return;
-      try {
-        await fetch('/api/obs/source', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene: obsSourcesScene, id, enabled }) });
-        const row = document.getElementById(`src-row-${id}`);
-        if (row) row.classList.toggle('enabled', enabled);
-      } catch {}
+      if (await obsPost('/api/obs/source', { scene: obsSourcesScene, id, enabled }, 'Could not change that source')) setSourceRow(id, enabled);
     }
 
-    async function obsStreamToggle() {
-      if (!obsStreaming && !confirm('Start stream? This will go live on Twitch.')) return;
-      try { await fetch('/api/obs/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'toggle' }) }); } catch {}
+    // Start or stop, never toggle: a screen that is behind must not end a live stream.
+    function obsStreamToggle() {
+      const action = obsStreaming ? 'stop' : 'start';
+      if (action === 'start' && !confirm('Start stream? This will go live on Twitch.')) return;
+      obsPost('/api/obs/stream', { action }, `Could not ${action} the stream`);
     }
 
-    async function obsRecordToggle() {
-      try { await fetch('/api/obs/record', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'toggle' }) }); } catch {}
+    function obsRecordToggle() {
+      const action = obsRecording ? 'stop' : 'start';
+      obsPost('/api/obs/record', { action }, `Could not ${action} recording`);
     }
 
     function applyObsWsEvent(data) {
@@ -1503,22 +1637,14 @@
         document.querySelectorAll('.scene-btn').forEach(b => {
           const active = b.dataset.scene === data.scene;
           b.classList.toggle('active', active);
+          b.toggleAttribute('aria-current', active);
         });
-        // Sources will change when scene changes — reload
+        // Sources will change when scene changes, so reload
         loadObsSources();
-      } else if (data.event === 'obs_stream_state') {
-        updateObsStatusPills(data.streaming, obsRecording, null, null);
-        if (data.streaming) loadObsStatus(); // get timecodes
-      } else if (data.event === 'obs_record_state') {
-        updateObsStatusPills(obsStreaming, data.recording, null, null);
-        if (data.recording) loadObsStatus();
+      } else if (data.event === 'obs_stream_state' || data.event === 'obs_record_state') {
+        loadObsStatus();
       } else if (data.event === 'obs_source') {
-        const row = document.getElementById(`src-row-${data.id}`);
-        if (row) {
-          row.classList.toggle('enabled', data.enabled);
-          const cb = row.querySelector('input[type=checkbox]');
-          if (cb) cb.checked = data.enabled;
-        }
+        if (data.scene === obsSourcesScene) setSourceRow(data.id, data.enabled);
       }
     }
 
@@ -1526,7 +1652,7 @@
     function syncObsSplitCol() {
       const col = document.querySelector('#stream-wrap [data-role="obs"]');
       if (!col) return;
-      // Render a lightweight version — scene buttons only
+      // Render a lightweight version: scene buttons only
       fetch('/api/obs/scenes').then(r => r.ok ? r.json() : null).then(d => {
         if (!d) return;
         col.innerHTML = `
@@ -1534,22 +1660,22 @@
             ${d.scenes.map(s => `<button class="scene-btn ${s === d.current ? 'active' : ''}" data-scene="${escHtml(s)}" style="font-size:11px;padding:6px 8px;"><span class="scene-dot"></span>${escHtml(s)}</button>`).join('')}
           </div>
           <div style="padding:6px 8px;border-top:1px solid var(--border);display:flex;gap:5px;flex-shrink:0;">
-            <button class="obs-ctrl-btn" id="obs-split-stream-btn" style="font-size:11px;padding:5px 6px;" onclick="obsStreamToggle()">${obsStreaming ? '⏹ Stop' : '▶ Stream'}</button>
-            <button class="obs-ctrl-btn danger" id="obs-split-record-btn" style="font-size:11px;padding:5px 6px;" onclick="obsRecordToggle()">${obsRecording ? '⏹ Stop' : '⏺ Record'}</button>
+            <button class="obs-ctrl-btn" id="obs-split-stream-btn" style="font-size:11px;padding:5px 6px;" onclick="obsStreamToggle()"></button>
+            <button class="obs-ctrl-btn danger" id="obs-split-record-btn" style="font-size:11px;padding:5px 6px;" onclick="obsRecordToggle()"></button>
           </div>`;
         col.querySelectorAll('.scene-btn').forEach(btn => {
           btn.addEventListener('click', () => obsSetScene(btn.dataset.scene));
         });
+        updateObsSplitButtons();
+        loadObsStatus();
       }).catch(() => {});
     }
 
 
-    // Poll status every 5s while OBS tab is active
+    // Poll status every 2s while OBS tab is active, for the uptime and bitrate
     function startObsStatusPoll() {
       if (obsStatusInterval) return;
-      obsStatusInterval = setInterval(() => {
-        if (document.getElementById('tab-obs').classList.contains('active')) loadObsStatus();
-      }, 5000);
+      obsStatusInterval = setInterval(() => { if (obsTabActive()) loadObsStatus(); }, 2000);
     }
 
     // --- Spotify ---
@@ -1630,16 +1756,22 @@
     // Live needs OBS to say so; anywhere else an overlay can only be loaded.
     function renderOverlayStates({ obs, overlays }) {
       for (const [name, o] of Object.entries(overlays || {})) {
-        const el = document.getElementById(`ov-state-${name}`);
-        if (!el) continue;
+        // Settings and the OBS page each show this.
+        const els = document.querySelectorAll(`#ov-state-${name}, [data-ov-state="${name}"]`);
+        if (!els.length) continue;
         const blank = o.state === 'live' && o.served === false;
         const label = blank ? 'Live, but switched off' : o.state === 'live' ? 'Live'
           : o.state === 'loaded' ? (o.inObs ? 'Loaded, hidden' : 'Loaded')
           : obs ? 'Not added' : 'Not loaded';
-        el.className = `ov-state ${blank ? 'blank' : o.state}`;
-        el.innerHTML = `<span class="dot${blank ? ' paused' : o.state === 'live' ? ' on' : ''}"></span>${label}`;
-        if (blank) el.dataset.tip = 'OBS has this on air, but the overlay is switched off, so it renders blank.';
-        else delete el.dataset.tip;
+        const why = 'OBS has this on air, but the overlay is switched off, so it renders blank.';
+        for (const el of els) {
+          el.className = `ov-state ${blank ? 'blank' : o.state}`;
+          el.innerHTML = `<span class="dot${blank ? ' paused' : o.state === 'live' ? ' on' : ''}"></span>${label}`;
+          if (blank) el.dataset.tip = why;
+          else delete el.dataset.tip;
+        }
+        const hint = document.querySelector(`[data-ov-hint="${name}"]`);
+        if (hint) hint.textContent = blank ? why : label === 'Not added' ? 'Not in OBS yet. Copy the URL into a Browser source.' : '';
       }
     }
 

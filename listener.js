@@ -100,6 +100,8 @@ const DEV_MODE = process.env.DEV_MODE === 'true' ||
 
 const { isLocalRequest } = require('./local-only');
 const { overlayForUrl, overlayForSocket, deriveStates: deriveOverlayStates } = require('./overlay-usage');
+const { makeBitrateMeter, sourceKind } = require('./obs-stats');
+const obsBitrate = makeBitrateMeter();
 
 const app = express();
 // Loopback-only, and not reachable from other web pages either: see local-only.js.
@@ -422,7 +424,7 @@ async function refreshOverlaySources() {
       const overlay = overlayForUrl(inputSettings.url, PORT);
       if (!overlay) continue;
       const { videoActive } = await obs.call('GetSourceActive', { sourceName: inputName });
-      found.push({ overlay, active: videoActive });
+      found.push({ name: inputName, overlay, active: videoActive });
     }
     overlayObsSources = found;
   } catch {} // keep the last answer; the next event or poll tries again
@@ -3537,9 +3539,13 @@ app.get('/api/obs/sources', async (req, res) => {
     const scene = scenes.find(s => s.sceneName === currentProgramSceneName) || scenes[scenes.length - 1];
     if (!scene) return res.json({ sources: [], scene: null });
     const { sceneItems } = await obs.call('GetSceneItemList', { sceneName: scene.sceneName });
+    const overlayNames = new Set(overlayObsSources.map(s => s.name));
     res.json({
       scene: scene.sceneName,
-      sources: sceneItems.map(i => ({ id: i.sceneItemId, name: i.sourceName, enabled: i.sceneItemEnabled }))
+      sources: sceneItems.map(i => {
+        const overlay = overlayNames.has(i.sourceName);
+        return { id: i.sceneItemId, name: i.sourceName, enabled: i.sceneItemEnabled, kind: overlay ? 'Stream overlay' : sourceKind(i), overlay };
+      })
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -3558,11 +3564,18 @@ app.post('/api/obs/source', async (req, res) => {
 app.get('/api/obs/status', async (req, res) => {
   if (!state.obs.connected) return res.status(503).json({ error: 'OBS not connected' });
   try {
-    const [streamStatus, recordStatus] = await Promise.all([
+    const [streamStatus, recordStatus, stats] = await Promise.all([
       obs.call('GetStreamStatus'),
       obs.call('GetRecordStatus'),
+      obs.call('GetStats').catch(() => null), // nice to have; the rest must still come back
     ]);
     res.json({
+      fps: stats?.activeFps ?? null,
+      cpu: stats?.cpuUsage ?? null,
+      // Frames the stream output dropped, which is what OBS's own status bar calls dropped.
+      droppedPercent: streamStatus.outputActive && streamStatus.outputTotalFrames
+        ? streamStatus.outputSkippedFrames / streamStatus.outputTotalFrames * 100 : null,
+      bitrateKbps: obsBitrate(streamStatus, Date.now()),
       streaming: streamStatus.outputActive,
       streamTime: streamStatus.outputTimecode,
       recording: recordStatus.outputActive,
