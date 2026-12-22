@@ -652,7 +652,7 @@
         <button type="button" class="nav-item" id="nav-item-dev" data-panel="dev" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg><span class="nav-label">Dev</span></button>
       </div>
       <div class="side-heading np-heading"><span>Now playing</span><button type="button" class="mode-val" id="mode-val" data-tip="Switch to the next player">Jellyfin</button></div>
-      <div class="np-card"><img class="np-art" id="np-art" alt="" hidden><div class="np-text"><div id="np-track">Nothing playing</div><div id="np-sub" hidden></div></div></div>
+      <div class="np-card"><img class="np-art" id="side-np-art" alt="" hidden><div class="np-text"><div id="np-track">Nothing playing</div><div id="np-sub" hidden></div></div></div>
       <div class="side-heading">Connections</div>
       <button type="button" class="conn-row" id="obs-item" data-tip="Reconnect OBS" onclick="reconnectService('obs')"><span class="dot off" id="obs-dot"></span>OBS<span class="conn-state" id="obs-state">Not connected</span></button>
       <button type="button" class="conn-row" id="media-item" data-tip="Recheck media player" onclick="reconnectService('media')"><span class="dot off" id="media-dot"></span>Media<span class="conn-state" id="media-state">Not connected</span></button>
@@ -1124,12 +1124,12 @@
       const sub = document.getElementById('np-sub');
       sub.textContent = [title && artist, requestedBy && `for @${requestedBy}`].filter(Boolean).join(' · ');
       sub.hidden = !sub.textContent;
-      const img = document.getElementById('np-art');
+      const img = document.getElementById('side-np-art');
       img.hidden = !art;
       if (art) img.src = art; else img.removeAttribute('src');
       renderRequestsNow(data);
     }
-    document.getElementById('np-art').addEventListener('error', e => { e.target.hidden = true; });
+    document.getElementById('side-np-art').addEventListener('error', e => { e.target.hidden = true; });
 
     function updateService(service, connected, paused = false) {
       const dot = document.getElementById(`${service}-dot`);

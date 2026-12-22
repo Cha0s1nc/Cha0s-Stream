@@ -86,3 +86,12 @@ test('every dashboard panel is a direct child of .main', () => {
   const rows = [...html.matchAll(/data-panel="([a-z]+)"/g)].map(m => `tab-${m[1]}`);
   assert.deepEqual([...panels].sort(), [...rows].sort());
 });
+
+test('no id is used twice in the dashboard markup', () => {
+  // getElementById takes the first, so a second one silently reads as blank:
+  // the sidebar's album art once turned "Album art" off in every overlay URL.
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
+    .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '');
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
+});
