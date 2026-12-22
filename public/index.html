@@ -53,9 +53,6 @@
       --blue-tint: color-mix(in srgb, var(--calm-info) 14%, transparent);
       --blue-edge: color-mix(in srgb, var(--calm-info) 40%, transparent);
       --text: var(--calm-text); --text2: var(--calm-text2); --text3: var(--calm-text3);
-      /* The Cha0s brand mark. Only the titlebar dot wears it now; everything that
-         used to (nav bar, tab underline, mode label) is the Stream accent. */
-      --grad: linear-gradient(160deg, #4ade80 0%, #7c3aed 100%);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     /* Controls do not inherit the page font or color by default; classes that set their own still win. */
@@ -75,9 +72,6 @@
     body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; height: 100vh; overflow: hidden; -webkit-font-smoothing: antialiased; }
     .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
     header { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: var(--bg); -webkit-app-region: drag; user-select: none; flex-shrink: 0; }
-    .titlebar-left { display: flex; align-items: center; gap: 8px; -webkit-app-region: no-drag; }
-    .tb-accent { width: 10px; height: 10px; border-radius: 50%; background: var(--grad); flex-shrink: 0; }
-    .titlebar-right { display: flex; align-items: center; gap: 8px; -webkit-app-region: no-drag; }
     .update-banner { display: none; align-items: center; justify-content: space-between; padding: 8px 16px; background: var(--accent-glow); border-bottom: 1px solid var(--accent-edge); font-size: 12px; color: var(--text); flex-shrink: 0; }
     .update-banner.visible { display: flex; }
     .update-banner-text { display: flex; align-items: center; gap: 8px; }
@@ -634,35 +628,6 @@
     .dev-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
     .dev-alert-grid { display: flex; gap: 8px; flex-wrap: wrap; }
 
-    /* ── Theme picker ── */
-    #theme-dot { cursor: pointer; transition: transform var(--dur-base), filter var(--dur-base); }
-    #theme-dot:hover { transform: scale(1.2); filter: brightness(1.15); }
-    .theme-picker { position: absolute; top: 46px; right: var(--caption-reserve, 10px); z-index: 200; width: 240px;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 13px;
-      padding: 14px 14px 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.4);
-      display: none; flex-direction: column; gap: 13px; }
-    .theme-picker.open { display: flex; }
-    .tp-row { display: flex; align-items: center; justify-content: space-between; }
-    .tp-title { font-size: 12px; font-weight: 600; color: var(--text); }
-    .tp-close { background: none; border: none; color: var(--text3); cursor: pointer;
-      font-size: 18px; line-height: 1; padding: 0 2px; }
-    .tp-close:hover { color: var(--text); }
-    .tp-label { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase;
-      letter-spacing: 0.07em; margin-bottom: 7px; }
-    .tp-colors { display: flex; align-items: center; gap: 8px; }
-    .tp-color-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; }
-    .tp-color-name { font-size: 10px; color: var(--text3); }
-    input[type="color"].tp-swatch { width: 100%; height: 30px; border: 1px solid var(--border);
-      border-radius: 7px; cursor: pointer; padding: 2px 3px; background: var(--surface2); }
-    .tp-arrow { font-size: 13px; color: var(--text3); }
-    .tp-presets { display: flex; gap: 7px; flex-wrap: wrap; }
-    .tp-preset { width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
-      border: 2px solid transparent; transition: transform var(--dur-fast), border-color var(--dur-base);
-      box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
-    .tp-preset:hover { transform: scale(1.15); }
-    .tp-preset.active { border-color: var(--text); }
-    .tp-divider { height: 1px; background: var(--border); margin: 0 -14px; }
-
     /* ── Tooltips ──
        On <body> rather than a ::after on each host: a pseudo-element cannot
        escape its host's clipping or stacking context, which is what buried
@@ -691,53 +656,12 @@
       }
     }
 
-    /* ── Light theme ── */
-    /* Colors come from calm-tokens.css. Calm has no scrim or light shadows yet. */
-    html[data-theme="light"] .theme-picker { box-shadow: 0 6px 24px rgba(0,0,0,0.14); }
   </style>
 </head>
 <body>
 <div id="tooltip" role="tooltip" aria-hidden="true"></div>
 <div class="app">
-  <header>
-    <div></div>
-    <div class="titlebar-right">
-      <div class="tb-accent" id="theme-dot" onclick="toggleThemePicker()" data-tip="Customize theme"></div>
-    </div>
-  </header>
-  <!-- Theme picker panel -->
-  <div class="theme-picker" id="theme-picker">
-    <div class="tp-row">
-      <span class="tp-title">Theme</span>
-      <button class="tp-close" onclick="toggleThemePicker()">×</button>
-    </div>
-    <div class="tp-divider"></div>
-    <div>
-      <div class="tp-label">Mode</div>
-      <div class="seg-control">
-        <button class="seg-btn active" data-thememode="dark" onclick="setThemeMode('dark')">Dark</button>
-        <button class="seg-btn" data-thememode="light" onclick="setThemeMode('light')">Light</button>
-      </div>
-    </div>
-    <div>
-      <div class="tp-label">Gradient</div>
-      <div class="tp-colors">
-        <div class="tp-color-wrap">
-          <input type="color" class="tp-swatch" id="grad-start" value="#4ade80" oninput="applyGradient()">
-          <span class="tp-color-name">Start</span>
-        </div>
-        <span class="tp-arrow">→</span>
-        <div class="tp-color-wrap">
-          <input type="color" class="tp-swatch" id="grad-end" value="#7c3aed" oninput="applyGradient()">
-          <span class="tp-color-name">End</span>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="tp-label">Presets</div>
-      <div class="tp-presets" id="tp-presets"></div>
-    </div>
-  </div>
+  <header></header>
   <div id="update-banner" class="update-banner">
     <div class="update-banner-text"><div class="update-banner-dot"></div><span id="update-banner-msg">A new version is available. Downloading...</span></div>
     <button class="update-install-btn" id="update-install-btn" style="display:none">Restart & Install</button>
@@ -864,6 +788,7 @@
             <button type="button" class="set-cat" data-gocat="connections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg><span class="set-cat-text"><span class="set-cat-name">Connections</span><span class="set-cat-desc">Twitch, OBS and the Cha0s Guard relay</span></span><span class="set-cat-off tag">Off</span></button>
             <button type="button" class="set-cat" data-gocat="overlays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg><span class="set-cat-text"><span class="set-cat-name">Overlays</span><span class="set-cat-desc">Browser sources for your streaming software</span></span><span class="set-cat-off tag">Off</span></button>
             <button type="button" class="set-cat" data-gocat="audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg><span class="set-cat-text"><span class="set-cat-name">Audio</span><span class="set-cat-desc">Text to speech and sound effects</span></span><span class="set-cat-off tag">Off</span></button>
+            <button type="button" class="set-cat" data-gocat="appearance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg><span class="set-cat-text"><span class="set-cat-name">Appearance</span><span class="set-cat-desc">Dark, light, or follow the system</span></span><span class="set-cat-off tag">Off</span></button>
             <button type="button" class="set-cat" data-gocat="advanced"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg><span class="set-cat-text"><span class="set-cat-name">Advanced</span><span class="set-cat-desc">Ports, script allowlist and other rarely touched settings</span></span><span class="set-cat-off tag">Off</span></button>
           </nav>
           <section class="set-panel card" aria-labelledby="settings-cat-name">
@@ -927,6 +852,7 @@
 <div id="overlay-np-settings" style="display:none"><h2 class="set-sect caps">Now Playing overlay</h2><p class="set-note" data-ovnote="nowplaying" hidden>Now Playing is not in OBS yet. Copy its URL into a browser source.</p><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-theme">Layout</label><div class="setting-desc">Each lays the card out differently, not just a recolor.</div></div><select class="setting-input" id="np-theme" data-chips><option value="card">Card</option><option value="minimal">Minimal</option><option value="label">Label</option><option value="vinyl">Vinyl</option><option value="banner">Banner</option><option value="frosted">Frosted</option><option value="edge">Edge</option></select></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Accent color</div><div class="setting-desc">Auto picks a color from the album art each track.</div></div><div class="set-ctl"><label class="set-inline" for="np-accent-auto">Auto</label><label class="toggle"><input type="checkbox" id="np-accent-auto" checked /><span class="toggle-track"></span></label><input type="color" class="color-swatch" id="np-accent" value="#7c3aed" aria-label="Accent color" /></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-align">Position</label><div class="setting-desc">Where the card sits inside the browser source.</div></div><select class="setting-input" id="np-align" data-chips><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option><option value="left">Top left</option><option value="right">Top right</option><option value="center">Center</option></select></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-width">Width (px)</label></div><input class="setting-input" id="np-width" type="number" placeholder="440" min="180" max="1200" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-size">Text size (px)</label><div class="setting-desc">Everything else scales off this.</div></div><input class="setting-input" id="np-size" type="number" placeholder="15" min="9" max="48" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-radius">Corner radius (px)</label></div><input class="setting-input" id="np-radius" type="number" placeholder="14" min="0" max="60" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-art">Album art</label><div class="setting-desc">Off leaves a text-only card, which is a lot narrower.</div></div><label class="toggle"><input type="checkbox" id="np-art" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-album">Album name</label><div class="setting-desc">The album line under the artist.</div></div><label class="toggle"><input type="checkbox" id="np-album" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-req">Requested by</label><div class="setting-desc">Credits the viewer whose request this track was. Hidden on anything nobody requested.</div></div><label class="toggle"><input type="checkbox" id="np-req" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-bar">Progress bar</label><div class="setting-desc">Needs a track length, so OS media keys never show one.</div></div><label class="toggle"><input type="checkbox" id="np-bar" checked /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="np-times">Times</label><div class="setting-desc">Elapsed and remaining either side of the bar.</div></div><label class="toggle"><input type="checkbox" id="np-times" checked /><span class="toggle-track"></span></label></div><div class="np-preview-wrap"><iframe class="np-preview" id="np-preview" title="Now Playing preview"></iframe></div><div class="set-savebar"><p class="set-hint">These settings are part of the overlay URL. Copy it again (or refresh the source) after saving.</p><span class="save-status" id="np-save-status" role="status">Saved</span><button type="button" class="btn btn-primary" onclick="saveNowPlayingConfig()">Save Now Playing settings</button></div></div></div>
 <div class="set-group" id="sounds-group" data-cat="audio"><h2 class="set-sect caps">Text to speech</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-enabled">Enable TTS</label><div class="setting-desc">Off silences all TTS, whatever the settings below say.</div></div><div class="set-ctl"><button type="button" class="btn btn-secondary btn-sm" id="btn-tts-test" onclick="testTTS()">Test</button><label class="toggle"><input type="checkbox" id="cfg-tts-enabled" onchange="updateTTSUI()" /><span class="toggle-track"></span></label></div></div><div id="tts-settings-body"><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-voice">Voice</label><div class="setting-desc">OS voice name. Mac: <code>Samantha</code>, <code>Alex</code>. Windows: <code>Microsoft David Desktop</code>. Leave blank for the system default.</div></div><input class="setting-input" id="cfg-tts-voice" type="text" placeholder="System default" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-rate">Rate</label><div class="setting-desc">Words per minute. About 150 is normal. Leave blank for the default.</div></div><input class="setting-input" id="cfg-tts-rate" type="number" placeholder="150" min="50" max="500" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-enabled">Read chat messages</label><div class="setting-desc">Speak messages from chat aloud.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-chat-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-permission">Minimum permission</label><div class="setting-desc">Only read viewers at or above this level.</div></div><select class="setting-input" id="cfg-tts-chat-permission"><option value="everyone">Everyone</option><option value="subscriber">Subscribers+</option><option value="vip">VIPs+</option><option value="moderator">Moderators+</option><option value="lead_moderator">Lead Mods+</option><option value="broadcaster">Broadcaster only</option></select></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-say-name">Say username</label><div class="setting-desc">Start each message with "[name] says:".</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-chat-say-name" checked /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-chat-max-length">Max message length</label><div class="setting-desc">Longer messages are cut off (characters). Default 200.</div></div><input class="setting-input" id="cfg-tts-chat-max-length" type="number" placeholder="200" min="10" max="1000" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-bits-threshold">Cheer threshold</label><div class="setting-desc">Reads cheer messages of at least this many bits. 0 is off.</div></div><input class="setting-input" id="cfg-tts-bits-threshold" type="number" placeholder="0" min="0" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-redemptions-enabled">Read redemptions</label><div class="setting-desc">Speak channel point redemption text aloud.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-redemptions-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-redemption-names">Redemption names</label><div class="setting-desc">Comma-separated reward names, such as <code>TTS, Shoutout</code>. Blank reads every redemption with text.</div></div><input class="setting-input" id="cfg-tts-redemption-names" type="text" placeholder="All redemptions with input" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-alerts-enabled">Speak alerts</label><div class="setting-desc">Announce follows, subs, cheers and so on.</div></div><label class="toggle"><input type="checkbox" id="cfg-tts-alerts-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row set-sub"><div class="setting-label"><label class="setting-name" for="cfg-tts-alert-types">Alert types</label><div class="setting-desc">Comma-separated: <code>follow, cheer, sub, resub, giftsub</code></div></div><input class="setting-input" id="cfg-tts-alert-types" type="text" placeholder="follow,cheer,sub,resub,giftsub" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-ignore-users">Never read these users</label><div class="setting-desc">Comma-separated logins TTS skips entirely. Common bots (Nightbot, StreamElements, Moobot, Fossabot and friends) and this app's own bot account are always skipped. <strong>Add Cha0s Guard's bot account here</strong>, or it reads back replies to commands this app just ran.</div></div><input class="setting-input" id="cfg-tts-ignore-users" type="text" placeholder="somebot, anotherbot" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-tts-name-aliases">Name pronunciations</label><div class="setting-desc">Comma-separated <code>login=spoken name</code> pairs, such as <code>cha0s_1nc=Chaos Inc</code>. Without one, underscores become spaces and a lone digit standing in for a letter is read as that letter, so <code>H3ll0</code> is read "Hello". Runs of digits are left alone, so <code>Player123</code> keeps its number.</div></div><input class="setting-input" id="cfg-tts-name-aliases" type="text" placeholder="cha0s_1nc=Chaos Inc" /></div></div></div>
 <div class="set-group" data-cat="audio"><h2 class="set-sect caps">Sounds</h2><div class="setting-row"><div class="setting-label"><div class="setting-name">Sound files</div><div class="setting-desc">Used by !sound, triggers and alerts. Uploads and deletes happen right away. Folder: <code id="sounds-dir-label">sounds/</code></div></div><button type="button" class="btn btn-secondary" onclick="document.getElementById('sounds-upload-input').click()">Upload</button><input type="file" id="sounds-upload-input" accept=".mp3,.wav,.ogg,.flac" multiple hidden onchange="handleSoundsUpload(this)"></div><button type="button" class="sounds-drop-zone" id="sounds-drop-zone" onclick="document.getElementById('sounds-upload-input').click()">Drop .mp3, .wav, .ogg or .flac files here, or click to browse</button><div id="sounds-list"></div></div>
+<div class="set-group" data-cat="appearance"><div class="setting-row"><div class="setting-label"><div class="setting-name">Theme</div><div class="setting-desc">Match system follows your computer between dark and light. Applies right away.</div></div><div class="chips" role="group" aria-label="Theme"><button type="button" class="seg-btn active" data-thememode="dark" aria-pressed="true">Dark</button><button type="button" class="seg-btn" data-thememode="light" aria-pressed="false">Light</button><button type="button" class="seg-btn" data-thememode="system" aria-pressed="false">Match system</button></div></div></div>
 <div class="set-group" data-cat="advanced"><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-beta-updates">Beta updates</label><div class="setting-desc">Offer pre-release builds as well as stable ones. Already on if this build is itself a beta. Applies right away.</div></div><label class="toggle"><input type="checkbox" id="cfg-beta-updates" /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Updates</div><div class="setting-desc">Look for a newer version now.</div></div><button type="button" class="btn btn-secondary" id="btn-check-updates">Check for updates</button></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-script-allowlist">Allowed domains</label><div class="setting-desc">Comma-separated trusted domains for !run, and folders for trigger scripts. Empty blocks everything, which is the safe default.</div></div><input class="setting-input" id="cfg-script-allowlist" type="text" placeholder="example.com, api.example.com" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-listener-port">Port</label><div class="setting-desc">The port this app's listener runs on.</div></div><input class="setting-input" id="cfg-listener-port" type="text" placeholder="3000" /></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Reset fields</div><div class="setting-desc">Empties the saved text fields, including logins and tokens. Toggles and choices stay.</div></div><button type="button" class="btn btn-danger" id="btn-reset">Reset</button></div></div>
             </div>
             <div class="set-foot" id="settings-actions"><p class="set-hint">Changes here apply when you save. Save stores every setting.</p><span class="save-status" id="save-status" role="status">Saved</span><button type="button" class="btn btn-primary" id="btn-save">Save</button></div>
@@ -1685,6 +1611,7 @@
       connections: 'Each service connects on its own, so there is no switch for the whole category.',
       overlays: "Off stops serving every overlay. Browser sources go blank until it's back on.",
       audio: 'Off stops text to speech and sound effects playing on this computer.',
+      appearance: 'How the dashboard looks. Overlays keep their own styles.',
       advanced: 'Things most people never change.',
     };
     // Categories with settings that wait for Save. Overlays has per-overlay
@@ -3646,105 +3573,35 @@
       }
     }
 
-    // --- Theme system ---
-    const THEME_PRESETS = [
-      { name: 'Default',    start: '#4ade80', end: '#7c3aed' },
-      { name: 'Sunset',     start: '#fb923c', end: '#ec4899' },
-      { name: 'Ocean',      start: '#22d3ee', end: '#6366f1' },
-      { name: 'Fire',       start: '#f87171', end: '#f97316' },
-      { name: 'Candy',      start: '#e879f9', end: '#818cf8' },
-      { name: 'Mint',       start: '#34d399', end: '#06b6d4' },
-      { name: 'Rose Gold',  start: '#fda4af', end: '#c084fc' },
-      { name: 'Neon',       start: '#a3e635', end: '#06b6d4' },
-    ];
-
-    let themeState = { mode: 'dark', gradStart: '#4ade80', gradEnd: '#7c3aed' };
-
-    // Build preset swatches
-    (function buildPresets() {
-      const container = document.getElementById('tp-presets');
-      THEME_PRESETS.forEach(p => {
-        const el = document.createElement('div');
-        el.className = 'tp-preset';
-        el.title = p.name;
-        el.dataset.start = p.start;
-        el.dataset.end = p.end;
-        el.style.background = `linear-gradient(135deg, ${p.start}, ${p.end})`;
-        el.onclick = () => applyPreset(p.start, p.end);
-        container.appendChild(el);
-      });
-    })();
-
-    function loadTheme() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('cha0s_theme') || '{}');
-        if (saved.mode) themeState.mode = saved.mode;
-        if (saved.gradStart) themeState.gradStart = saved.gradStart;
-        if (saved.gradEnd) themeState.gradEnd = saved.gradEnd;
-      } catch {}
-      document.getElementById('grad-start').value = themeState.gradStart;
-      document.getElementById('grad-end').value = themeState.gradEnd;
-      document.querySelectorAll('.seg-btn[data-thememode]').forEach(b =>
-        b.classList.toggle('active', b.dataset.thememode === themeState.mode));
-      applyTheme();
-    }
-
-    function saveTheme() {
-      localStorage.setItem('cha0s_theme', JSON.stringify(themeState));
-    }
+    // --- Theme ---
+    // cha0s_theme also held the old gradient colors. Only the mode is read now.
+    const systemLight = window.matchMedia('(prefers-color-scheme: light)');
+    let themeMode = 'dark';
 
     function applyTheme() {
-      const root = document.documentElement;
-      root.dataset.theme = themeState.mode;
-      const grad = `linear-gradient(160deg, ${themeState.gradStart} 0%, ${themeState.gradEnd} 100%)`;
-      // Only the brand dot wears the gradient. The accent is Calm's Stream dusk,
-      // which is checked for contrast in both modes; a picked color is not.
-      root.style.setProperty('--grad', grad);
+      const mode = themeMode === 'system' ? (systemLight.matches ? 'light' : 'dark') : themeMode;
+      document.documentElement.dataset.theme = mode;
       // The theme lives in localStorage, so main.js cannot know it at window
       // creation and defaults to dark. This corrects it on first paint.
-      window.electronAPI?.setTitleBarOverlay?.(themeState.mode === 'light' ? 'light' : 'dark');
-      highlightActivePreset();
+      window.electronAPI?.setTitleBarOverlay?.(mode);
+      pick('.seg-btn[data-thememode]', b => b.dataset.thememode === themeMode);
     }
 
     function setThemeMode(mode) {
-      themeState.mode = mode;
-      document.querySelectorAll('.seg-btn[data-thememode]').forEach(b =>
-        b.classList.toggle('active', b.dataset.thememode === mode));
-      applyTheme(); saveTheme();
+      themeMode = mode;
+      applyTheme();
+      localStorage.setItem('cha0s_theme', JSON.stringify({ mode }));
     }
 
-    function applyGradient() {
-      themeState.gradStart = document.getElementById('grad-start').value;
-      themeState.gradEnd   = document.getElementById('grad-end').value;
-      applyTheme(); saveTheme();
-    }
-
-    function applyPreset(start, end) {
-      themeState.gradStart = start; themeState.gradEnd = end;
-      document.getElementById('grad-start').value = start;
-      document.getElementById('grad-end').value   = end;
-      applyTheme(); saveTheme();
-    }
-
-    function highlightActivePreset() {
-      document.querySelectorAll('.tp-preset').forEach(el =>
-        el.classList.toggle('active',
-          el.dataset.start === themeState.gradStart && el.dataset.end === themeState.gradEnd));
-    }
-
-    function toggleThemePicker() {
-      document.getElementById('theme-picker').classList.toggle('open');
-    }
-
-    document.addEventListener('click', e => {
-      const picker = document.getElementById('theme-picker');
-      const dot = document.getElementById('theme-dot');
-      if (picker.classList.contains('open') && !picker.contains(e.target) && !dot.contains(e.target)) {
-        picker.classList.remove('open');
-      }
+    try {
+      const saved = JSON.parse(localStorage.getItem('cha0s_theme') || '{}');
+      if (['dark', 'light', 'system'].includes(saved.mode)) themeMode = saved.mode;
+    } catch {}
+    systemLight.addEventListener('change', applyTheme);
+    document.querySelectorAll('.seg-btn[data-thememode]').forEach(btn => {
+      btn.addEventListener('click', () => setThemeMode(btn.dataset.thememode));
     });
-
-    loadTheme();
+    applyTheme();
 
     // --- Sidebar player toggle ---
     document.getElementById('mode-val')?.addEventListener('click', () => {
