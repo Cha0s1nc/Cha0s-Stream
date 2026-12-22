@@ -734,7 +734,7 @@ async function spotifyGetCurrentTrack() {
       title:     data.item.name,
       artist:    data.item.artists?.map(a => a.name).join(', ') || 'Unknown',
       album:     data.item.album?.name || '',
-      id:        data.item.id,
+      id:        data.item.uri,   // not .id: requests are queued by uri, and the two are compared
       url:       data.item.external_urls?.spotify,
       // images[0] is the largest Spotify offers; the overlay scales it down.
       art:        data.item.album?.images?.[0]?.url || null,

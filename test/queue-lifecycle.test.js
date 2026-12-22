@@ -41,6 +41,11 @@ test('retires only once the player moves off the track', () => {
   assert.deepEqual(reconcile(q, { id: 'jf-777' }, on.playingId), { playingId: null, retiredId: 'r1' });
 });
 
+test('one request playing straight into the next retires the first', () => {
+  const q = [entry('r1', ITEM), entry('r2', { id: 'jf-456', name: 'Awake', artist: 'Tycho' })];
+  assert.deepEqual(reconcile(q, { id: 'jf-456' }, 'r1'), { playingId: 'r2', retiredId: 'r1' });
+});
+
 test('stopping the player retires the track that was playing', () => {
   assert.deepEqual(reconcile([entry('r1', ITEM)], null, 'r1'), { playingId: null, retiredId: 'r1' });
 });
