@@ -141,9 +141,9 @@ const OBS_PASSWORD = process.env.OBS_PASSWORD;
 // permission: one of PERMISSION_LEVELS, lowest to highest
 const PERMISSION_LEVELS = ['everyone', 'subscriber', 'vip', 'moderator', 'lead_moderator', 'broadcaster'];
 // sources: any combination of 'chat' | 'whisper' | 'redemption_input'
-// response: chat reply template — supports {user}, {song}, {result}, {query}. Empty = no reply.
+// response: chat reply template, supports {user}, {song}, {link}, {result}, {query}. Empty = no reply.
 const DEFAULT_COMMANDS = {
-  song:      { enabled: true,  permission: 'everyone',    sources: ['chat','whisper'],                    response: 'Now playing: {song}',                          description: "Show what's currently playing" },
+  song:      { enabled: true,  permission: 'everyone',    sources: ['chat','whisper'],                    response: 'Now playing: {song} {link}',                   description: "Show what's currently playing" },
   sr:        { enabled: true,  permission: 'everyone',    sources: ['chat','whisper','redemption_input'], response: '@{user} — {result}',                           description: 'Request a song (!sr <query>)' },
   play:      { enabled: true,  permission: 'moderator',   sources: ['chat','whisper'],                    response: '{result}',                                     description: 'Resume playback' },
   pause:     { enabled: true,  permission: 'moderator',   sources: ['chat','whisper'],                    response: '{result}',                                     description: 'Pause playback' },
@@ -572,10 +572,19 @@ async function getControllableSession() {
  * Approve a pending request: hand it to the player as "play next".
  *
  * Shared by the dashboard route and the relay client, so the two cannot drift.
+ * One at a time: each approval has to see where the one before it landed.
  */
-async function approveQueueEntry(id, via) {
+let approving = Promise.resolve();
+function approveQueueEntry(id, via) {
+  const run = approving.then(() => approveNow(id, via));
+  approving = run.catch(() => {});
+  return run;
+}
+
+async function approveNow(id, via) {
   const entry = state.queue.find(e => e.id === id);
   if (!entry) return { status: 404, body: { error: 'Not found' } };
+  if (entry.status === 'approved') return { status: 200, body: { ok: true } }; // a double click must not queue it twice
   if (!entry.resolvedItem) return { status: 400, body: { error: 'No resolved item' } };
   try {
     const { label, queueNext } = mediaAdapter();
@@ -726,6 +735,7 @@ async function spotifyGetCurrentTrack() {
       artist:    data.item.artists?.map(a => a.name).join(', ') || 'Unknown',
       album:     data.item.album?.name || '',
       id:        data.item.id,
+      url:       data.item.external_urls?.spotify,
       // images[0] is the largest Spotify offers; the overlay scales it down.
       art:        data.item.album?.images?.[0]?.url || null,
       durationMs: data.item.duration_ms ?? null,
@@ -805,6 +815,8 @@ async function cascadeGetNowPlaying() {
 // modes - nothing ever broadcast there.
 let nowPlayingTimer = null;
 let nowPlayingCurrent = null;
+let nowPlayingRun = 0;          // bumped on stop, so a poll still in flight is dropped
+let stopCiderEvents = null;
 
 // Spotify and Jellyfin are network round trips; Cascade is a loopback read and
 // can afford to be snappier.
@@ -818,25 +830,48 @@ function nowPlayingStartPolling() {
   // Spotify without credentials would poll forever and always answer null.
   if (adapter.available && !adapter.available()) return;
 
+  const run = nowPlayingRun;
+  let busy = false, again = false, sampledAt = 0;
+  // One at a time: with events and the timer both asking, a slow answer must not
+  // land on top of a newer one. A request during a poll earns one more after it.
   const poll = async () => {
-    // The mode can change under us between ticks; the next call re-arms.
-    if (mediaMode() !== mode) return;
-    let track = null;
-    try { track = await adapter.nowPlaying(); } catch { track = null; }
-    const now = formatTrack(track);
-    const playing = track?.isPlaying ?? false;
-    const changed = now !== formatTrack(nowPlayingCurrent) || playing !== (nowPlayingCurrent?.isPlaying ?? false);
-    nowPlayingCurrent = track;
-    // Before the broadcast, so the payload below carries this track's requester
-    // rather than the previous one's.
-    reconcileQueueWithTrack(track);
-    if (changed) broadcast(nowPlayingPayload(track));
+    if (busy) { again = true; return; }
+    busy = true;
+    do {
+      again = false;
+      let track = null;
+      try { track = await adapter.nowPlaying(); } catch { track = null; }
+      // Stopped or restarted while waiting, or the mode changed under us.
+      if (run !== nowPlayingRun || mediaMode() !== mode) return;
+      const now = formatTrack(track);
+      const playing = track?.isPlaying ?? false;
+      const changed = now !== formatTrack(nowPlayingCurrent) || track?.url !== nowPlayingCurrent?.url || playing !== (nowPlayingCurrent?.isPlaying ?? false)
+        || (mode === 'cider' && seeked(nowPlayingCurrent, sampledAt, track?.positionMs / 1000));
+      nowPlayingCurrent = track;
+      sampledAt = Date.now();
+      // Before the broadcast, so the payload below carries this track's requester
+      // rather than the previous one's.
+      reconcileQueueWithTrack(track);
+      if (changed) broadcast(nowPlayingPayload(track));
+    } while (again);
+    busy = false;
   };
+  const every = ms => { clearInterval(nowPlayingTimer); nowPlayingTimer = setInterval(poll, ms); };
   // Once straight away, then on the interval. Waiting a full period first left
   // nowPlayingCurrent null, so anything connecting in those first seconds - an
   // OBS source starting with the app - was told nothing was playing.
   poll();
-  nowPlayingTimer = setInterval(poll, NOW_PLAYING_POLL_MS[mode] || 8000);
+  every(NOW_PLAYING_POLL_MS[mode] || 8000);
+  // Cider says when something changes, so the timer is only the safety net while
+  // that socket is up.
+  if (mode === 'cider') {
+    stopCiderEvents = watchCider({
+      WebSocket, url: `${CIDER_HOST.replace('http', 'ws')}/socket.io/?EIO=4&transport=websocket`,
+      onChange: poll,
+      onTime: data => { if (seeked(nowPlayingCurrent, sampledAt, data?.currentPlaybackTime)) poll(); },
+      onUp: up => { every(up ? 15000 : NOW_PLAYING_POLL_MS.cider); poll(); },
+    });
+  }
 }
 
 // --- Request lifecycle ---------------------------------------------------
@@ -848,6 +883,7 @@ const { isHomeChannel, normalizeLogin } = require('./chat-channels');
 const { createGuestChannels } = require('./guest-channels');
 const { createIrcReader } = require('./irc-guest');
 const { parseIrcMessage, parseIrcModeration } = require('./irc-parse');
+const { webLink, catalogId, queueBehindWaiting, watchCider, seeked, connectError } = require('./cider');
 
 let queuePlayingId = null;
 const HISTORY_MAX = 50;
@@ -900,6 +936,7 @@ function nowPlayingPayload(track) {
     // already ours (Windows' thumbnail, /api/art/os) is a local path, not a URL.
     art: proxyArt(track?.art),
     durationMs: track?.durationMs ?? null,
+    link: webLink(track?.url),
     // Sampled at poll time, so an overlay wanting a smooth bar should tick
     // forward locally from here rather than waiting for the next poll.
     positionMs: track?.positionMs ?? null,
@@ -908,6 +945,8 @@ function nowPlayingPayload(track) {
 
 function nowPlayingStopPolling() {
   if (nowPlayingTimer) { clearInterval(nowPlayingTimer); nowPlayingTimer = null; }
+  if (stopCiderEvents) { stopCiderEvents(); stopCiderEvents = null; }
+  nowPlayingRun++;
   nowPlayingCurrent = null;
 }
 
@@ -1717,10 +1756,14 @@ async function sendChatMessage(text, sender = 'auto', channel = process.env.TWIT
 function fillTemplate(template, vars) {
   if (!template) return '';
   return template
+    // With no link, take the space or separator in front of {link} with it.
+    // First, so a song title containing "{link}" is left alone.
+    .replace(vars.link ? /\{link\}/g : /[\s|:,\u00b7\u2013\u2014-]*\{link\}/g, () => vars.link || '')
     .replace(/\{user\}/g, vars.user || '')
     .replace(/\{song\}/g, vars.song || '')
     .replace(/\{result\}/g, vars.result || '')
-    .replace(/\{query\}/g, vars.query || '');
+    .replace(/\{query\}/g, vars.query || '')
+    .trim();
 }
 
 // --- Media control modes ---
@@ -1855,7 +1898,8 @@ async function osNowPlaying() {
 // Access). The header is `apptoken`: Cider's own docs say `apitoken`, and that
 // is simply wrong - verified against a running Cider, apptoken returns 200 and
 // apitoken 403.
-const CIDER_API = 'http://127.0.0.1:10767/api/v1';
+const CIDER_HOST = 'http://127.0.0.1:10767';
+const CIDER_API = `${CIDER_HOST}/api/v1`;
 
 /** Cider's config, where the tokens generated in its UI are stored. */
 /**
@@ -1877,7 +1921,8 @@ function ciderConfigPaths() {
   const os = require('os'), path = require('path');
   const file = 'spa-config.yml';
   if (process.platform === 'darwin') {
-    return [path.join(os.homedir(), 'Library', 'Application Support', 'sh.cider.genten', file)];
+    // Cider 4.1 moved to `cider`. Tried first: the old file can hold a stale token.
+    return ['cider', 'sh.cider.genten'].map(dir => path.join(os.homedir(), 'Library', 'Application Support', dir, file));
   }
   if (process.platform === 'win32') {
     const roaming = process.env.APPDATA || '';
@@ -1935,11 +1980,13 @@ async function ciderFetch(path, method = 'GET', body = null) {
   if (!token) throw new Error('No Cider app token (Settings \u2192 Connectivity \u2192 Manage External Application Access)');
   const headers = { apptoken: token };
   if (body) headers['Content-Type'] = 'application/json';
-  const r = await fetch(`${CIDER_API}${path}`, {
+  // Paths are v1 unless they say otherwise; only queue ordering needs v2.
+  const url = path.startsWith('/api/') ? CIDER_HOST + path : CIDER_API + path;
+  const r = await fetch(url, {
     method, signal: AbortSignal.timeout(6000), headers,
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!r.ok) throw new Error(r.status === 403 ? 'Cider rejected the app token' : `Cider returned ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(r.status === 403 ? 'Cider rejected the app token' : `Cider returned ${r.status}`), { status: r.status });
   return r;
 }
 
@@ -1974,6 +2021,8 @@ async function ciderNowPlaying() {
     if (!info?.name) return null;
     const isPlaying = playRes ? (await playRes.json())?.is_playing ?? true : true;
     return {
+      id:     catalogId(info.playParams),
+      url:    webLink(info.url),
       title:  info.name,
       artist: info.artistName || '',
       album:  info.albumName || '',
@@ -2042,9 +2091,19 @@ async function ciderSearch(query) {
 }
 
 async function ciderQueueNext(item) {
-  // Schema is { type, id } - both required strings, per the endpoint's own
-  // validation error.
-  await ciderFetch('/playback/play-next', 'POST', { type: item.type || 'songs', id: item.id });
+  const err = await queueBehindWaiting({
+    id: item.id,
+    waiting: state.queue.filter(e => e.status === 'approved' && e.id !== queuePlayingId).map(e => e.resolvedItem.id),
+    // Schema is { type, id } - both required strings, per the endpoint's own
+    // validation error.
+    add: () => ciderFetch('/playback/play-next', 'POST', { type: item.type || 'songs', id: item.id }),
+    api: async (path, method, body) => {
+      const r = await ciderFetch(path, method, body);
+      return method === 'POST' ? null : r.json();
+    },
+  });
+  // 404 is a Cider from before /api/v2: it keeps play-next order, as always.
+  if (err && err.status !== 404) addLog('system', 'cider', `Queued to play next, but could not put it behind earlier requests: ${err.message}`, false);
 }
 
 async function spotifySearch(query) {
@@ -2182,7 +2241,8 @@ function cmdFailed(source, cmd, user, reason) {
 async function cmdSong(user) {
   const { label, nowPlaying } = mediaAdapter();
   try {
-    const song = formatTrack(await nowPlaying());
+    const track = await nowPlaying();
+    const song = formatTrack(track);
     if (!song) {
       addLog('system', '!song', `${user} — nothing playing`);
       await sendChatMessage(`@${user} — Nothing is playing right now.`);
@@ -2190,7 +2250,7 @@ async function cmdSong(user) {
     }
     addLog('system', '!song', `${user} → ${song} [${label}]`);
     const tmpl = state.commands.song?.response;
-    if (tmpl) await sendChatMessage(fillTemplate(tmpl, { user, song }));
+    if (tmpl) await sendChatMessage(fillTemplate(tmpl, { user, song, link: webLink(track.url) }));
   } catch (err) { cmdFailed('system', 'song', user, err.message); }
 }
 async function cmdSongRequest(user, query) {
@@ -2626,6 +2686,35 @@ app.get('/api/cider/status', async (req, res) => {
   } catch {
     res.json({ running: false, authorized: false });
   }
+});
+
+// Cider 4.1 can hand out its own token: it asks the user in a popup and this
+// request waits for the answer, up to 100 seconds. The token stays on this side.
+const CIDER_SCOPES = ['playback', 'queue', 'library'];
+
+app.post('/api/cider/connect', async (req, res) => {
+  const fail = error => res.json({ ok: false, error });
+  let r, body;
+  try {
+    r = await fetch(`${CIDER_HOST}/api/v2/auth/request`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app_name: 'Cha0s Stream', scopes: CIDER_SCOPES }),
+      signal: AbortSignal.timeout(110_000),
+    });
+    body = await r.json().catch(() => null);
+  } catch (err) {
+    return fail(err.name === 'TimeoutError' ? connectError(408) : 'Cider is not running on this computer. Open it and try again.');
+  }
+  if (!r.ok) return fail(connectError(r.status, body?.error?.code, r.headers.get('retry-after')));
+  const { token, scopes } = body?.data || {};
+  if (!token) return fail('Cider approved it but sent no token. Try again.');
+  process.env.CIDER_TOKEN = token;
+  persistSettings();
+  addLog('system', 'cider', 'Connected to Cider');
+  checkMediaConnection();
+  if (mediaMode() === 'cider') nowPlayingStartPolling();
+  // The popup lets the user untick things, so say what will not work.
+  res.json({ ok: true, missing: CIDER_SCOPES.filter(s => !(scopes || []).includes(s)) });
 });
 
 app.get('/api/cascade/status', async (req, res) => {
@@ -3913,6 +4002,9 @@ app.get('/settings', (req, res) => {
   for (const key of SETTINGS_KEYS) {
     if (process.env[key] !== undefined) settings[key] = process.env[key];
   }
+  // Write-only: the page needs to know there is a Cider token, never what it is.
+  settings.CIDER_TOKEN_SET = !!settings.CIDER_TOKEN;
+  delete settings.CIDER_TOKEN;
   res.json(settings);
 });
 
@@ -3945,7 +4037,7 @@ app.post('/settings', (req, res) => {
     // Bust the emote cache so the next overlay fetch picks up the new setting
     invalidateEmoteCache();
   }
-  if (updated.includes('MEDIA_CONTROL_MODE')) nowPlayingStartPolling();
+  if (updated.some(k => k === 'MEDIA_CONTROL_MODE' || k === 'CIDER_TOKEN' || k === 'MEDIA_ENABLED')) nowPlayingStartPolling();
   if (updated.some(k => k.startsWith('RELAY_'))) relayClient.reload();
   // Turning the Commands category off changes what this app can run, so the relay
   // has to hear about it. Without this Guard keeps forwarding triggers and gets
