@@ -15,13 +15,13 @@
 .oe-sec { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
 .oe-sec:last-child { border-bottom: none; }
 .oe-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.oe-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 12px; font: var(--calm-type-small); color: var(--text2); }
+.oe-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; font: var(--calm-type-small); color: var(--text2); }
 .oe-main h2.caps { margin: 20px 0 10px; }
 .oe-main .oe-title h2.caps { margin: 0; }
 
 /* The sample scene is a picture of a stream, so it stays dark in both themes. */
 .oe-scene { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--calm-radius-md); background: radial-gradient(130% 45% at 45% 106%, #141c2b 69%, transparent 70%), linear-gradient(135deg, #1e3347, #2d1f40); }
-.oe-scene iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; color-scheme: normal; pointer-events: none; }
+.oe-scene iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; color-scheme: normal; pointer-events: none; }
 .oe-anchor { position: absolute; width: 24px; height: 24px; border: none; background: none; padding: 0; cursor: pointer; border-radius: 50%; }
 .oe-anchor::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.12); }
 .oe-anchor.active::after { background: #B9A9F2; border-color: #fff; }
@@ -53,7 +53,8 @@
 .oe-bg .setting-input { flex: 1; width: auto; min-width: 0; padding-inline: 8px; }
 .oe-bg #oe-bgOpacity { flex: 0 0 58px; }
 .oe-side .css-textarea { margin-top: 0; }
-.oe-side .set-hint, .oe-main .set-hint { margin: 0; }
+.oe-side .set-hint { margin: 0; }
+.oe-main .set-hint { margin: 10px 0 0; }
 
 @media (max-width: 1100px) {
   .oe-head { padding-right: 16px; }

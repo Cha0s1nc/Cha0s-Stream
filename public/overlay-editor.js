@@ -52,7 +52,12 @@ const OE_CHAT_SAMPLES = {
   long:   { user: 'nightowl', color: '#c79bf2', message: 'okay so I have been listening to this whole set from the start and every single transition has been smooth, no notes, please never stop doing these late night streams' },
 };
 
-const oeState = { tab: 'events', alerts: null, chat: null, open: '', sample: 'follow', npBase: null, npSample: 'live' };
+const OE_NP_SAMPLES = {
+  song: { track: 'Tycho — Awake', title: 'Awake', artist: 'Tycho', album: 'Awake', requestedBy: 'nightowl', isPlaying: true, positionMs: 134000, durationMs: 291000 },
+  none: { track: null },
+};
+
+const oeState = { tab: 'events', alerts: null, chat: null, open: '', sample: 'follow', width: 960, npBase: null, npSample: 'live' };
 const oePending = {};   // scope -> changed keys not yet stored
 const oeErrors = {};    // scope -> why the last store failed
 let oeTimer = null;
@@ -161,6 +166,11 @@ function oePost(message) {
   oeEl('oe-frame').contentWindow?.postMessage(message, location.origin);
 }
 
+function oePostNp() {
+  const sample = OE_NP_SAMPLES[oeState.npSample];
+  if (oeState.tab === 'nowplaying' && sample) oePost({ event: 'now_playing', ...sample });
+}
+
 function oeFrameSrc() {
   const src = oeState.tab === 'events' ? '/alerts?preview=1' : oeState.tab === 'chat' ? '/chat?preview=1' : (() => {
     const url = new URL(refreshNowPlayingUrl());
@@ -171,8 +181,14 @@ function oeFrameSrc() {
   if (frame.getAttribute('src') !== src) frame.src = src;
 }
 
+// Close up lays the overlay out in half of a 1080p source: at full size the text
+// is only a few pixels tall here, too small to style by.
 function oeScale() {
-  oeEl('oe-frame').style.transform = `scale(${oeEl('oe-scene').clientWidth / 1920})`;
+  const { style } = oeEl('oe-frame');
+  style.width = `${oeState.width}px`;
+  style.height = `${oeState.width * 9 / 16}px`;
+  style.transform = `scale(${oeEl('oe-scene').clientWidth / oeState.width})`;
+  pick('#tab-editor [data-oewidth]', b => +b.dataset.oewidth === oeState.width);
 }
 
 // --- Rendering ---
@@ -308,6 +324,7 @@ function initOverlayEditor() {
     if (!b) return;
     const d = b.dataset;
     if (d.oetab) oeShowTab(d.oetab);
+    else if (d.oewidth) { oeState.width = +d.oewidth; oeScale(); }
     else if (d.oeanchor) {
       if (oeState.tab === 'events') oeChange('alerts', { position: d.oeanchor });
       else if (oeState.tab === 'chat') oeChange('chat', { position: d.oeanchor });
@@ -333,7 +350,7 @@ function initOverlayEditor() {
       oeState.npSample = d.oenp;
       // Live again means a fresh page, which forgets it was ever given a sample.
       if (d.oenp === 'live') { const f = oeEl('oe-frame'); f.src = f.getAttribute('src'); }
-      else oePost({ event: 'now_playing', track: null });
+      else oePostNp();
       oeRender();
     } else if (d.oeupload) {
       const file = oeEl('sound-upload-trigger-input');
@@ -427,6 +444,7 @@ function initOverlayEditor() {
     oeStatus();
   });
   document.querySelectorAll('[data-openedit]').forEach(b => b.addEventListener('click', () => openOverlayEditor(b.dataset.openedit)));
+  oeEl('oe-frame').addEventListener('load', oePostNp);   // a changed setting reloads the page, sample and all
   new ResizeObserver(oeScale).observe(oeEl('oe-scene'));
 }
 
