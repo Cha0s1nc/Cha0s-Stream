@@ -124,6 +124,8 @@ const PORT = process.env.LISTENER_PORT || 3000;
 // Guard <-> Stream relay client. init() is called near the mod server block once
 // its dependencies exist; every method is a no-op until then / until connected.
 const relayClient = require('./relay-client');
+const { feedSubscriptions, feedEntry, createFeed } = require('./stream-events');
+const { BROADCASTER_SCOPES } = require('./twitch-scopes');
 const OBS_HOST = process.env.OBS_HOST || 'localhost';
 const OBS_PORT = process.env.OBS_PORT || 4455;
 const OBS_PASSWORD = process.env.OBS_PASSWORD;
@@ -1054,6 +1056,20 @@ function resetKeepaliveWatchdog() {
   }, twitchKeepaliveTimeout + 5000);
 }
 
+// --- Events feed ---
+const feed = createFeed();
+let feedHasModerate = false;
+
+function addFeedEvent(subType, event) {
+  // Guest channels also send chat.* notices. The feed is about our own channel.
+  if (event?.broadcaster_user_id &&
+      !isHomeChannel(event.broadcaster_user_id, state.twitch.broadcasterId)) return;
+  const entry = feedEntry(subType, event, { hasModerate: feedHasModerate });
+  if (entry) broadcast({ event: 'stream_event', entry: feed.add(entry) });
+}
+
+app.get('/api/stream-events', (req, res) => res.json({ events: feed.list() }));
+
 function attachTwitchHandlers(socket) {
   socket.on('open', () => { resetKeepaliveWatchdog(); });
 
@@ -1095,34 +1111,19 @@ function attachTwitchHandlers(socket) {
             // Guest channels we also read. Inside the !wasReconnect guard on
             // purpose — Twitch migrates these itself on session_reconnect.
             await resubscribeSavedChannels();
-            // Whisper subscription (needs user:read:whispers scope)
+            // Only the home chat subscription above is fatal. Everything below is
+            // optional: an older token is missing permissions and keeps the rest.
             await subscribeEventSub(twitchSessionId, 'user.whisper.message', {
               user_id: broadcasterId
-            });
-            const srMode = process.env.SONG_REQUEST_MODE || 'chat';
-            const hasRedeemActions = Object.keys(state.redeemActions).length > 0;
-            if (srMode === 'channel_points' || hasRedeemActions) {
-              await subscribeEventSub(twitchSessionId, 'channel.channel_points_custom_reward_redemption.add', {
-                broadcaster_user_id: broadcasterId
-              });
+            }, '1', { fatal: false });
+            await subscribeEventSub(twitchSessionId, 'channel.channel_points_custom_reward_redemption.add', {
+              broadcaster_user_id: broadcasterId
+            }, '1', { fatal: false });
+            feedHasModerate = false;
+            for (const [subType, version, condition] of feedSubscriptions(broadcasterId)) {
+              const sub = await subscribeEventSub(twitchSessionId, subType, condition, version, { fatal: false });
+              if (subType === 'channel.moderate') feedHasModerate = !!sub;
             }
-            // Alert subscriptions — follow (v2), cheer, subscribe, resub, gift subs
-            await subscribeEventSub(twitchSessionId, 'channel.follow', {
-              broadcaster_user_id: broadcasterId,
-              moderator_user_id: broadcasterId
-            }, '2');
-            await subscribeEventSub(twitchSessionId, 'channel.cheer', {
-              broadcaster_user_id: broadcasterId
-            });
-            await subscribeEventSub(twitchSessionId, 'channel.subscribe', {
-              broadcaster_user_id: broadcasterId
-            });
-            await subscribeEventSub(twitchSessionId, 'channel.subscription.message', {
-              broadcaster_user_id: broadcasterId
-            });
-            await subscribeEventSub(twitchSessionId, 'channel.subscription.gift', {
-              broadcaster_user_id: broadcasterId
-            });
           }
         } catch (err) {
           addLog('system', 'twitch', `Subscription setup error: ${err.message}`, false);
@@ -1149,6 +1150,8 @@ function attachTwitchHandlers(socket) {
     if (type === 'notification') {
       const subType = msg.metadata?.subscription_type;
       const event = msg.payload?.event;
+      // Before anything below: alerts wait on their sound, the feed must not.
+      addFeedEvent(subType, event);
       if (subType === 'channel.channel_points_custom_reward_redemption.add') {
         const redeemTitle = event?.reward?.title;
         const user = event?.user_name || 'unknown';
@@ -3899,18 +3902,7 @@ wss.on('connection', (ws, req) => {
 //   4. Server fetches username, auto-saves channel / bot-username, broadcasts via WebSocket
 //   5. Dashboard updates status and saves tokens
 
-const TWITCH_SCOPES = [
-  'user:read:chat',
-  'user:write:chat',
-  'channel:bot',
-  'channel:read:redemptions',
-  'user:read:whispers',
-  'whispers:read',
-  'moderator:read:chat_messages',
-  'moderator:read:followers',
-  'bits:read',
-  'channel:read:subscriptions'
-].join(' ');
+const TWITCH_SCOPES = BROADCASTER_SCOPES.join(' ');
 
 const TWITCH_BOT_SCOPES = 'user:write:chat';
 

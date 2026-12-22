@@ -1181,6 +1181,7 @@
           updateSidebarCounts();
           // Dev mode: show the hidden dev nav item if .debug file is present
           if (data.devMode) { const devNav = document.getElementById('nav-item-dev'); if (devNav) devNav.style.display = ''; }
+          loadStreamEvents();
           // Sender toggle: show bot option if bot credentials are configured
           setPaneBotName(data.botUsername || '');
         } else if (data.event === 'status') {
@@ -1268,8 +1269,8 @@
           updateSpotifyUI(false);
         } else if (data.event === 'chat') {
           routeChatToPanes(data);
-        } else if (data.event === 'alert') {
-          addStreamEvent(data);
+        } else if (data.event === 'stream_event') {
+          addStreamEvent(data.entry);
         } else if (['obs_scene','obs_stream_state','obs_record_state','obs_source'].includes(data.event)) {
           applyObsWsEvent(data);
           // Keep an OBS pane in sync too, if one is open
@@ -1352,26 +1353,7 @@
     // the chat overlay. Only the container handling below is dashboard-specific.
 
     // Chat rendering, routing, per-pane send and the splitter all live in
-    // chat-pane.js. Only the event feed's HTML is still built here.
-
-    // ── Stream panel: Events column ───────────────────────────────────
-    const STREAM_EVENTS_MAX = 40;
-    const ALERT_TYPE_META = {
-      follow:  { icon: '💜', label: 'Follow'   },
-      cheer:   { icon: '⚡', label: 'Cheer'    },
-      sub:     { icon: '⭐', label: 'Sub'      },
-      resub:   { icon: '🔁', label: 'Resub'    },
-      giftsub: { icon: '🎁', label: 'Gift Sub' },
-    };
-
-    function addStreamEvent(data) {
-      const meta = ALERT_TYPE_META[data.type] || { icon: '\u{1F514}', label: data.type };
-      const detail = data.bits ? ` \u00b7 ${data.bits} bits` : data.months ? ` \u00b7 ${data.months} mo` : data.count ? ` \u00b7 \u00d7${data.count}` : '';
-      routeEventToPanes(
-        `<span style="margin-right:5px">${meta.icon}</span>` +
-        `<strong>${escHtml(data.user || 'someone')}</strong> ` +
-        `<span style="color:var(--text3)">${escHtml(meta.label)}${escHtml(detail)}</span>`);
-    }
+    // chat-pane.js, the events feed included.
 
     // Same function as chat-render.js's esc(). Aliased rather than renamed at all
     // 33 call sites, which are mostly OBS scene buttons and have nothing to do
@@ -3664,7 +3646,7 @@
       }
     }
 
-    const DEV_OAUTH_SCOPES = 'user:read:chat user:write:chat channel:bot channel:read:redemptions user:read:whispers whispers:read moderator:read:chat_messages moderator:read:followers bits:read channel:read:subscriptions';
+    const DEV_OAUTH_SCOPES = 'user:read:chat user:write:chat channel:bot channel:read:redemptions user:read:whispers whispers:read moderator:read:followers bits:read channel:read:subscriptions moderator:read:blocked_terms moderator:read:chat_settings moderator:read:unban_requests moderator:read:banned_users moderator:read:chat_messages moderator:read:warnings moderator:read:moderators moderator:read:vips';
 
     async function devTestOAuth() {
       devSetResult('dev-oauth-result', 'Starting server-side OAuth…', null);

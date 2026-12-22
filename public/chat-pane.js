@@ -95,8 +95,58 @@ function channelsInTabs(tabs) {
   return seen;
 }
 
+function spanOfTime(seconds) {
+  const n = Number(seconds) || 0;
+  if (n >= 86400) return `${Math.round(n / 86400)}d`;
+  if (n >= 3600) return `${Math.round(n / 3600)}h`;
+  if (n >= 60) return `${Math.round(n / 60)}m`;
+  return `${n}s`;
+}
+
+const EVENT_LABELS = {
+  follow: 'Follow', cheer: 'Cheer', sub: 'Sub', resub: 'Resub', giftsub: 'Gift', raid: 'Raid', redeem: 'Redeem',
+  ban: 'Ban', timeout: 'Timeout', unban: 'Unban', untimeout: 'Untimeout', delete: 'Delete', clear: 'Clear',
+  removed: 'Removed', warn: 'Warning', mod: 'Mod', unmod: 'Unmod', vip: 'VIP', unvip: 'Unvip',
+};
+
+// Plain words for one feed entry: { label, who, detail }. Not escaped.
+function describeEvent(e) {
+  const by = e.moderator ? ` by ${e.moderator}` : '';
+  const said = text => e.message ? `${text}: ${e.message}` : text;
+  const why = text => e.reason ? `${text}. ${e.reason}` : text;
+  const detail = {
+    follow: () => 'Followed',
+    cheer: () => said(`${e.bits} bits`),
+    sub: () => e.tier,
+    resub: () => said(`${e.months} months, ${e.tier}`),
+    giftsub: () => `Gifted ${e.count} ${e.count === 1 ? 'sub' : 'subs'}, ${e.tier}`,
+    raid: () => `Raided with ${e.viewers}`,
+    redeem: () => said(e.title),
+    ban: () => why(`Banned${by}`),
+    timeout: () => why(`Timed out${e.duration ? ` for ${spanOfTime(e.duration)}` : ''}${by}`),
+    unban: () => `Unbanned${by}`,
+    untimeout: () => `Timeout removed${by}`,
+    delete: () => `Message deleted${by}`,
+    clear: () => `Chat cleared${by}`,
+    removed: () => 'Banned or timed out, messages removed',
+    warn: () => why(`Warned${by}`),
+    mod: () => `Made a moderator${by}`,
+    unmod: () => `Removed as moderator${by}`,
+    vip: () => `Made a VIP${by}`,
+    unvip: () => `Removed as VIP${by}`,
+  }[e.type];
+  return { label: EVENT_LABELS[e.type] || String(e.type || 'Event'), who: e.user || '', detail: detail ? detail() : '' };
+}
+
+function eventRowHtml(entry) {
+  const d = describeEvent(entry);
+  return `<strong>${esc(d.who || d.label)}</strong> ` +
+         `<span style="color:var(--text3)">${esc(d.detail)}</span>`;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    describeEvent, spanOfTime,
     PANE_KINDS, PANE_MIN_PX,
     resizePanes, defaultTabs, normalizeTabs, panesForMessage, channelsInTabs,
   };
@@ -227,6 +277,7 @@ function renderPanes() {
     wrap.appendChild(group);
   });
 
+  eventBoxes().forEach(renderEventBox);
   renderTabStrip();
   refreshTrackButtons();
   // OBS panes reuse the existing dashboard renderer.
@@ -332,16 +383,48 @@ function routeChatToPanes(data) {
   });
 }
 
-function routeEventToPanes(html) {
-  const wrap = document.getElementById('stream-wrap');
-  if (!wrap) return;
-  wrap.querySelectorAll('.stream-col[data-kind="events"] [data-role="messages"]').forEach(box => {
+// ── Events feed ───────────────────────────────────────────────────────────────
+// The server keeps the last 100. Panes redraw from this copy, so a rebuilt or
+// late pane is never blank and a reconnect cannot double anything.
+let paneEvents = [];
+
+function renderEventBox(box) {
+  if (!paneEvents.length) return;
+  box.innerHTML = '';
+  for (const entry of paneEvents) box.appendChild(buildEventRow(entry));
+  box.scrollTop = box.scrollHeight;
+}
+
+function buildEventRow(entry) {
+  const el = document.createElement('div');
+  el.className = 'stream-event';
+  el.innerHTML = eventRowHtml(entry);
+  return el;
+}
+
+function eventBoxes() {
+  return document.querySelectorAll('#stream-wrap .stream-col[data-kind="events"] [data-role="messages"]');
+}
+
+// The one handler for the `stream_event` broadcast, shared by index.html and pane.html.
+function addStreamEvent(entry) {
+  if (!entry?.id || paneEvents.some(e => e.id === entry.id)) return;
+  paneEvents = [...paneEvents, entry].slice(-100);
+  eventBoxes().forEach(box => {
     box.querySelector('.empty-state')?.remove();
-    const el = document.createElement('div');
-    el.className = 'stream-event';
-    el.innerHTML = html;
-    paneAppend(box, el);
+    paneAppend(box, buildEventRow(entry));
   });
+}
+
+async function loadStreamEvents() {
+  try {
+    const { events } = await (await fetch('/api/stream-events')).json();
+    if (!Array.isArray(events)) return;
+    // Anything that arrived while the request was out stays.
+    const ids = new Set(events.map(e => e.id));
+    paneEvents = [...events, ...paneEvents.filter(e => !ids.has(e.id))].sort((a, b) => a.ts - b.ts).slice(-100);
+    eventBoxes().forEach(renderEventBox);
+  } catch { /* the feed fills from live events */ }
 }
 
 // ── 7TV badges ────────────────────────────────────────────────────────────────
@@ -635,6 +718,7 @@ async function initPanes() {
     paneTabs = defaultTabs(paneHome);
   }
   renderPanes();
+  loadStreamEvents();
 }
 
 // Drops every cached channel map and refetches for the panes currently open.
@@ -827,6 +911,7 @@ async function initSinglePane() {
   paneActiveTab = 0;
   document.title = kind === 'chat' ? channel : kind;
   renderPanes();
+  loadStreamEvents();
 }
 
 // Guarded so node:test can require this file for the pure helpers above.

@@ -48,6 +48,7 @@
   .chat-badge-img { width:18px; height:18px; vertical-align:middle; display:inline-block; }
   .chat-source-tag { font-size:9px; color:var(--text3); border:1px solid var(--border); border-radius:3px; padding:0 3px; margin-right:4px; }
   .chat-emote { height:1.4em; vertical-align:middle; }
+  .stream-event { font-size:12px; padding:6px 8px; background:var(--surface); border-radius:6px; border-left:2px solid var(--accent); }
   .pane-new-pill { position:absolute; left:50%; transform:translateX(-50%); bottom:52px; z-index:3; background:var(--accent); color:#fff; font-size:11px; font-weight:600; padding:3px 10px; border-radius:999px; cursor:pointer; }
   .pane-error { font-size:11px; color:var(--red); background:rgba(255,68,68,0.1); border-left:2px solid var(--red); padding:4px 6px; border-radius:4px; }
   .stream-chat-input-wrap { display:flex; gap:6px; padding:6px 8px; border-top:1px solid var(--border); flex-shrink:0; background:var(--surface); align-items:center; }
@@ -95,7 +96,8 @@
     ws.onmessage = e => {
       let d; try { d = JSON.parse(e.data); } catch { return; }
       if (d.event === 'chat') routeChatToPanes(d);
-      else if (d.event === 'init') setPaneBotName(d.botUsername || '');
+      else if (d.event === 'stream_event') addStreamEvent(d.entry);
+      else if (d.event === 'init') { setPaneBotName(d.botUsername || ''); loadStreamEvents(); }
       else if (d.event === 'oauth_bot_token' && d.username) setPaneBotName(d.username);
     };
     ws.onclose = () => setTimeout(connect, 3000);

@@ -841,12 +841,7 @@ ipcMain.handle('get-dev-mode', () => isDevMode());
 
 const BUILTIN_CLIENT_ID   = '3u4lr8zav4saitil8q3fhrydcstta6';
 const OAUTH_CALLBACK_PORT = 3773;
-const TWITCH_SCOPES = [
-  'user:read:chat', 'user:write:chat', 'channel:bot',
-  'channel:read:redemptions', 'user:read:whispers', 'whispers:read',
-  'moderator:read:chat_messages', 'moderator:read:followers',
-  'bits:read', 'channel:read:subscriptions'
-].join(' ');
+const TWITCH_SCOPES = require('../twitch-scopes').BROADCASTER_SCOPES.join(' ');
 const TWITCH_BOT_SCOPES = 'user:write:chat';
 
 function startTwitchOAuth(flowType) {
