@@ -100,6 +100,8 @@ const DEV_MODE = process.env.DEV_MODE === 'true' ||
 
 const { isLocalRequest } = require('./local-only');
 const { overlayForUrl, overlayForSocket, deriveStates: deriveOverlayStates } = require('./overlay-usage');
+const { makeBitrateMeter, sourceKind } = require('./obs-stats');
+const obsBitrate = makeBitrateMeter();
 
 const app = express();
 // Loopback-only, and not reachable from other web pages either: see local-only.js.
@@ -228,6 +230,16 @@ function savePluginStore() {
 // Registry of loaded plugins: id -> { manifest, filePath, enabled }
 const loadedPlugins = new Map();
 
+// Who registered what, so reloading one plugin leaves the others listening.
+let pluginListeners = [];
+function unhookPlugin(id) {
+  for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
+    if (cfg.pluginId === id) delete state.pluginCommands[cmd];
+  }
+  for (const l of pluginListeners) if (l.pluginId === id) pluginEvents.off(l.event, l.handler);
+  pluginListeners = pluginListeners.filter(l => l.pluginId !== id);
+}
+
 function createPluginApi(pluginId) {
   return {
     addCommand(name, config) {
@@ -236,7 +248,10 @@ function createPluginApi(pluginId) {
     removeCommand(name) {
       delete state.pluginCommands[name.toLowerCase()];
     },
-    on(event, handler)  { pluginEvents.on(event, handler); },
+    on(event, handler) {
+      pluginEvents.on(event, handler);
+      pluginListeners.push({ pluginId, event, handler });
+    },
     off(event, handler) { pluginEvents.off(event, handler); },
     sendChat: (text) => sendChatMessage(text),
     get obs() { return obs; },
@@ -262,12 +277,7 @@ function loadPlugin(filePath) {
       console.log(`Plugin ${filePath}: missing required fields (id, name, register)`);
       return null;
     }
-    // Remove old commands from this plugin if reloading
-    for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
-      if (cfg.pluginId === manifest.id) delete state.pluginCommands[cmd];
-    }
-    // Remove old event listeners from this plugin
-    pluginEvents.removeAllListeners();
+    unhookPlugin(manifest.id);
     const enabled = pluginStore[`__enabled_${manifest.id}`] !== false;
     if (enabled) {
       const api = createPluginApi(manifest.id);
@@ -429,7 +439,7 @@ async function refreshOverlaySources() {
       const overlay = overlayForUrl(inputSettings.url, PORT);
       if (!overlay) continue;
       const { videoActive } = await obs.call('GetSourceActive', { sourceName: inputName });
-      found.push({ overlay, active: videoActive });
+      found.push({ name: inputName, overlay, active: videoActive });
     }
     overlayObsSources = found;
   } catch {} // keep the last answer; the next event or poll tries again
@@ -862,6 +872,10 @@ function nowPlayingRequester() {
   return state.queue.find(e => e.id === queuePlayingId)?.user || null;
 }
 
+function proxyArt(url) {
+  return url ? (url.startsWith('/') ? url : `/api/art?u=${encodeURIComponent(url)}`) : null;
+}
+
 /**
  * The now_playing message, built in one place because it is sent from two: the
  * poller on a change, and every newly connected client.
@@ -884,9 +898,7 @@ function nowPlayingPayload(track) {
     requestedBy: nowPlayingRequester(),
     // Proxied so the overlay's canvas can read it - see /api/art. Art that is
     // already ours (Windows' thumbnail, /api/art/os) is a local path, not a URL.
-    art: track?.art
-      ? (track.art.startsWith('/') ? track.art : `/api/art?u=${encodeURIComponent(track.art)}`)
-      : null,
+    art: proxyArt(track?.art),
     durationMs: track?.durationMs ?? null,
     // Sampled at poll time, so an overlay wanting a smooth bar should tick
     // forward locally from here rather than waiting for the next poll.
@@ -1526,6 +1538,20 @@ function featureOn(key) {
   return process.env[key] !== 'false';
 }
 
+async function runPluginCommand(pluginCmd, cmd, permEvent, source, user, args) {
+  if (!pluginCmd.sources || !pluginCmd.sources.includes(source)) return;
+  if (!checkPermission(permEvent, pluginCmd.permission || 'everyone')) {
+    addLog('plugin', `!${cmd}`, `${user} — permission denied`, false);
+    return;
+  }
+  try {
+    await pluginCmd.handler({ user, args, source, event: permEvent });
+    addLog('plugin', `!${cmd}`, `${user} (${source})`);
+  } catch (err) {
+    addLog('plugin', `!${cmd}`, `Error: ${err.message}`, false);
+  }
+}
+
 async function dispatchCommand(permEvent, source, user, text, opts = {}) {
   // Master switch for the whole Commands category. Gated here rather than at each
   // caller because chat, whispers, redemptions, the dashboard socket and the Guard
@@ -1566,6 +1592,10 @@ async function dispatchCommand(permEvent, source, user, text, opts = {}) {
   const cfg = state.commands[cmd];
   const custom = state.customCommands[cmd];
 
+  // Before the "unknown command" return: plugin commands are in neither table.
+  const pluginCmd = state.pluginCommands[cmd];
+  if (!cfg && !custom && pluginCmd) return runPluginCommand(pluginCmd, cmd, permEvent, source, user, args);
+
   if (!cfg && !custom) return;
 
   const activeCfg = cfg || custom;
@@ -1587,22 +1617,6 @@ async function dispatchCommand(permEvent, source, user, text, opts = {}) {
     return;
   }
 
-  // Plugin command
-  const pluginCmd = state.pluginCommands[cmd];
-  if (pluginCmd && !cfg) {
-    if (!pluginCmd.sources || !pluginCmd.sources.includes(source)) return;
-    if (!checkPermission(permEvent, pluginCmd.permission || 'everyone')) {
-      addLog('plugin', `!${cmd}`, `${user} — permission denied`, false);
-      return;
-    }
-    try {
-      await pluginCmd.handler({ user, args, source, event: permEvent });
-      addLog('plugin', `!${cmd}`, `${user} (${source})`);
-    } catch (err) {
-      addLog('plugin', `!${cmd}`, `Error: ${err.message}`, false);
-    }
-    return;
-  }
 
   switch (cmd) {
     case 'song':       await cmdSong(user); break;
@@ -1748,22 +1762,26 @@ async function jellyfinControl(action) {
   await jellyfinRequest(`/Sessions/${session.Id}/Playing/${command}`, 'POST');
 }
 
-async function jellyfinNowPlaying() {
-  const session = await getActiveSession();
-  const item = session?.NowPlayingItem;
-  if (!item) return null;
+function jellyfinArt(item) {
   const base = jellyfinBaseUrl || process.env.JELLYFIN_URL;
   // Jellyfin serves item images without a token, so the overlay can load this
   // directly - no proxy route and no credential in a browser-source URL. The
   // tag busts the cache when the artwork is replaced.
   const artId = item.AlbumId || item.Id;
   const artTag = item.AlbumPrimaryImageTag || item.ImageTags?.Primary;
+  return base && artId ? `${base}/Items/${artId}/Images/Primary?maxHeight=600${artTag ? `&tag=${artTag}` : ''}` : null;
+}
+
+async function jellyfinNowPlaying() {
+  const session = await getActiveSession();
+  const item = session?.NowPlayingItem;
+  if (!item) return null;
   return {
     id:     item.Id || null,
     title:  item.Name || '',
     artist: item.Artists?.[0] || item.AlbumArtist || 'Unknown Artist',
     album:  item.Album || '',
-    art: base && artId ? `${base}/Items/${artId}/Images/Primary?maxHeight=600${artTag ? `&tag=${artTag}` : ''}` : null,
+    art: jellyfinArt(item),
     durationMs: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000) : null,
     positionMs: session.PlayState?.PositionTicks ? Math.round(session.PlayState.PositionTicks / 10000) : null,
     isPlaying: !session.PlayState?.IsPaused,
@@ -1987,6 +2005,8 @@ async function jellyfinSearch(query) {
     name: item.Name || '',
     artist: item.Artists?.[0] || item.AlbumArtist || '',
     album: item.Album || '',
+    durationMs: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000) : null,
+    art: proxyArt(jellyfinArt(item)),
     // Jellyfin has no reliable explicit flag on audio, so nothing to filter on.
     explicit: false,
   };
@@ -2013,6 +2033,8 @@ async function ciderSearch(query) {
     name: a.name || '',
     artist: a.artistName || '',
     album: a.albumName || '',
+    durationMs: a.durationInMillis ?? null,
+    art: proxyArt(ciderArtUrl(a.artwork?.url)),
     explicit: a.contentRating === 'explicit',
   };
 }
@@ -2034,6 +2056,8 @@ async function spotifySearch(query) {
     name: t.name || '',
     artist: t.artists?.map(a => a.name).join(', ') || '',
     album: t.album?.name || '',
+    durationMs: t.duration_ms ?? null,
+    art: proxyArt(t.album?.images?.[0]?.url),
     explicit: !!t.explicit,
   };
 }
@@ -2687,8 +2711,13 @@ app.post('/run', async (req, res) => {
 app.get('/api/queue', (req, res) => res.json({ queue: state.queue, history: state.history, wishlist: state.wishlist }));
 
 app.post('/api/queue/add', async (req, res) => {
-  const { user, query, itemId, itemName, itemArtist, itemAlbum } = req.body;
-  const entry = { id: `req_${Date.now()}`, user: user || 'streamer', query: query || itemName, source: 'manual', resolvedItem: itemId ? { id: itemId, name: itemName, artist: itemArtist, album: itemAlbum } : null, status: 'pending', addedAt: new Date().toISOString() };
+  const { user, query, itemId, itemName, itemArtist, itemAlbum, itemDurationMs, itemArt } = req.body;
+  const extra = {
+    durationMs: Number.isFinite(itemDurationMs) ? itemDurationMs : null,
+    // Only our own proxy path: this lands in an <img> on the dashboard.
+    art: typeof itemArt === 'string' && itemArt.startsWith('/api/art?u=') ? itemArt : null,
+  };
+  const entry = { id: `req_${Date.now()}`, user: user || 'streamer', query: query || itemName, source: 'manual', resolvedItem: itemId ? { id: itemId, name: itemName, artist: itemArtist, album: itemAlbum, ...extra } : null, status: 'pending', addedAt: new Date().toISOString() };
   state.queue.push(entry);
   broadcast({ event: 'queue_add', entry });
   addLog('jellyfin', 'queue', `Manually queued: ${itemArtist} — ${itemName}`);
@@ -2725,7 +2754,8 @@ app.get('/api/jellyfin/search', async (req, res) => {
     const result = await jellyfinRequest(path);
     const items = (result?.Items || []).map(item => ({
       id: item.Id, name: item.Name, artist: item.Artists?.[0] || item.AlbumArtist || '',
-      album: item.Album || '', duration: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000000) : null
+      album: item.Album || '', duration: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000000) : null,
+      art: proxyArt(jellyfinArt(item))
     }));
     res.json({ items });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -3674,9 +3704,13 @@ app.get('/api/obs/sources', async (req, res) => {
     const scene = scenes.find(s => s.sceneName === currentProgramSceneName) || scenes[scenes.length - 1];
     if (!scene) return res.json({ sources: [], scene: null });
     const { sceneItems } = await obs.call('GetSceneItemList', { sceneName: scene.sceneName });
+    const overlayNames = new Set(overlayObsSources.map(s => s.name));
     res.json({
       scene: scene.sceneName,
-      sources: sceneItems.map(i => ({ id: i.sceneItemId, name: i.sourceName, enabled: i.sceneItemEnabled }))
+      sources: sceneItems.map(i => {
+        const overlay = overlayNames.has(i.sourceName);
+        return { id: i.sceneItemId, name: i.sourceName, enabled: i.sceneItemEnabled, kind: overlay ? 'Stream overlay' : sourceKind(i), overlay };
+      })
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -3695,11 +3729,18 @@ app.post('/api/obs/source', async (req, res) => {
 app.get('/api/obs/status', async (req, res) => {
   if (!state.obs.connected) return res.status(503).json({ error: 'OBS not connected' });
   try {
-    const [streamStatus, recordStatus] = await Promise.all([
+    const [streamStatus, recordStatus, stats] = await Promise.all([
       obs.call('GetStreamStatus'),
       obs.call('GetRecordStatus'),
+      obs.call('GetStats').catch(() => null), // nice to have; the rest must still come back
     ]);
     res.json({
+      fps: stats?.activeFps ?? null,
+      cpu: stats?.cpuUsage ?? null,
+      // Frames the stream output dropped, which is what OBS's own status bar calls dropped.
+      droppedPercent: streamStatus.outputActive && streamStatus.outputTotalFrames
+        ? streamStatus.outputSkippedFrames / streamStatus.outputTotalFrames * 100 : null,
+      bitrateKbps: obsBitrate(streamStatus, Date.now()),
       streaming: streamStatus.outputActive,
       streamTime: streamStatus.outputTimecode,
       recording: recordStatus.outputActive,
@@ -3789,7 +3830,8 @@ app.get('/api/plugins', (req, res) => {
     author:      manifest.author   || '',
     panel:       manifest.panel    || null,
     enabled,
-    file:        require('path').basename(filePath)
+    file:        require('path').basename(filePath),
+    commands:    Object.keys(state.pluginCommands).filter(c => state.pluginCommands[c].pluginId === manifest.id)
   }));
   res.json({ plugins });
 });
@@ -3800,11 +3842,7 @@ app.post('/api/plugins/:id/toggle', (req, res) => {
   entry.enabled = !entry.enabled;
   pluginStore[`__enabled_${req.params.id}`] = entry.enabled;
   savePluginStore();
-  // Remove commands registered by this plugin then reload
-  for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
-    if (cfg.pluginId === req.params.id) delete state.pluginCommands[cmd];
-  }
-  pluginEvents.removeAllListeners();
+  unhookPlugin(req.params.id);
   loadPlugin(entry.filePath);
   broadcast({ event: 'plugins_update' });
   res.json({ ok: true, enabled: entry.enabled });
@@ -3831,18 +3869,11 @@ app.delete('/api/plugins/:id', (req, res) => {
   const entry = loadedPlugins.get(req.params.id);
   if (!entry) return res.status(404).json({ error: 'Plugin not found' });
   try { fs.unlinkSync(entry.filePath); } catch {}
-  for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
-    if (cfg.pluginId === req.params.id) delete state.pluginCommands[cmd];
-  }
+  unhookPlugin(req.params.id);
   loadedPlugins.delete(req.params.id);
   delete pluginStore[req.params.id];
   delete pluginStore[`__enabled_${req.params.id}`];
   savePluginStore();
-  pluginEvents.removeAllListeners();
-  // Re-register remaining enabled plugins' events
-  for (const { manifest, filePath, enabled } of loadedPlugins.values()) {
-    if (enabled) { try { const m = require(filePath); m.register(createPluginApi(manifest.id)); } catch {} }
-  }
   broadcast({ event: 'plugins_update' });
   addLog('plugin', 'unload', `Removed: ${entry.manifest.name}`);
   res.json({ ok: true });

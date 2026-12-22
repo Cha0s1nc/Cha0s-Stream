@@ -193,7 +193,7 @@ function onMessage(msg) {
       handleQueueSkip(msg);
       break;
     case 'queue.list':
-      result(msg.id, { ok: true, queue: deps.state.queue, wishlist: deps.state.wishlist });
+      result(msg.id, { ok: true, queue: deps.state.queue.map(withoutArt), wishlist: deps.state.wishlist.map(withoutArt) });
       break;
     case 'queue.watch':
       // Send one snapshot immediately when a watcher arrives so they get current
@@ -298,7 +298,7 @@ function commandsChanged() {
 // only crosses the relay while someone actually has it open.
 function pushSnapshot() {
   if (ws && connected && watching) {
-    send(ws, { type: 'queue.snapshot', queue: deps.state.queue, wishlist: deps.state.wishlist });
+    send(ws, { type: 'queue.snapshot', queue: deps.state.queue.map(withoutArt), wishlist: deps.state.wishlist.map(withoutArt) });
   }
 }
 
@@ -321,6 +321,13 @@ function status() {
 
 function broadcastStatus() {
   try { deps.broadcast({ event: 'relay_status', ...status() }); } catch {}
+}
+
+// Cover art links carry the address of the user's own Jellyfin server.
+function withoutArt(entry) {
+  if (!entry.resolvedItem?.art) return entry;
+  const { art, ...resolvedItem } = entry.resolvedItem;
+  return { ...entry, resolvedItem };
 }
 
 module.exports = {
