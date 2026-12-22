@@ -582,17 +582,27 @@
     .source-check-row:hover { background: var(--surface2); }
     .source-check-row input[type=checkbox] { accent-color: var(--accent); width: 13px; height: 13px; cursor: pointer; flex-shrink: 0; }
     .source-check-row label { font-size: 12px; color: var(--text2); cursor: pointer; }
-    .plugin-card { border-bottom: 1px solid var(--border); padding: 14px 16px; }
-    .plugin-card:last-child { border-bottom: none; }
-    .plugin-header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
-    .plugin-name { font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--text); }
-    .plugin-version { font-size: 11px; color: var(--text3); background: var(--surface2); padding: 1px 6px; border-radius: 4px; }
-    .plugin-author { font-size: 11px; color: var(--text3); }
-    .plugin-desc { font-size: 12px; color: var(--text2); margin-bottom: 8px; }
-    .plugin-actions { display: flex; gap: 8px; align-items: center; }
-    .plugin-panel { margin-top: 12px; padding: 12px; background: var(--surface2); border-radius: 8px; border: 1px solid var(--border); font-size: 13px; }
-    .btn-danger-sm { font-size: 11px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--red-edge); color: var(--red); background: transparent; cursor: pointer; }
-    .btn-danger-sm:hover { background: var(--red-tint); }
+    .plugin-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; margin: 0 32px 32px; }
+    .plugin-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px 13px 20px; border: 1px dashed var(--border-strong); border-radius: var(--calm-radius-lg); background: var(--surface); color: var(--text2); flex-shrink: 0; }
+    #tab-plugins.dragging .plugin-drop { border-color: var(--accent); background: var(--accent-glow); color: var(--text); }
+    .plugin-drop svg { width: 18px; height: 18px; fill: var(--text3); flex-shrink: 0; }
+    .plugin-drop span { flex: 1; min-width: 200px; }
+    .plugin-title .tag { text-transform: none; letter-spacing: 0; }
+    .plugin-error { margin: 0; color: var(--red); font: var(--calm-type-regular); }
+    #plugin-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 16px; }
+    #plugin-list > .empty-state { grid-column: 1 / -1; padding: 40px 0; }
+    .plugin-card { flex-shrink: 0; gap: 12px; padding: 18px 20px; align-items: flex-start; overflow: visible; }
+    .plugin-header { display: flex; align-items: center; gap: 12px; align-self: stretch; }
+    .plugin-title { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; overflow-wrap: anywhere; }
+    .plugin-name { font: var(--calm-type-strong); }
+    .plugin-author, .plugin-state, .plugin-none { font: var(--calm-type-small); color: var(--text3); }
+    .plugin-card.off .plugin-name { color: var(--text3); }
+    .plugin-desc { color: var(--text2); overflow-wrap: anywhere; }
+    .plugin-commands { display: flex; flex-wrap: wrap; gap: 8px; }
+    .plugin-commands .tag { text-transform: none; letter-spacing: 0; color: var(--text); }
+    .plugin-panel { align-self: stretch; padding: 16px; background: var(--surface2); border-radius: var(--calm-radius-md); overflow: auto; }
+    .plugin-card.off .plugin-panel { color: var(--text3); }
+    @media (max-width: 1000px) { .plugin-page { margin: 0 16px 16px; } }
     .settings-group-subtitle { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; padding: 10px 14px 6px; border-top: 1px solid var(--border); background: var(--surface2); }
     .alert-type-row { display: grid; grid-template-columns: 110px 36px 36px 1fr 150px; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--border); }
     .alert-type-row:last-child { border-bottom: none; }
@@ -931,11 +941,15 @@
       </div>
       <div class="panel-view" id="tab-plugins">
         <h1 class="page-title">Plugins</h1>
-        <div class="settings-view">
-          <div class="settings-group">
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);"><span style="font-size:13px;color:var(--text2);">Drop a <code style="background:var(--surface2);padding:2px 6px;border-radius:4px;font-size:12px;">.js</code> plugin file to install it.</span><label class="btn-secondary" style="cursor:pointer;padding:6px 14px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-weight:600;">＋ Import Plugin<input type="file" id="plugin-file-input" accept=".js" style="display:none;" onchange="importPlugin(this)"></label></div>
-            <div id="plugin-list" style="padding:8px 0;"><div style="padding:24px;text-align:center;color:var(--text3);font-size:13px;">No plugins installed.</div></div>
+        <div class="plugin-page">
+          <div class="plugin-drop">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z"/></svg>
+            <span>Drop a .js plugin file anywhere on this page to install it.</span>
+            <button class="btn btn-primary" onclick="document.getElementById('plugin-file-input').click()">Import plugin</button>
+            <input type="file" id="plugin-file-input" accept=".js" hidden onchange="importPlugin(this)">
           </div>
+          <p class="plugin-error" id="plugin-error" role="alert" hidden></p>
+          <div id="plugin-list"><div class="empty-state">No plugins installed.</div></div>
         </div>
       </div>
       <div class="panel-view" id="tab-settings">
@@ -1298,7 +1312,7 @@
           loadTriggers();
           loadObsPanel();
           loadRequestSettings();
-          if (data.plugins) { renderPlugins(data.plugins); }
+          loadPlugins();   // init's own list has no commands
           // Apply modes from server
           if (data.mediaMode) setMediaModeUI(data.mediaMode);
           if (data.srMode) setSrModeUI(data.srMode);
@@ -2653,85 +2667,121 @@
     }
 
     // --- Plugin system ---
-    let pluginsData = [];
-
     function renderPlugins(plugins) {
-      pluginsData = plugins;
       const el = document.getElementById('plugin-list');
       if (!el) return;
       if (!plugins.length) {
-        el.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text3);font-size:13px;">No plugins installed.</div>';
+        el.innerHTML = '<div class="empty-state">No plugins installed.</div>';
         return;
       }
+      // A reload replaces the cards, so put keyboard focus back where it was.
+      const focused = el.contains(document.activeElement)
+        ? [document.activeElement.closest('.plugin-card')?.id, document.activeElement.type] : null;
+      // p.panel is the plugin's own HTML and is meant to be raw; nothing else is.
       el.innerHTML = plugins.map(p => `
-        <div class="plugin-card" id="plugin-card-${p.id}">
+        <section class="card plugin-card ${p.enabled ? '' : 'off'}" id="plugin-card-${escHtml(p.id)}">
           <div class="plugin-header">
-            <span class="plugin-name">${p.name}</span>
-            <span class="plugin-version">v${p.version}</span>
-            ${p.author ? `<span class="plugin-author">by ${p.author}</span>` : ''}
-          </div>
-          ${p.description ? `<div class="plugin-desc">${p.description}</div>` : ''}
-          <div class="plugin-actions">
-            <div style="display:flex;align-items:center;gap:6px;">
-              <label class="toggle" title="${p.enabled ? 'Enabled' : 'Disabled'}">
-                <input type="checkbox" ${p.enabled ? 'checked' : ''}
-                  onchange="togglePlugin('${p.id}', this.checked)">
-                <span class="toggle-track"></span>
-              </label>
-              <span id="plugin-status-${p.id}" style="font-size:12px;color:var(--text2);">${p.enabled ? 'Enabled' : 'Disabled'}</span>
+            <div class="plugin-title">
+              <h2 class="plugin-name">${escHtml(p.name)}</h2>
+              <span class="tag">v${escHtml(p.version)}</span>
+              ${p.author ? `<span class="plugin-author">by ${escHtml(p.author)}</span>` : ''}
             </div>
-            <button class="btn-danger-sm" onclick="deletePlugin('${p.id}', '${p.name}')">Remove</button>
+            <span class="plugin-state" aria-hidden="true">${p.enabled ? 'On' : 'Off'}</span>
+            <label class="toggle"><input type="checkbox" role="switch" aria-label="${escHtml(p.name)}" ${p.enabled ? 'checked' : ''}><span class="toggle-track"></span></label>
           </div>
-          ${p.panel ? `<div class="plugin-panel" id="plugin-panel-${p.id}">${p.panel}</div>` : ''}
-        </div>
+          ${p.description ? `<p class="plugin-desc">${escHtml(p.description)}</p>` : ''}
+          ${!p.enabled ? '' : p.commands?.length
+            ? `<div class="plugin-commands">${p.commands.map(c => `<span class="tag">!${escHtml(c.replace(/^!/, ''))}</span>`).join('')}</div>`
+            : '<span class="plugin-none">No commands</span>'}
+          ${!p.enabled ? '<div class="plugin-panel">Turned off. Its panel shows up again when you turn it on.</div>'
+            : p.panel ? `<div class="plugin-panel" id="plugin-panel-${escHtml(p.id)}">${p.panel}</div>` : ''}
+          <button type="button" class="btn btn-secondary btn-sm">Remove</button>
+        </section>
       `).join('');
-      plugins.forEach(p => {
-        if (!p.panel) return;
-        const container = document.getElementById(`plugin-panel-${p.id}`);
-        if (!container) return;
-        container.querySelectorAll('script').forEach(s => {
+      plugins.forEach((p, i) => {
+        const card = el.children[i];
+        card.querySelector('.plugin-header input').addEventListener('change', () => togglePlugin(p.id));
+        card.querySelector(':scope > button').addEventListener('click', () => deletePlugin(p.id, p.name));
+        if (!p.panel || !p.enabled) return;
+        card.querySelectorAll('.plugin-panel script').forEach(s => {
           try { new Function(s.textContent)(); } catch(e) { console.warn('Plugin panel script error:', e); }
           s.remove();
         });
       });
+      if (focused) {
+        const [id, type] = focused;
+        document.getElementById(id)?.querySelector(type === 'checkbox' ? 'input[role=switch]' : ':scope > button')?.focus();
+      }
     }
 
     async function loadPlugins() {
       try {
         const r = await fetch('/api/plugins');
-        const data = await r.json();
-        renderPlugins(data.plugins || []);
-      } catch {}
+        if (!r.ok) throw new Error();
+        renderPlugins((await r.json()).plugins || []);
+      } catch { showPluginError('Could not load plugins.'); }
     }
 
-    async function togglePlugin(id, enabled) {
-      await fetch(`/api/plugins/${id}/toggle`, { method: 'POST' });
-      const statusEl = document.getElementById(`plugin-status-${id}`);
-      if (statusEl) statusEl.textContent = enabled ? 'Enabled' : 'Disabled';
+    let pluginErrorTimer = null;
+    function showPluginError(msg) {
+      const el = document.getElementById('plugin-error');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(pluginErrorTimer);
+      pluginErrorTimer = setTimeout(() => { el.hidden = true; }, 6000);
+    }
+
+    async function pluginWrite(path, failed, init) {
+      try {
+        const r = await fetch(path, init);
+        if (r.ok) return true;
+        showPluginError(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
+      } catch { showPluginError(`${failed}. Cha0s Stream is not answering.`); }
+      return false;
+    }
+
+    async function togglePlugin(id) {
+      await pluginWrite(`/api/plugins/${encodeURIComponent(id)}/toggle`, 'Could not switch that plugin', { method: 'POST' });
+      await loadPlugins();   // shows what the server ended up with, either way
     }
 
     async function deletePlugin(id, name) {
       if (!confirm(`Remove plugin "${name}"?`)) return;
-      await fetch(`/api/plugins/${id}`, { method: 'DELETE' });
-      await loadPlugins();
+      if (await pluginWrite(`/api/plugins/${encodeURIComponent(id)}`, 'Could not remove that plugin', { method: 'DELETE' })) await loadPlugins();
+    }
+
+    async function installPlugin(file) {
+      if (!file.name.endsWith('.js')) { showPluginError(`${file.name} is not a .js file.`); return; }
+      const content = await file.text();
+      const ok = await pluginWrite('/api/plugins/upload', `Could not install ${file.name}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: file.name, content })
+      });
+      if (ok) await loadPlugins();
     }
 
     async function importPlugin(input) {
       const file = input.files[0];
-      if (!file) return;
-      const content = await file.text();
-      try {
-        const r = await fetch('/api/plugins/upload', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filename: file.name, content })
-        });
-        const data = await r.json();
-        if (!r.ok) { alert(data.error || 'Failed to load plugin'); return; }
-        await loadPlugins();
-      } catch (err) { alert('Import failed: ' + err.message); }
+      if (file) await installPlugin(file);
       input.value = '';
     }
+
+    const pluginPage = document.getElementById('tab-plugins');
+    for (const type of ['dragenter', 'dragover']) pluginPage.addEventListener(type, e => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      pluginPage.classList.add('dragging');
+    });
+    pluginPage.addEventListener('dragleave', e => {
+      if (!pluginPage.contains(e.relatedTarget)) pluginPage.classList.remove('dragging');
+    });
+    pluginPage.addEventListener('drop', async e => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      pluginPage.classList.remove('dragging');
+      for (const file of [...e.dataTransfer.files]) await installPlugin(file);
+    });
 
     function dispatchPluginData(pluginId, data) {
       window.dispatchEvent(new CustomEvent('plugin_data', { detail: { pluginId, data } }));

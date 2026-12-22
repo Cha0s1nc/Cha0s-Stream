@@ -3683,7 +3683,8 @@ app.get('/api/plugins', (req, res) => {
     author:      manifest.author   || '',
     panel:       manifest.panel    || null,
     enabled,
-    file:        require('path').basename(filePath)
+    file:        require('path').basename(filePath),
+    commands:    Object.keys(state.pluginCommands).filter(c => state.pluginCommands[c].pluginId === manifest.id)
   }));
   res.json({ plugins });
 });
