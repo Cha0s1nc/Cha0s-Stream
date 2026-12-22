@@ -129,7 +129,7 @@ const relayClient = require('./relay-client');
 const { feedSubscriptions, feedEntry, createFeed, REMOVAL_TYPES, removalFor } = require('./stream-events');
 const { withoutRemoved } = require('./public/chat-removal');
 const { MOD_TYPES, OWN_TYPES, holdFor, createHolds, answerHold } = require('./holds');
-const { handleCompose, runCommand, commandList, buttonProblem, prepareButton } = require('./twitch-commands');
+const { handleCompose, isCommandText, runCommand, commandList, buttonProblem, prepareButton } = require('./twitch-commands');
 const { modButtonConfig, MOD_BUTTONS_MAX } = require('./public/chat-mod');
 const { createTwitchAccount } = require('./twitch-account');
 const { BROADCASTER_SCOPES } = require('./twitch-scopes');
@@ -4034,7 +4034,8 @@ wss.on('connection', (ws, req) => {
           // Deliberately no channel argument. This socket has no auth, so letting
           // it name a channel would let anything on the network post as us in
           // any room. The dashboard sends through /api/chat/send instead.
-          if (msg.text) await sendChatMessage(msg.text, msg.sender || 'auto');
+          // Commands do not run from this socket, and must not go out as chat either.
+          if (msg.text && !isCommandText(msg.text)) await sendChatMessage(msg.text, msg.sender || 'auto');
           break;
         case 'command': {
           // Execute any built-in or custom command as broadcaster, bypassing chat
