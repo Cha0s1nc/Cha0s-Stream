@@ -1,0 +1,121 @@
+/* Cha0s Calm tokens for code-first apps. Source of truth: the Penpot file "Cha0s Calm Design" (see README.md).
+   Copy this file into an app, then point the app's own variables at these.
+   Mode: dark by default, light under [data-theme="light"].
+   App accent: Cascade's by default, another app's under [data-app="stream" | "guard" | "control"]. */
+
+:root {
+  /* Neutrals (dark) */
+  --calm-root: #0C1116;
+  --calm-panel: #121920;
+  --calm-surface: #19222B;
+  --calm-surface2: #222D38;
+  --calm-line: rgba(255, 255, 255, 0.07);
+  --calm-track: rgba(255, 255, 255, 0.14);
+  --calm-hover: rgba(255, 255, 255, 0.10);
+  --calm-glass: rgba(25, 34, 43, 0.92);
+  --calm-glass-fill: rgba(34, 45, 56, 0.55);
+  --calm-glass-fill-hot: rgba(34, 45, 56, 0.75);
+  --calm-glass-edge: rgba(255, 255, 255, 0.12);
+  --calm-text: #E8EEF3;
+  --calm-text2: #A6B3C0;
+  --calm-text3: #8B98A6;
+  --calm-ink: #08131D;
+  --calm-like: #F0839A;
+
+  /* Status (dark) */
+  --calm-success: #8CD69C;
+  --calm-warning: #EDCB6E;
+  --calm-error: #FF6A5F;
+  --calm-info: var(--calm-cascade-accent);
+
+  /* App accent families (dark) */
+  --calm-cascade-accent: #9CC3E4; --calm-cascade-deep: #34628C; --calm-cascade-foam: #DCEBF5; --calm-cascade-rgb: 156, 195, 228;
+  --calm-stream-accent: #B9A9F2;  --calm-stream-deep: #5342A6;  --calm-stream-foam: #E3DDFA;  --calm-stream-rgb: 185, 169, 242;
+  --calm-guard-accent: #86D3C3;   --calm-guard-deep: #1C655C;   --calm-guard-foam: #CFEDE7;   --calm-guard-rgb: 134, 211, 195;
+  --calm-control-accent: #F1AE84; --calm-control-deep: #91441A; --calm-control-foam: #F9DFCE; --calm-control-rgb: 241, 174, 132;
+
+  /* Page wash (Cascade's blue at the top of a page) */
+  --calm-wash: linear-gradient(180deg, rgba(43, 108, 176, 0.38) 0%, rgba(43, 108, 176, 0) 38%);
+
+  /* Type: Hanken Grotesk for display, Inter for body. Ship the font files with the app. */
+  --calm-font-display: 'Hanken Grotesk', system-ui, sans-serif;
+  --calm-font-body: 'Inter', system-ui, sans-serif;
+  /* size/weight/line-height */
+  --calm-type-hero: 500 44px/1.05 var(--calm-font-display);
+  --calm-type-title: 500 30px/1.1 var(--calm-font-display);
+  --calm-type-section: 500 21px/1.2 var(--calm-font-display);
+  --calm-type-voice: italic 400 17px/1.3 var(--calm-font-display);
+  --calm-type-brand: 600 17px/1.2 var(--calm-font-display);
+  --calm-type-strong: 600 14px/1.3 var(--calm-font-body);
+  --calm-type-row: 500 13px/1.3 var(--calm-font-body);
+  --calm-type-regular: 400 13px/1.35 var(--calm-font-body);
+  --calm-type-small: 400 12px/1.3 var(--calm-font-body);
+  --calm-type-caps: 600 11px/1.2 var(--calm-font-body); /* uppercase, letter-spacing 0.88px */
+
+  /* Shape and space */
+  --calm-radius-xs: 6px; --calm-radius-sm: 8px; --calm-radius-md: 10px; --calm-radius-lg: 12px;
+  --calm-radius-xl: 14px; --calm-radius-xxl: 28px; --calm-radius-pill: 999px;
+  --calm-space-1: 4px; --calm-space-2: 8px; --calm-space-3: 12px; --calm-space-4: 16px; --calm-space-6: 24px; --calm-space-8: 32px;
+
+  /* Motion (Flutter's Motion class); honor prefers-reduced-motion */
+  --calm-dur-fast: 120ms; --calm-dur-base: 200ms; --calm-dur-slow: 320ms; --calm-dur-long: 450ms;
+  --calm-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Shadows are not themed yet in Penpot; these are the dark values */
+  --calm-shadow-play: 0 4px 12px rgba(0, 0, 0, 0.25);
+  --calm-shadow-glass: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+[data-theme="light"] {
+  --calm-root: #F1F3F5;
+  --calm-panel: #FFFFFF;
+  --calm-surface: #FFFFFF;
+  --calm-surface2: #E5E9ED;
+  --calm-line: rgba(0, 0, 0, 0.09);
+  --calm-track: rgba(0, 0, 0, 0.14);
+  --calm-hover: rgba(0, 0, 0, 0.10);
+  --calm-glass: rgba(255, 255, 255, 0.92);
+  --calm-glass-fill: rgba(229, 233, 237, 0.55);
+  --calm-glass-fill-hot: rgba(229, 233, 237, 0.75);
+  --calm-glass-edge: rgba(0, 0, 0, 0.10);
+  --calm-text: #1B2126;
+  --calm-text2: #46505A;
+  --calm-text3: #5D6873;
+  --calm-ink: #FFFFFF;
+  --calm-like: #B3305B;
+
+  --calm-success: #2B7A3F;
+  --calm-warning: #7F5C00;
+  --calm-error: #C4122F;
+
+  --calm-cascade-accent: #3B6B94; --calm-cascade-deep: #2A5274; --calm-cascade-foam: #366A98; --calm-cascade-rgb: 59, 107, 148;
+  --calm-stream-accent: #5A48B4;  --calm-stream-deep: #413482;  --calm-stream-foam: #5342A6;  --calm-stream-rgb: 90, 72, 180;
+  --calm-guard-accent: #1E6E64;   --calm-guard-deep: #164F48;   --calm-guard-foam: #1C655C;   --calm-guard-rgb: 30, 110, 100;
+  --calm-control-accent: #9E4A1C; --calm-control-deep: #723514; --calm-control-foam: #91441A; --calm-control-rgb: 158, 74, 28;
+
+  --calm-wash: linear-gradient(180deg, rgba(43, 108, 176, 0.18) 0%, rgba(43, 108, 176, 0) 38%);
+}
+
+/* The accent the app uses. Never use it to mean a status; use --calm-success and friends. */
+:root, [data-app="cascade"] {
+  --calm-accent: var(--calm-cascade-accent); --calm-accent-deep: var(--calm-cascade-deep);
+  --calm-foam: var(--calm-cascade-foam); --calm-accent-rgb: var(--calm-cascade-rgb);
+}
+[data-app="stream"] {
+  --calm-accent: var(--calm-stream-accent); --calm-accent-deep: var(--calm-stream-deep);
+  --calm-foam: var(--calm-stream-foam); --calm-accent-rgb: var(--calm-stream-rgb);
+}
+[data-app="guard"] {
+  --calm-accent: var(--calm-guard-accent); --calm-accent-deep: var(--calm-guard-deep);
+  --calm-foam: var(--calm-guard-foam); --calm-accent-rgb: var(--calm-guard-rgb);
+}
+[data-app="control"] {
+  --calm-accent: var(--calm-control-accent); --calm-accent-deep: var(--calm-control-deep);
+  --calm-foam: var(--calm-control-foam); --calm-accent-rgb: var(--calm-control-rgb);
+}
+/* Tint and glass follow whichever accent is active */
+:root, [data-app] {
+  --calm-accent-tint: rgba(var(--calm-accent-rgb), 0.12);
+  --calm-glass-accent: rgba(var(--calm-accent-rgb), 0.72);
+  --calm-glass-accent-hot: rgba(var(--calm-accent-rgb), 0.85);
+}

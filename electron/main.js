@@ -180,7 +180,7 @@ function openUpdaterWindow(updateInfo) {
     minWidth: 480,
     minHeight: 500,
     title: 'Update Available',
-    backgroundColor: '#111113',
+    backgroundColor: '#0C1116', // Calm root
     autoHideMenuBar: true,
     resizable: true,
     parent: mainWindow || undefined,
@@ -634,11 +634,11 @@ function startListener(config) {
 // Overlay height must match it or the OS-drawn buttons sit off-centre.
 const TITLEBAR_HEIGHT = 38;
 
-// Matches --surface/--text from index.html's :root and its light theme block.
+// Matches --bg/--text from index.html's :root and its light theme block.
 function titleBarOverlayColors(mode) {
   return mode === 'light'
-    ? { color: '#ffffff', symbolColor: '#1c1c1e' }
-    : { color: '#1c1c1e', symbolColor: '#f5f5f7' };
+    ? { color: '#F1F3F5', symbolColor: '#1B2126' }
+    : { color: '#0C1116', symbolColor: '#E8EEF3' }; // Calm root and text, matching the header
 }
 
 /** titleBarOverlay options for win32/linux, or nothing at all if building them
@@ -744,7 +744,7 @@ function createWindow() {
     minWidth: 800,
     minHeight: 500,
     title: 'Cha0s Stream',
-    backgroundColor: '#111113',
+    backgroundColor: '#0C1116', // Calm root
     autoHideMenuBar: true,
     webPreferences: {
       nodeIntegration: false,
