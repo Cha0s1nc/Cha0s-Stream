@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { webLink, catalogId, queueBehindWaiting, watchCider, seeked } = require('../cider');
+const { webLink, catalogId, queueBehindWaiting, watchCider, seeked, connectError } = require('../cider');
 const { trackMatchesEntry } = require('../queue-lifecycle');
 
 test('only http(s) links are kept', () => {
@@ -108,4 +108,14 @@ test('a seek is noticed, ordinary playback is not', () => {
   assert.equal(seeked(t, 0, undefined, 0), false);
   assert.equal(seeked({ positionMs: null, durationMs: 1000 }, 0, 1, 0), true);
   assert.equal(seeked({ positionMs: null, durationMs: 1000 }, 0, NaN, 0), false);
+});
+
+test('every way Connect can be refused gets a plain message', () => {
+  assert.match(connectError(403, 'AUTH_REQUEST_DENIED'), /said no/);
+  assert.match(connectError(403, 'UNAUTHORIZED_APP_TOKEN'), /too old/);
+  assert.match(connectError(404), /too old/);
+  assert.match(connectError(408), /in time/);
+  assert.match(connectError(409), /already/);
+  assert.match(connectError(429, 'AUTH_REQUEST_COOLDOWN', '5'), /in 5 seconds/);
+  assert.match(connectError(429, 'AUTH_REQUEST_BANNED', '900'), /in 15 minutes/);
 });

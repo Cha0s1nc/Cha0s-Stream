@@ -111,4 +111,17 @@ function seeked(track, sampledAt, seconds, now = Date.now()) {
   return Math.abs(seconds * 1000 - expected) > 3000;
 }
 
-module.exports = { webLink, catalogId, queueBehindWaiting, watchCider, seeked };
+/** Plain words for a refused POST /api/v2/auth/request. */
+function connectError(status, code, retryAfter) {
+  const secs = Number(retryAfter);
+  const wait = secs > 90 ? `in ${Math.ceil(secs / 60)} minutes` : secs > 0 ? `in ${secs} seconds` : 'in a moment';
+  // A Cider without this endpoint can answer 403 too, so denied needs its code.
+  if (status === 403 && code === 'AUTH_REQUEST_DENIED') return 'Cider said no. Press Connect to ask again.';
+  if (status === 408) return 'Nobody answered in Cider in time. Press Connect to ask again.';
+  if (status === 409) return 'Cider already has a request open. Answer that one first.';
+  if (status === 429) return `Cider is not taking new requests yet. Try again ${wait}.`;
+  if ([401, 403, 404, 405].includes(status)) return 'This version of Cider is too old for Connect. Paste a token below instead.';
+  return `Cider returned ${status}.`;
+}
+
+module.exports = { webLink, catalogId, queueBehindWaiting, watchCider, seeked, connectError };

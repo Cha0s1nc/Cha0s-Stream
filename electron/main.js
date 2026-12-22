@@ -992,7 +992,11 @@ ipcMain.handle('twitch-auth-start', async (event, { flowType = 'broadcaster' } =
 
 // ── IPC — settings ─────────────────────────────────────────────────────────────
 
-ipcMain.handle('get-settings', () => getConfig());
+// The Cider token is write-only to the page: it learns that there is one, not what it is.
+ipcMain.handle('get-settings', () => {
+  const { CIDER_TOKEN, ...settings } = getConfig();
+  return { ...settings, CIDER_TOKEN_SET: !!CIDER_TOKEN };
+});
 
 ipcMain.handle('wipe-settings', () => {
   store.clear();

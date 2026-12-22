@@ -141,7 +141,7 @@ const OBS_PASSWORD = process.env.OBS_PASSWORD;
 // permission: one of PERMISSION_LEVELS, lowest to highest
 const PERMISSION_LEVELS = ['everyone', 'subscriber', 'vip', 'moderator', 'lead_moderator', 'broadcaster'];
 // sources: any combination of 'chat' | 'whisper' | 'redemption_input'
-// response: chat reply template — supports {user}, {song}, {link}, {result}, {query}. Empty = no reply.
+// response: chat reply template, supports {user}, {song}, {link}, {result}, {query}. Empty = no reply.
 const DEFAULT_COMMANDS = {
   song:      { enabled: true,  permission: 'everyone',    sources: ['chat','whisper'],                    response: 'Now playing: {song} {link}',                   description: "Show what's currently playing" },
   sr:        { enabled: true,  permission: 'everyone',    sources: ['chat','whisper','redemption_input'], response: '@{user} — {result}',                           description: 'Request a song (!sr <query>)' },
@@ -883,7 +883,7 @@ const { isHomeChannel, normalizeLogin } = require('./chat-channels');
 const { createGuestChannels } = require('./guest-channels');
 const { createIrcReader } = require('./irc-guest');
 const { parseIrcMessage, parseIrcModeration } = require('./irc-parse');
-const { webLink, catalogId, queueBehindWaiting, watchCider, seeked } = require('./cider');
+const { webLink, catalogId, queueBehindWaiting, watchCider, seeked, connectError } = require('./cider');
 
 let queuePlayingId = null;
 const HISTORY_MAX = 50;
@@ -1921,7 +1921,8 @@ function ciderConfigPaths() {
   const os = require('os'), path = require('path');
   const file = 'spa-config.yml';
   if (process.platform === 'darwin') {
-    return [path.join(os.homedir(), 'Library', 'Application Support', 'sh.cider.genten', file)];
+    // Cider 4.1 moved to `cider`. Tried first: the old file can hold a stale token.
+    return ['cider', 'sh.cider.genten'].map(dir => path.join(os.homedir(), 'Library', 'Application Support', dir, file));
   }
   if (process.platform === 'win32') {
     const roaming = process.env.APPDATA || '';
@@ -2685,6 +2686,35 @@ app.get('/api/cider/status', async (req, res) => {
   } catch {
     res.json({ running: false, authorized: false });
   }
+});
+
+// Cider 4.1 can hand out its own token: it asks the user in a popup and this
+// request waits for the answer, up to 100 seconds. The token stays on this side.
+const CIDER_SCOPES = ['playback', 'queue', 'library'];
+
+app.post('/api/cider/connect', async (req, res) => {
+  const fail = error => res.json({ ok: false, error });
+  let r, body;
+  try {
+    r = await fetch(`${CIDER_HOST}/api/v2/auth/request`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app_name: 'Cha0s Stream', scopes: CIDER_SCOPES }),
+      signal: AbortSignal.timeout(110_000),
+    });
+    body = await r.json().catch(() => null);
+  } catch (err) {
+    return fail(err.name === 'TimeoutError' ? connectError(408) : 'Cider is not running on this computer. Open it and try again.');
+  }
+  if (!r.ok) return fail(connectError(r.status, body?.error?.code, r.headers.get('retry-after')));
+  const { token, scopes } = body?.data || {};
+  if (!token) return fail('Cider approved it but sent no token. Try again.');
+  process.env.CIDER_TOKEN = token;
+  persistSettings();
+  addLog('system', 'cider', 'Connected to Cider');
+  checkMediaConnection();
+  if (mediaMode() === 'cider') nowPlayingStartPolling();
+  // The popup lets the user untick things, so say what will not work.
+  res.json({ ok: true, missing: CIDER_SCOPES.filter(s => !(scopes || []).includes(s)) });
 });
 
 app.get('/api/cascade/status', async (req, res) => {
@@ -3972,6 +4002,9 @@ app.get('/settings', (req, res) => {
   for (const key of SETTINGS_KEYS) {
     if (process.env[key] !== undefined) settings[key] = process.env[key];
   }
+  // Write-only: the page needs to know there is a Cider token, never what it is.
+  settings.CIDER_TOKEN_SET = !!settings.CIDER_TOKEN;
+  delete settings.CIDER_TOKEN;
   res.json(settings);
 });
 

@@ -22,4 +22,6 @@ Measured on 2026-12-22 against Cider 4.1.0 on macOS (`framework: "pixie"`), base
 - Cider's catalog says a token without scopes is refused. The website says old tokens still have full access. Not tested; assume a saved token can stop working and offer Connect.
 
 ## Not checked
+The format of the 4.1 `spa-config.yml` (nobody has read it, so the token scrape of it is only tested against a made-up file). Which scope v1 `amapi/run-v3` needs; Connect asks for `library` on the assumption that search wants it, as v2 `amapi` does.
+
 Windows, Linux, versions before 4.1, a denied or timed out popup, crossfade, and Autoplay or shuffle changing the queue between the add and the move.
