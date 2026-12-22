@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { webLink, catalogId, queueBehindWaiting } = require('../cider');
+const { webLink, catalogId, queueBehindWaiting, watchCider, seeked } = require('../cider');
 const { trackMatchesEntry } = require('../queue-lifecycle');
 
 test('only http(s) links are kept', () => {
@@ -73,4 +73,39 @@ test('a failed move is returned, not thrown, and an old Cider still gets the son
 
 test('a failed add is still a failed approval', async () => {
   await assert.rejects(queueBehindWaiting({ api: async () => ({ meta: { total: 1 } }), id: '10', waiting: ['1'], add: async () => { throw new Error('nope'); } }), /nope/);
+});
+
+test('events: join, pong, one refresh per double event, time passed through, reconnect, clean stop', async () => {
+  const socks = [];
+  class WS extends require('events') { constructor() { super(); this.sent = []; socks.push(this); } send(x) { this.sent.push(x); } close() { this.emit('close'); } }
+  const seen = { change: 0, time: [], up: [] };
+  const stop = watchCider({ WebSocket: WS, url: 'ws://x', onChange: () => seen.change++, onTime: d => seen.time.push(d.currentPlaybackTime), onUp: v => seen.up.push(v) });
+  const say = m => socks.at(-1).emit('message', Buffer.from(m));
+  const event = (type, data) => say(`42["API:Playback",${JSON.stringify({ type, data })}]`);
+  say('0{"sid":"a"}'); say('40{"sid":"b"}'); say('2');
+  assert.deepEqual(socks[0].sent, ['40', '3']);
+  event('playbackStatus.nowPlayingItemDidChange', {}); event('playbackStatus.nowPlayingItemDidChange', {});
+  event('playbackStatus.playbackTimeDidChange', { currentPlaybackTime: 9 });
+  event('playerStatus.volumeDidChange', 1); say('42not json');
+  await new Promise(r => setTimeout(r, 150));
+  assert.equal(seen.change, 1);
+  assert.deepEqual(seen.time, [9]);
+  socks[0].emit('error', new Error('refused')); socks[0].emit('close');
+  await new Promise(r => setTimeout(r, 1100));
+  assert.equal(socks.length, 2);
+  assert.deepEqual(seen.up, [true, false]);
+  stop();
+  await new Promise(r => setTimeout(r, 2100));
+  assert.equal(socks.length, 2);
+});
+
+test('a seek is noticed, ordinary playback is not', () => {
+  const t = { positionMs: 10000, isPlaying: true };
+  assert.equal(seeked(t, 0, 14, 4000), false);
+  assert.equal(seeked(t, 0, 60, 4000), true);
+  assert.equal(seeked({ ...t, isPlaying: false }, 0, 10, 60000), false);
+  assert.equal(seeked(null, 0, 5, 0), false);
+  assert.equal(seeked(t, 0, undefined, 0), false);
+  assert.equal(seeked({ positionMs: null, durationMs: 1000 }, 0, 1, 0), true);
+  assert.equal(seeked({ positionMs: null, durationMs: 1000 }, 0, NaN, 0), false);
 });

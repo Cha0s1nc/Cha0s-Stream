@@ -815,6 +815,8 @@ async function cascadeGetNowPlaying() {
 // modes - nothing ever broadcast there.
 let nowPlayingTimer = null;
 let nowPlayingCurrent = null;
+let nowPlayingRun = 0;          // bumped on stop, so a poll still in flight is dropped
+let stopCiderEvents = null;
 
 // Spotify and Jellyfin are network round trips; Cascade is a loopback read and
 // can afford to be snappier.
@@ -828,25 +830,48 @@ function nowPlayingStartPolling() {
   // Spotify without credentials would poll forever and always answer null.
   if (adapter.available && !adapter.available()) return;
 
+  const run = nowPlayingRun;
+  let busy = false, again = false, sampledAt = 0;
+  // One at a time: with events and the timer both asking, a slow answer must not
+  // land on top of a newer one. A request during a poll earns one more after it.
   const poll = async () => {
-    // The mode can change under us between ticks; the next call re-arms.
-    if (mediaMode() !== mode) return;
-    let track = null;
-    try { track = await adapter.nowPlaying(); } catch { track = null; }
-    const now = formatTrack(track);
-    const playing = track?.isPlaying ?? false;
-    const changed = now !== formatTrack(nowPlayingCurrent) || track?.url !== nowPlayingCurrent?.url || playing !== (nowPlayingCurrent?.isPlaying ?? false);
-    nowPlayingCurrent = track;
-    // Before the broadcast, so the payload below carries this track's requester
-    // rather than the previous one's.
-    reconcileQueueWithTrack(track);
-    if (changed) broadcast(nowPlayingPayload(track));
+    if (busy) { again = true; return; }
+    busy = true;
+    do {
+      again = false;
+      let track = null;
+      try { track = await adapter.nowPlaying(); } catch { track = null; }
+      // Stopped or restarted while waiting, or the mode changed under us.
+      if (run !== nowPlayingRun || mediaMode() !== mode) return;
+      const now = formatTrack(track);
+      const playing = track?.isPlaying ?? false;
+      const changed = now !== formatTrack(nowPlayingCurrent) || track?.url !== nowPlayingCurrent?.url || playing !== (nowPlayingCurrent?.isPlaying ?? false)
+        || (mode === 'cider' && seeked(nowPlayingCurrent, sampledAt, track?.positionMs / 1000));
+      nowPlayingCurrent = track;
+      sampledAt = Date.now();
+      // Before the broadcast, so the payload below carries this track's requester
+      // rather than the previous one's.
+      reconcileQueueWithTrack(track);
+      if (changed) broadcast(nowPlayingPayload(track));
+    } while (again);
+    busy = false;
   };
+  const every = ms => { clearInterval(nowPlayingTimer); nowPlayingTimer = setInterval(poll, ms); };
   // Once straight away, then on the interval. Waiting a full period first left
   // nowPlayingCurrent null, so anything connecting in those first seconds - an
   // OBS source starting with the app - was told nothing was playing.
   poll();
-  nowPlayingTimer = setInterval(poll, NOW_PLAYING_POLL_MS[mode] || 8000);
+  every(NOW_PLAYING_POLL_MS[mode] || 8000);
+  // Cider says when something changes, so the timer is only the safety net while
+  // that socket is up.
+  if (mode === 'cider') {
+    stopCiderEvents = watchCider({
+      WebSocket, url: `${CIDER_HOST.replace('http', 'ws')}/socket.io/?EIO=4&transport=websocket`,
+      onChange: poll,
+      onTime: data => { if (seeked(nowPlayingCurrent, sampledAt, data?.currentPlaybackTime)) poll(); },
+      onUp: up => { every(up ? 15000 : NOW_PLAYING_POLL_MS.cider); poll(); },
+    });
+  }
 }
 
 // --- Request lifecycle ---------------------------------------------------
@@ -858,7 +883,7 @@ const { isHomeChannel, normalizeLogin } = require('./chat-channels');
 const { createGuestChannels } = require('./guest-channels');
 const { createIrcReader } = require('./irc-guest');
 const { parseIrcMessage, parseIrcModeration } = require('./irc-parse');
-const { webLink, catalogId, queueBehindWaiting } = require('./cider');
+const { webLink, catalogId, queueBehindWaiting, watchCider, seeked } = require('./cider');
 
 let queuePlayingId = null;
 const HISTORY_MAX = 50;
@@ -920,6 +945,8 @@ function nowPlayingPayload(track) {
 
 function nowPlayingStopPolling() {
   if (nowPlayingTimer) { clearInterval(nowPlayingTimer); nowPlayingTimer = null; }
+  if (stopCiderEvents) { stopCiderEvents(); stopCiderEvents = null; }
+  nowPlayingRun++;
   nowPlayingCurrent = null;
 }
 
@@ -3977,7 +4004,7 @@ app.post('/settings', (req, res) => {
     // Bust the emote cache so the next overlay fetch picks up the new setting
     invalidateEmoteCache();
   }
-  if (updated.includes('MEDIA_CONTROL_MODE')) nowPlayingStartPolling();
+  if (updated.some(k => k === 'MEDIA_CONTROL_MODE' || k === 'CIDER_TOKEN' || k === 'MEDIA_ENABLED')) nowPlayingStartPolling();
   if (updated.some(k => k.startsWith('RELAY_'))) relayClient.reload();
   // Turning the Commands category off changes what this app can run, so the relay
   // has to hear about it. Without this Guard keeps forwarding triggers and gets

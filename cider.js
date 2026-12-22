@@ -60,4 +60,55 @@ async function queueBehindWaiting({ api, add, id, waiting, pause = 50 }) {
   } catch (err) { return err; }
 }
 
-module.exports = { webLink, catalogId, queueBehindWaiting };
+/**
+ * Cider's live events, over its Socket.IO port with the plain `ws` package.
+ * `onChange` for a new song or play/pause, `onTime` with the once-a-second time
+ * event, `onUp(bool)` as the connection comes and goes. Reconnects with backoff
+ * and says nothing: Cider being closed is normal. Returns stop().
+ */
+function watchCider({ WebSocket, url, onChange, onTime, onUp }) {
+  let ws, retry, settle, delay = 1000, up = false, stopped = false;
+  const setUp = v => { if (v !== up) onUp(up = v); };
+  const open = () => {
+    ws = new WebSocket(url);
+    ws.on('message', raw => {
+      const s = String(raw);
+      if (stopped) return;
+      if (s.startsWith('0')) ws.send('40');        // engine.io open, so join socket.io
+      else if (s === '2') ws.send('3');            // ping, pong
+      else if (s.startsWith('40')) { delay = 1000; setUp(true); }
+      else if (s.startsWith('42')) {
+        let event;
+        try { event = JSON.parse(s.slice(2))[1]; } catch { return; }
+        if (/nowPlayingItemDidChange|playbackStateDidChange/.test(event?.type)) {
+          // Cider sends a song change twice.
+          clearTimeout(settle);
+          settle = setTimeout(onChange, 100);
+        } else if (/playbackTimeDidChange/.test(event?.type)) onTime(event.data);
+      }
+    });
+    ws.on('error', () => {}); // 'close' follows
+    ws.on('close', () => {
+      if (stopped) return;
+      setUp(false);
+      retry = setTimeout(open, delay);
+      delay = Math.min(delay * 2, 30000);
+    });
+  };
+  open();
+  return () => { stopped = true; clearTimeout(retry); clearTimeout(settle); ws.close(); };
+}
+
+/**
+ * True when `seconds` from Cider is news: not where the last sample says playback
+ * should be (a seek), or the sample had no position at all, which is how Cider
+ * answers just after a song change.
+ */
+function seeked(track, sampledAt, seconds, now = Date.now()) {
+  if (!track || !Number.isFinite(seconds)) return false;
+  if (track.positionMs == null) return track.durationMs > 0;
+  const expected = track.positionMs + (track.isPlaying ? now - sampledAt : 0);
+  return Math.abs(seconds * 1000 - expected) > 3000;
+}
+
+module.exports = { webLink, catalogId, queueBehindWaiting, watchCider, seeked };
