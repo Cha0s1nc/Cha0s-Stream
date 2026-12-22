@@ -572,10 +572,19 @@ async function getControllableSession() {
  * Approve a pending request: hand it to the player as "play next".
  *
  * Shared by the dashboard route and the relay client, so the two cannot drift.
+ * One at a time: each approval has to see where the one before it landed.
  */
-async function approveQueueEntry(id, via) {
+let approving = Promise.resolve();
+function approveQueueEntry(id, via) {
+  const run = approving.then(() => approveNow(id, via));
+  approving = run.catch(() => {});
+  return run;
+}
+
+async function approveNow(id, via) {
   const entry = state.queue.find(e => e.id === id);
   if (!entry) return { status: 404, body: { error: 'Not found' } };
+  if (entry.status === 'approved') return { status: 200, body: { ok: true } }; // a double click must not queue it twice
   if (!entry.resolvedItem) return { status: 400, body: { error: 'No resolved item' } };
   try {
     const { label, queueNext } = mediaAdapter();
@@ -849,7 +858,7 @@ const { isHomeChannel, normalizeLogin } = require('./chat-channels');
 const { createGuestChannels } = require('./guest-channels');
 const { createIrcReader } = require('./irc-guest');
 const { parseIrcMessage, parseIrcModeration } = require('./irc-parse');
-const { webLink, catalogId } = require('./cider');
+const { webLink, catalogId, queueBehindWaiting } = require('./cider');
 
 let queuePlayingId = null;
 const HISTORY_MAX = 50;
@@ -1862,7 +1871,8 @@ async function osNowPlaying() {
 // Access). The header is `apptoken`: Cider's own docs say `apitoken`, and that
 // is simply wrong - verified against a running Cider, apptoken returns 200 and
 // apitoken 403.
-const CIDER_API = 'http://127.0.0.1:10767/api/v1';
+const CIDER_HOST = 'http://127.0.0.1:10767';
+const CIDER_API = `${CIDER_HOST}/api/v1`;
 
 /** Cider's config, where the tokens generated in its UI are stored. */
 /**
@@ -1942,11 +1952,13 @@ async function ciderFetch(path, method = 'GET', body = null) {
   if (!token) throw new Error('No Cider app token (Settings \u2192 Connectivity \u2192 Manage External Application Access)');
   const headers = { apptoken: token };
   if (body) headers['Content-Type'] = 'application/json';
-  const r = await fetch(`${CIDER_API}${path}`, {
+  // Paths are v1 unless they say otherwise; only queue ordering needs v2.
+  const url = path.startsWith('/api/') ? CIDER_HOST + path : CIDER_API + path;
+  const r = await fetch(url, {
     method, signal: AbortSignal.timeout(6000), headers,
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!r.ok) throw new Error(r.status === 403 ? 'Cider rejected the app token' : `Cider returned ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(r.status === 403 ? 'Cider rejected the app token' : `Cider returned ${r.status}`), { status: r.status });
   return r;
 }
 
@@ -2051,9 +2063,19 @@ async function ciderSearch(query) {
 }
 
 async function ciderQueueNext(item) {
-  // Schema is { type, id } - both required strings, per the endpoint's own
-  // validation error.
-  await ciderFetch('/playback/play-next', 'POST', { type: item.type || 'songs', id: item.id });
+  const err = await queueBehindWaiting({
+    id: item.id,
+    waiting: state.queue.filter(e => e.status === 'approved' && e.id !== queuePlayingId).map(e => e.resolvedItem.id),
+    // Schema is { type, id } - both required strings, per the endpoint's own
+    // validation error.
+    add: () => ciderFetch('/playback/play-next', 'POST', { type: item.type || 'songs', id: item.id }),
+    api: async (path, method, body) => {
+      const r = await ciderFetch(path, method, body);
+      return method === 'POST' ? null : r.json();
+    },
+  });
+  // 404 is a Cider from before /api/v2: it keeps play-next order, as always.
+  if (err && err.status !== 404) addLog('system', 'cider', `Queued to play next, but could not put it behind earlier requests: ${err.message}`, false);
 }
 
 async function spotifySearch(query) {

@@ -20,4 +20,44 @@ function catalogId(playParams) {
   return /^\d+$/.test(id) ? id : null;
 }
 
-module.exports = { webLink, catalogId };
+/**
+ * play-next always lands a request right after the current song, so approvals in
+ * a row would play in reverse. This adds the song with `add()`, then moves it
+ * behind the requests already waiting there. `waiting` is their catalog ids, and
+ * `api(path, method, body)` resolves to Cider's parsed reply.
+ *
+ * Only `add()` can throw. Once the song is queued the worst case is play-next
+ * order, so later trouble comes back as a returned Error for the log.
+ */
+async function queueBehindWaiting({ api, add, id, waiting, pause = 50 }) {
+  if (!waiting.length) return void await add();
+  let size, failed;
+  try { size = (await api('/api/v2/queue?limit=1')).meta.total; } catch (err) { failed = err; }
+  await add();
+  if (failed) return failed;
+  try {
+    const idAt = item => catalogId(item?.track?.attributes?.playParams);
+    // Cider answers the add before its queue shows it (about 60 ms measured), so
+    // wait for the queue to grow. Position is read fresh: the song may change.
+    for (let tries = 0; tries < 40; tries++) {
+      const at = (await api('/api/v2/queue/position')).data.position + 1;
+      const { data: { items }, meta } = await api(`/api/v2/queue?offset=${at}&limit=${waiting.length + 1}`);
+      if (meta.total > size && idAt(items[0]) === String(id)) {
+        const left = waiting.map(String); // one entry each, so a song asked for twice counts twice
+        let n = 0;
+        for (const item of items.slice(1)) {
+          const k = left.indexOf(idAt(item));
+          if (k === -1) break;
+          left.splice(k, 1);
+          n++;
+        }
+        if (n) await api('/api/v2/queue/move', 'POST', { from: at, to: at + n });
+        return;
+      }
+      await new Promise(r => setTimeout(r, pause));
+    }
+    return new Error('it never showed up right after the current song');
+  } catch (err) { return err; }
+}
+
+module.exports = { webLink, catalogId, queueBehindWaiting };

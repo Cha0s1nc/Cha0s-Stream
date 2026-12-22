@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { webLink, catalogId } = require('../cider');
+const { webLink, catalogId, queueBehindWaiting } = require('../cider');
 const { trackMatchesEntry } = require('../queue-lifecycle');
 
 test('only http(s) links are kept', () => {
@@ -28,4 +28,49 @@ test('{link} leaves no stray space or separator when there is no link', () => {
   }
   assert.equal(fill('Now playing: {song} {link}', { song, link: 'https://x.test/?a=$&' }), `Now playing: ${song} https://x.test/?a=$&`);
   assert.equal(fill('{song}', { song: 'the {link} song' }), 'the {link} song');
+});
+
+// A queue that behaves like Cider's: play-next goes right after the current song,
+// and shows up only after a couple more reads.
+function fakeQueue() {
+  const q = ['1', '2', '3', '4']; const moves = []; let late = null;
+  const item = id => ({ track: { attributes: { playParams: { id: `i.${id}`, catalogId: id } } } });
+  const api = async (path, method, body) => {
+    if (late && --late.reads < 0) { q.splice(2, 0, late.id); late = null; }
+    if (path === '/api/v2/queue/position') return { data: { position: 1 } };
+    if (method === 'POST') { moves.push(body); q.splice(body.to, 0, ...q.splice(body.from, 1)); return null; }
+    const params = new URL(path, 'http://x').searchParams;
+    const offset = Number(params.get('offset')), limit = Number(params.get('limit'));
+    return { data: { items: q.slice(offset, offset + limit).map(item) }, meta: { total: q.length } };
+  };
+  const request = (id, waiting) => queueBehindWaiting({ api, id, waiting, pause: 0, add: async () => { late = { id, reads: 3 }; } });
+  return { q, moves, request };
+}
+
+test('requests play in the order they were approved', async () => {
+  const c = fakeQueue(); const waiting = [];
+  c.q.splice(2, 0, '10'); waiting.push('10'); // the first has nothing to wait behind
+  for (const id of ['10', '11', '10', '12']) {
+    assert.equal(await c.request(id, [...waiting]), undefined);
+    waiting.push(id);
+  }
+  assert.deepEqual(c.q, ['1', '2', '10', '10', '11', '10', '12', '3', '4']);
+});
+
+test('requests no longer right after the current song are not counted', async () => {
+  const c = fakeQueue();
+  await c.request('10', ['99']);
+  assert.equal(c.moves.length, 0);
+});
+
+test('a failed move is returned, not thrown, and an old Cider still gets the song', async () => {
+  let added = 0;
+  const gone = async () => { throw Object.assign(new Error('Cider returned 404'), { status: 404 }); };
+  const err = await queueBehindWaiting({ api: gone, id: '10', waiting: ['1'], add: async () => { added++; } });
+  assert.equal(err.status, 404);
+  assert.equal(added, 1);
+});
+
+test('a failed add is still a failed approval', async () => {
+  await assert.rejects(queueBehindWaiting({ api: async () => ({ meta: { total: 1 } }), id: '10', waiting: ['1'], add: async () => { throw new Error('nope'); } }), /nope/);
 });
