@@ -223,6 +223,16 @@ function savePluginStore() {
 // Registry of loaded plugins: id -> { manifest, filePath, enabled }
 const loadedPlugins = new Map();
 
+// Who registered what, so reloading one plugin leaves the others listening.
+let pluginListeners = [];
+function unhookPlugin(id) {
+  for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
+    if (cfg.pluginId === id) delete state.pluginCommands[cmd];
+  }
+  for (const l of pluginListeners) if (l.pluginId === id) pluginEvents.off(l.event, l.handler);
+  pluginListeners = pluginListeners.filter(l => l.pluginId !== id);
+}
+
 function createPluginApi(pluginId) {
   return {
     addCommand(name, config) {
@@ -231,7 +241,10 @@ function createPluginApi(pluginId) {
     removeCommand(name) {
       delete state.pluginCommands[name.toLowerCase()];
     },
-    on(event, handler)  { pluginEvents.on(event, handler); },
+    on(event, handler) {
+      pluginEvents.on(event, handler);
+      pluginListeners.push({ pluginId, event, handler });
+    },
     off(event, handler) { pluginEvents.off(event, handler); },
     sendChat: (text) => sendChatMessage(text),
     get obs() { return obs; },
@@ -257,12 +270,7 @@ function loadPlugin(filePath) {
       console.log(`Plugin ${filePath}: missing required fields (id, name, register)`);
       return null;
     }
-    // Remove old commands from this plugin if reloading
-    for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
-      if (cfg.pluginId === manifest.id) delete state.pluginCommands[cmd];
-    }
-    // Remove old event listeners from this plugin
-    pluginEvents.removeAllListeners();
+    unhookPlugin(manifest.id);
     const enabled = pluginStore[`__enabled_${manifest.id}`] !== false;
     if (enabled) {
       const api = createPluginApi(manifest.id);
@@ -1464,6 +1472,20 @@ function featureOn(key) {
   return process.env[key] !== 'false';
 }
 
+async function runPluginCommand(pluginCmd, cmd, permEvent, source, user, args) {
+  if (!pluginCmd.sources || !pluginCmd.sources.includes(source)) return;
+  if (!checkPermission(permEvent, pluginCmd.permission || 'everyone')) {
+    addLog('plugin', `!${cmd}`, `${user} — permission denied`, false);
+    return;
+  }
+  try {
+    await pluginCmd.handler({ user, args, source, event: permEvent });
+    addLog('plugin', `!${cmd}`, `${user} (${source})`);
+  } catch (err) {
+    addLog('plugin', `!${cmd}`, `Error: ${err.message}`, false);
+  }
+}
+
 async function dispatchCommand(permEvent, source, user, text, opts = {}) {
   // Master switch for the whole Commands category. Gated here rather than at each
   // caller because chat, whispers, redemptions, the dashboard socket and the Guard
@@ -1504,6 +1526,10 @@ async function dispatchCommand(permEvent, source, user, text, opts = {}) {
   const cfg = state.commands[cmd];
   const custom = state.customCommands[cmd];
 
+  // Before the "unknown command" return: plugin commands are in neither table.
+  const pluginCmd = state.pluginCommands[cmd];
+  if (!cfg && !custom && pluginCmd) return runPluginCommand(pluginCmd, cmd, permEvent, source, user, args);
+
   if (!cfg && !custom) return;
 
   const activeCfg = cfg || custom;
@@ -1525,22 +1551,6 @@ async function dispatchCommand(permEvent, source, user, text, opts = {}) {
     return;
   }
 
-  // Plugin command
-  const pluginCmd = state.pluginCommands[cmd];
-  if (pluginCmd && !cfg) {
-    if (!pluginCmd.sources || !pluginCmd.sources.includes(source)) return;
-    if (!checkPermission(permEvent, pluginCmd.permission || 'everyone')) {
-      addLog('plugin', `!${cmd}`, `${user} — permission denied`, false);
-      return;
-    }
-    try {
-      await pluginCmd.handler({ user, args, source, event: permEvent });
-      addLog('plugin', `!${cmd}`, `${user} (${source})`);
-    } catch (err) {
-      addLog('plugin', `!${cmd}`, `Error: ${err.message}`, false);
-    }
-    return;
-  }
 
   switch (cmd) {
     case 'song':       await cmdSong(user); break;
@@ -3695,11 +3705,7 @@ app.post('/api/plugins/:id/toggle', (req, res) => {
   entry.enabled = !entry.enabled;
   pluginStore[`__enabled_${req.params.id}`] = entry.enabled;
   savePluginStore();
-  // Remove commands registered by this plugin then reload
-  for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
-    if (cfg.pluginId === req.params.id) delete state.pluginCommands[cmd];
-  }
-  pluginEvents.removeAllListeners();
+  unhookPlugin(req.params.id);
   loadPlugin(entry.filePath);
   broadcast({ event: 'plugins_update' });
   res.json({ ok: true, enabled: entry.enabled });
@@ -3726,18 +3732,11 @@ app.delete('/api/plugins/:id', (req, res) => {
   const entry = loadedPlugins.get(req.params.id);
   if (!entry) return res.status(404).json({ error: 'Plugin not found' });
   try { fs.unlinkSync(entry.filePath); } catch {}
-  for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
-    if (cfg.pluginId === req.params.id) delete state.pluginCommands[cmd];
-  }
+  unhookPlugin(req.params.id);
   loadedPlugins.delete(req.params.id);
   delete pluginStore[req.params.id];
   delete pluginStore[`__enabled_${req.params.id}`];
   savePluginStore();
-  pluginEvents.removeAllListeners();
-  // Re-register remaining enabled plugins' events
-  for (const { manifest, filePath, enabled } of loadedPlugins.values()) {
-    if (enabled) { try { const m = require(filePath); m.register(createPluginApi(manifest.id)); } catch {} }
-  }
   broadcast({ event: 'plugins_update' });
   addLog('plugin', 'unload', `Removed: ${entry.manifest.name}`);
   res.json({ ok: true });
