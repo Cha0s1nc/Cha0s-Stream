@@ -1166,11 +1166,12 @@ function attachTwitchHandlers(socket) {
             invalidateEmoteCache();
             // Tell all connected clients to re-fetch emotes now that we have the broadcaster ID
             broadcast({ event: 'seventv_ready' });
-            await account.refresh();
-            broadcast({ event: 'chat_mod', ...chatModInfo() });
+            // First: Twitch hangs up on a session with no subscription after 10 seconds.
             await subscribeEventSub(twitchSessionId, 'channel.chat.message', {
               broadcaster_user_id: broadcasterId, user_id: broadcasterId
             });
+            await account.refresh();
+            broadcast({ event: 'chat_mod', ...chatModInfo() });
             await subscribeRemovals({ broadcaster_user_id: broadcasterId, user_id: broadcasterId });
             await subscribeHolds(broadcasterId);
             await loadUnbanRequests(broadcasterId);
@@ -1677,7 +1678,7 @@ async function sendChatMessage(text, sender = 'auto', channel = process.env.TWIT
     const botUsername = hasBotCreds ? (process.env.TWITCH_BOT_USERNAME || '') : '';
     const senderId = botUsername
       ? await getTwitchUserId(botUsername, rawToken)
-      : broadcasterId;
+      : await getTwitchUserId(process.env.TWITCH_CHANNEL, rawToken);   // us, whichever room this is going to
     if (!senderId) {
       addLog('system', 'chat', `Could not resolve sender ID for bot username "${botUsername}" — is it correct?`, false);
       return { ok: false, error: `Unknown bot username "${botUsername}"` };
