@@ -131,6 +131,10 @@
                   display var(--dur-base) allow-discrete;
     }
     .panel-view.active { display: flex; opacity: 1; transform: none; }
+    /* The page on its way out overlaps the new one. In the flow they split the
+       height, so the new page started halfway down and jumped up. */
+    .main { position: relative; }
+    .panel-view:not(.active) { position: absolute; inset: 0; pointer-events: none; }
     /* The two custom properties are set per switch in JS, from the nav order, so
        moving down the sidebar sends the old panel left and brings the new one in
        from the right. Both default to 0, which is the old straight cross-fade. */
