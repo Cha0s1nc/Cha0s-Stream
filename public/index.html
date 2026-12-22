@@ -440,9 +440,6 @@
     .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 0 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
     .caps { font: var(--calm-type-caps); letter-spacing: 0.88px; text-transform: uppercase; color: var(--text3); }
     .tag { display: inline-block; padding: 3px 8px; border-radius: var(--calm-radius-xs); background: var(--hover); color: var(--text2); font: var(--calm-type-caps); letter-spacing: 0.88px; text-transform: uppercase; white-space: nowrap; }
-    .btn-approve { background: var(--green-tint); color: var(--green); border: 1px solid var(--green-edge); }
-    .queue-approved { font-size: 11px; font-weight: 600; color: var(--green); white-space: nowrap; padding: 0 4px; }
-    .btn-approve:hover { background: color-mix(in srgb, var(--calm-success) 22%, transparent); }
     .save-status { font-size: 12px; color: var(--green); opacity: 0; transition: opacity 0.3s; }
     .save-status.visible { opacity: 1; }
     .jellyfin-only { transition: opacity var(--dur-slow); }
@@ -456,28 +453,72 @@
     .seg-control { display: inline-flex; flex-shrink: 0; border: 1px solid var(--border); border-radius: var(--calm-radius-sm); padding: 2px; gap: 2px; }
     .seg-btn { font: var(--calm-type-regular); padding: 5px 12px; border-radius: var(--calm-radius-xs); border: none; background: transparent; color: var(--text2); cursor: pointer; transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), opacity var(--dur-base), transform var(--dur-fast) var(--ease-out); }
     .seg-btn.active { background: var(--accent-glow); color: var(--text); font-weight: 500; }
-    .requests-view { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
-    .requests-toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
-    .search-wrap { position: relative; flex: 1; max-width: 400px; }
-    .search-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-family: var(--font); font-size: 12px; padding: 6px 10px 6px 30px; outline: none; transition: border-color var(--dur-base); }
-    .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-    .search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text3); font-size: 13px; pointer-events: none; }
-    .requests-body { flex: 1; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr 1fr; }
-    .requests-panel { display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); }
-    .requests-panel:last-child { border-right: none; }
-    .requests-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
-    .requests-panel-title { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; }
-    .requests-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-    .requests-list::-webkit-scrollbar { width: 4px; }
-    .requests-list::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
-    .search-results { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin: 0 16px 8px; overflow: hidden; max-height: 280px; overflow-y: auto; display: none; }
+    .req-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; margin: 0 32px 32px; }
+    .req-page > * { flex-shrink: 0; }
+    .req-error { margin: 0; color: var(--red); font: var(--calm-type-regular); }
+    .card.req-now { flex-direction: row; align-items: center; gap: 20px; padding: 15px; }
+    .req-now-art { width: 88px; height: 88px; border-radius: var(--calm-radius-md); background: var(--surface2); object-fit: cover; flex-shrink: 0; }
+    .req-now-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .req-now-info > div, .req-now-info > p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #req-now-title { font: 600 20px/1.3 var(--font-display); }
+    #req-now-sub { color: var(--text2); }
+    .req-progress { display: flex; align-items: center; gap: 12px; font: var(--calm-type-small); color: var(--text3); font-variant-numeric: tabular-nums; }
+    .req-progress progress { flex: 1; min-width: 0; height: 4px; appearance: none; border: none; }
+    .req-progress progress::-webkit-progress-bar { background: var(--border-strong); border-radius: 2px; }
+    .req-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 2px; }
+    .req-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 2px; }
+    .req-now-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .req-grid { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 364px); gap: 16px; }
+    .req-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .req-col > .card { flex-shrink: 0; overflow: visible; }
+    .req-col > .card.req-grow { flex: 1 0 auto; }
+    .card-head .card-sub { margin-right: auto; font: var(--calm-type-small); color: var(--text3); }
+    .card-head .caps + .tag { margin-right: auto; }
+    .search-wrap { position: relative; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+    .search-wrap .setting-input { width: 100%; }
+    .search-results { position: absolute; z-index: 20; left: 20px; right: 20px; top: calc(100% - 6px); max-height: 280px; overflow-y: auto; display: none; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--calm-radius-md); box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
     .search-results.visible { display: block; }
     .search-result-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--border); gap: 8px; }
     .search-result-item:last-child { border-bottom: none; }
-    .search-result-item:hover { background: var(--surface2); }
+    .search-result-item:hover { background: var(--hover); }
     .search-result-info { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow: hidden; }
-    .search-result-name { font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .search-result-meta { font-size: 11px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-result-name, .search-result-meta, .req-title, .req-sub, .req-user { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-result-name { color: var(--text); }
+    .search-result-meta { font: var(--calm-type-small); color: var(--text3); }
+    .requests-list { display: flex; flex-direction: column; overflow-y: auto; max-height: 420px; }
+    .requests-list > .empty-state { padding: 24px 20px; }
+    #history-list { max-height: 360px; }
+    #wishlist-list { max-height: 260px; }
+    .req-settings { margin: 0; padding: 4px 20px; }
+    .req-settings div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .req-settings div:last-child { border-bottom: none; }
+    .req-settings dd { margin: 0; color: var(--text2); text-align: right; }
+    .req-settings-link { padding: 0 20px 14px; align-self: flex-start; }
+    .queue-item, .wishlist-item { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; animation: fadeIn 0.15s ease; }
+    .queue-item:last-child, .wishlist-item:last-child { border-bottom: none; }
+    .queue-item.pending { background: var(--yellow-tint); }
+    .req-art { width: 40px; height: 40px; border-radius: var(--calm-radius-xs); background: var(--surface2); object-fit: cover; flex-shrink: 0; }
+    .req-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .req-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .req-title { font: var(--calm-type-strong); }
+    .req-head .tag { background: var(--yellow-tint); color: var(--yellow); flex-shrink: 0; }
+    .req-sub, .req-user, .req-time { font: var(--calm-type-small); color: var(--text3); }
+    .req-user { width: 130px; flex-shrink: 0; }
+    .req-narrow { display: none; }
+    .req-time { min-width: 36px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .req-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
+    .queue-approved { font: var(--calm-type-small); color: var(--green); white-space: nowrap; }
+    .queue-item.played { align-items: flex-start; border-bottom: none; padding-top: 6px; padding-bottom: 6px; }
+    @media (max-width: 1000px) {
+      .req-page { margin: 0 16px 16px; }
+      .card.req-now { flex-wrap: wrap; gap: 12px; }
+      .req-now-art { width: 64px; height: 64px; }
+      .req-now-info { flex-basis: calc(100% - 76px); }
+      .req-grid { grid-template-columns: minmax(0, 1fr); }
+      #queue-list .req-user, #queue-list .req-time { display: none; }
+      .req-narrow { display: inline; }
+      .queue-item { flex-wrap: wrap; }
+    }
     /* Leaving a request list. transform and opacity composite; height and padding
        do not, but this runs once per human action on a single row, which is what
        the compositor rule is meant to allow. The row's height has to collapse or
@@ -488,20 +529,14 @@
       opacity: 0;
       pointer-events: none;
       overflow: hidden;
+      border-bottom-width: 0;
+      flex-wrap: nowrap;
       transition: transform var(--dur-slow) var(--ease-in),
                   opacity var(--dur-base) var(--ease-in),
                   height var(--dur-slow) var(--ease-in),
                   margin var(--dur-slow) var(--ease-in),
                   padding var(--dur-slow) var(--ease-in);
     }
-    .queue-item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; display: flex; align-items: center; gap: 8px; animation: fadeIn 0.15s ease; }
-    .queue-item-info { flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
-    .queue-item-title { font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-    .queue-item-meta { font-size: 11px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .queue-item-actions { display: flex; gap: 4px; flex-shrink: 0; }
-    .queue-item.played { opacity: 0.6; }
-    .wishlist-item { background: var(--surface); border: 1px solid color-mix(in srgb, var(--calm-error) 25%, transparent); border-radius: 8px; padding: 9px 11px; display: flex; align-items: center; gap: 8px; animation: fadeIn 0.15s ease; }
-    .sr-mode-badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 8px; background: var(--accent-glow); color: var(--accent); }
     .redeem-list { padding: 0; }
     .redeem-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
     .redeem-item:last-child { border-bottom: none; }
@@ -848,24 +883,48 @@
       </div>
       <div class="panel-view" id="tab-requests">
         <h1 class="page-title">Requests</h1>
-        <div class="requests-view page-card">
-          <div class="requests-toolbar">
-            <div class="search-wrap"><span class="search-icon">🔍</span><input class="search-input" id="jf-search" type="text" placeholder="Search Jellyfin library..." autocomplete="off" /></div>
-            <span class="sr-mode-badge" id="sr-mode-badge">chat: !sr</span>
-          </div>
-          <div class="search-results" id="search-results"></div>
-          <div class="requests-body">
-            <div class="requests-panel">
-              <div class="requests-panel-header"><span class="requests-panel-title">Queue</span><button class="btn btn-secondary btn-sm" id="btn-clear-queue">Clear</button></div>
-              <div class="requests-list" id="queue-list"><div class="empty-state" style="padding:20px 0">No requests yet</div></div>
+        <div class="req-page">
+          <p class="req-error" id="req-error" role="alert" hidden></p>
+          <section class="card req-now" aria-label="Now playing">
+            <img class="req-now-art" id="req-now-art" alt="" hidden><div class="req-now-art" id="req-now-noart"></div>
+            <div class="req-now-info">
+              <span class="caps">Now playing</span>
+              <div id="req-now-title">Nothing playing</div>
+              <p id="req-now-sub" hidden></p>
+              <div class="req-progress" id="req-progress" hidden><progress id="req-bar" max="1" value="0" aria-label="Track progress"></progress><span id="req-time"></span></div>
             </div>
-            <div class="requests-panel">
-              <div class="requests-panel-header"><span class="requests-panel-title">History</span><button class="btn btn-secondary btn-sm" id="btn-clear-history">Clear</button></div>
-              <div class="requests-list" id="history-list"><div class="empty-state" style="padding:20px 0">Nothing played yet</div></div>
+            <div class="req-now-actions">
+              <button class="btn btn-secondary" id="req-toggle" onclick="playerControl(nowPlayingState.isPlaying ? 'pause' : 'play')">Play</button>
+              <button class="btn btn-secondary" onclick="playerControl('next')">Skip</button>
             </div>
-            <div class="requests-panel">
-              <div class="requests-panel-header"><span class="requests-panel-title">Download Wishlist</span><button class="btn btn-secondary btn-sm" id="btn-clear-wishlist">Clear</button></div>
-              <div class="requests-list" id="wishlist-list"><div class="empty-state" style="padding:20px 0">No wishlist items</div></div>
+          </section>
+          <div class="req-grid">
+            <div class="req-col">
+              <section class="card req-grow" aria-labelledby="req-next-title">
+                <div class="card-head"><h2 class="caps" id="req-next-title">Up next</h2><span class="card-sub" id="req-total"></span><button class="link-btn" id="btn-clear-queue">Clear all</button></div>
+                <div class="search-wrap"><input class="setting-input" id="jf-search" type="search" placeholder="Search Jellyfin library..." aria-label="Search Jellyfin library" autocomplete="off" /><div class="search-results" id="search-results"></div></div>
+                <div class="requests-list" id="queue-list"><div class="empty-state">No requests yet</div></div>
+              </section>
+              <section class="card" aria-labelledby="req-wish-title">
+                <div class="card-head"><h2 class="caps" id="req-wish-title">Download wishlist</h2><span class="tag" id="req-wish-count">0</span><button class="link-btn" id="btn-clear-wishlist">Clear all</button></div>
+                <div class="requests-list" id="wishlist-list"><div class="empty-state">No wishlist items</div></div>
+              </section>
+            </div>
+            <div class="req-col">
+              <section class="card" aria-labelledby="req-set-title">
+                <div class="card-head"><h2 class="caps" id="req-set-title">Request settings</h2></div>
+                <dl class="req-settings">
+                  <div><dt>Song requests</dt><dd id="req-set-enabled">n/a</dd></div>
+                  <div><dt>Handling</dt><dd id="req-set-handling">n/a</dd></div>
+                  <div><dt>Mode</dt><dd id="sr-mode-badge">n/a</dd></div>
+                  <div><dt>Explicit</dt><dd id="req-set-explicit">n/a</dd></div>
+                </dl>
+                <button class="link-btn req-settings-link" onclick="openRequestSettings()">Change in Settings</button>
+              </section>
+              <section class="card req-grow" aria-labelledby="req-hist-title">
+                <div class="card-head"><h2 class="caps" id="req-hist-title">Played tonight</h2><span class="tag" id="req-hist-count">0</span><button class="link-btn" id="btn-clear-history">Clear all</button></div>
+                <div class="requests-list" id="history-list"><div class="empty-state">Nothing played yet</div></div>
+              </section>
             </div>
           </div>
         </div>
@@ -1211,6 +1270,7 @@
         if (panel === 'obs') { loadObsPanel(); startObsStatusPoll(); }
         if (panel === 'settings') { loadSettings(); loadRedeems(); loadAlertConfig(); loadChatConfig(); loadSounds(); renderCommandsTable(); renderCustomCommandsTable(); loadTriggers(); }
         if (panel === 'plugins') { loadPlugins(); }
+        if (panel === 'requests') { loadRequestSettings(); }
       });
     });
 
@@ -1237,6 +1297,7 @@
           if (data.customCommands) { customCommandsConfig = data.customCommands; renderCustomCommandsTable(); }
           loadTriggers();
           loadObsPanel();
+          loadRequestSettings();
           if (data.plugins) { renderPlugins(data.plugins); }
           // Apply modes from server
           if (data.mediaMode) setMediaModeUI(data.mediaMode);
@@ -1366,7 +1427,8 @@
       }
     }
 
-    function updateNowPlaying({ track, title, artist, requestedBy, art }) {
+    function updateNowPlaying(data) {
+      const { track, title, artist, requestedBy, art } = data;
       document.getElementById('np-track').textContent = title || track || 'Nothing playing';
       const sub = document.getElementById('np-sub');
       sub.textContent = [title && artist, requestedBy && `for @${requestedBy}`].filter(Boolean).join(' · ');
@@ -1374,6 +1436,7 @@
       const img = document.getElementById('np-art');
       img.hidden = !art;
       if (art) img.src = art; else img.removeAttribute('src');
+      renderRequestsNow(data);
     }
     document.getElementById('np-art').addEventListener('error', e => { e.target.hidden = true; });
 
@@ -1855,6 +1918,7 @@
       badge.textContent = n;
       badge.hidden = !n;
       badge.setAttribute('aria-label', `${n} waiting for approval`);
+      updateRequestTotals();
     }
 
     // --- Tooltips ---
@@ -3102,7 +3166,7 @@
             <div class="search-result-name">${escHtml(item.name)}</div>
             <div class="search-result-meta">${escHtml(item.artist)}${item.album ? ' · ' + escHtml(item.album) : ''}${dur ? ' · ' + dur : ''}</div>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="addToQueue(lastSearchResults[${i}])">+ Queue</button>
+          <button class="btn btn-primary btn-sm" onclick="addToQueue(lastSearchResults[${i}])">Add to queue</button>
         </div>`;
       }).join('');
       el.classList.add('visible');
@@ -3117,36 +3181,119 @@
     async function addToQueue(item) {
       document.getElementById('search-results').classList.remove('visible');
       document.getElementById('jf-search').value = '';
-      await fetch('/api/queue/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user: 'streamer', query: item.name, itemId: item.id, itemName: item.name, itemArtist: item.artist, itemAlbum: item.album })
-      });
+      await requestWrite('/api/queue/add', 'Could not add that song', 'POST', { user: 'streamer', query: item.name, itemId: item.id, itemName: item.name, itemArtist: item.artist, itemAlbum: item.album, itemDurationMs: item.duration ? item.duration * 1000 : null, itemArt: item.art });
+    }
+
+    // --- Now playing card and request settings ---
+    let nowPlayingState = { isPlaying: false };
+    let nowPlayingAt = 0;
+
+    function renderRequestsNow(data) {
+      nowPlayingState = data;
+      nowPlayingAt = Date.now();
+      const { track, title, artist, requestedBy, art, isPlaying } = data;
+      document.getElementById('req-now-title').textContent = title || track || 'Nothing playing';
+      const sub = document.getElementById('req-now-sub');
+      sub.textContent = [title && artist, requestedBy && `requested by @${requestedBy}`].filter(Boolean).join(' · ');
+      sub.hidden = !sub.textContent;
+      setArt(art);
+      document.getElementById('req-toggle').textContent = isPlaying ? 'Pause' : 'Play';
+      tickProgress();
+    }
+
+    function setArt(art) {
+      const img = document.getElementById('req-now-art');
+      img.hidden = !art;
+      document.getElementById('req-now-noart').hidden = !!art;
+      if (art) img.src = art; else img.removeAttribute('src');
+    }
+    document.getElementById('req-now-art').addEventListener('error', () => setArt(null));
+
+    const songClock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+    // The server only sends a new position when the track or play state changes,
+    // so count forward from the last one.
+    function tickProgress() {
+      const { durationMs, positionMs, isPlaying } = nowPlayingState;
+      const box = document.getElementById('req-progress');
+      box.hidden = !(durationMs > 0 && positionMs != null);
+      if (box.hidden) return;
+      const at = Math.min(durationMs, positionMs + (isPlaying ? Date.now() - nowPlayingAt : 0));
+      document.getElementById('req-bar').value = at / durationMs;
+      document.getElementById('req-time').textContent = `${songClock(at)} / ${songClock(durationMs)}`;
+    }
+    setInterval(tickProgress, 1000);
+
+    let reqErrorTimer = null;
+    function showRequestError(msg) {
+      const el = document.getElementById('req-error');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(reqErrorTimer);
+      reqErrorTimer = setTimeout(() => { el.hidden = true; }, 6000);
+    }
+
+    async function requestWrite(path, failed, method = 'POST', body) {
+      try {
+        const r = await fetch(path, { method, headers: body && { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+        if (r.ok) return true;
+        showRequestError(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
+      } catch { showRequestError(`${failed}. Cha0s Stream is not answering.`); }
+      return false;
+    }
+
+    function playerControl(action) {
+      requestWrite('/media', 'The player did not respond', 'POST', { action });
+    }
+
+    async function loadRequestSettings() {
+      let saved, explicit = true;
+      try { saved = await readSavedSettings(); } catch { return; }
+      try { explicit = JSON.parse(saved.SONG_REQUEST_FILTERS || '{}').allowExplicit !== false; } catch {}
+      const set = (id, text) => { document.getElementById(id).textContent = text; };
+      set('req-set-enabled', saved.SONG_REQUEST_ENABLED === 'false' ? 'Off' : 'On');
+      set('req-set-handling', saved.SONG_REQUEST_APPROVAL === 'open' ? 'Open' : 'Approve first');
+      set('sr-mode-badge', saved.SONG_REQUEST_MODE === 'channel_points' ? 'Channel points' : 'Chat (!sr)');
+      set('req-set-explicit', explicit ? 'Allowed' : 'Blocked');
+    }
+
+    function openRequestSettings() {
+      document.querySelector('.nav-item[data-panel=settings]').click();
+      showSettingsCat('requests');
     }
 
     // --- Queue rendering ---
+    // resolvedItem.art is our own proxy path; anything else gets the placeholder.
+    const reqArt = art => typeof art === 'string' && art.startsWith('/api/art')
+      ? `<img class="req-art" src="${escHtml(art)}" alt="">` : '<div class="req-art"></div>';
+
     function addQueueItem(entry) {
       const list = document.getElementById('queue-list');
       const empty = list.querySelector('.empty-state');
       if (empty) empty.remove();
+      const item = entry.resolvedItem;
+      const pending = entry.status !== 'approved';
+      const title = item ? item.name : entry.query;
+      const user = `@${entry.user}${entry.source ? ' · ' + entry.source : ''}`;
       const el = document.createElement('div');
-      el.className = 'queue-item';
+      el.className = `queue-item ${pending ? 'pending' : ''}`;
       el.id = `qi-${entry.id}`;
-      const title = entry.resolvedItem
-        ? `${escHtml(entry.resolvedItem.artist)} — ${escHtml(entry.resolvedItem.name)}`
-        : escHtml(entry.query);
-      const meta = `requested by ${escHtml(entry.user)}${entry.source ? ' · ' + escHtml(entry.source) : ''}`;
+      el.dataset.ms = item?.durationMs || '';
       el.innerHTML = `
-        <div class="queue-item-info">
-          <div class="queue-item-title">${title}</div>
-          <div class="queue-item-meta">${meta}</div>
+        ${reqArt(item?.art)}
+        <div class="req-info">
+          <div class="req-head"><span class="req-title" title="${escHtml(title)}">${escHtml(title)}</span>${pending ? '<span class="tag">Waiting on you</span>' : ''}</div>
+          <div class="req-sub">${escHtml(item ? item.artist : 'Not found in the library')}<span class="req-narrow"> · ${escHtml(user)}</span></div>
         </div>
-        <div class="queue-item-actions">
-          ${entry.resolvedItem && entry.status !== 'approved'
-            ? `<button class="btn btn-approve btn-sm" onclick="approveRequest('${entry.id}')">Approve</button>`
-            : entry.status === 'approved' ? '<span class="queue-approved">✓ Queued</span>' : ''}
-          <button class="btn btn-danger btn-sm" onclick="skipRequest('${entry.id}')">✕</button>
+        <span class="req-user" title="${escHtml(user)}">${escHtml(user)}</span>
+        <span class="req-time">${item?.durationMs ? songClock(item.durationMs) : ''}</span>
+        <div class="req-actions">
+          ${pending && item ? '<button class="btn btn-primary btn-sm btn-approve">Approve</button>' : ''}
+          ${pending ? '' : '<span class="queue-approved">Queued</span>'}
+          <button class="btn btn-secondary btn-sm req-deny" aria-label="${pending ? 'Deny' : 'Remove'} ${escHtml(title)}">${pending ? 'Deny' : 'Remove'}</button>
         </div>`;
+      el.querySelector('.btn-approve')?.addEventListener('click', () => approveRequest(entry.id));
+      el.querySelector('.req-deny').addEventListener('click', () => skipRequest(entry.id));
       list.appendChild(el);
       updateSidebarCounts();
     }
@@ -3155,13 +3302,29 @@
     // offering the button, so a second click sent the same track to the player again.
     function markQueueItemApproved(entry) {
       if (!entry || entry.status !== 'approved') return;
-      const actions = document.querySelector(`#qi-${entry.id} .queue-item-actions .btn-approve`);
-      if (!actions) return;
+      const row = document.getElementById(`qi-${entry.id}`);
+      const approve = row?.querySelector('.btn-approve');
+      if (!approve) return;
       const badge = document.createElement('span');
       badge.className = 'queue-approved';
-      badge.textContent = '\u2713 Queued';
-      actions.replaceWith(badge);
+      badge.textContent = 'Queued';
+      approve.replaceWith(badge);
+      row.classList.remove('pending');
+      row.querySelector('.tag')?.remove();
+      const deny = row.querySelector('.req-deny');
+      deny.textContent = 'Remove';
+      deny.setAttribute('aria-label', `Remove ${entry.resolvedItem?.name || entry.query}`);
       updateSidebarCounts();
+    }
+
+    function updateRequestTotals() {
+      const rows = [...document.querySelectorAll('#queue-list .queue-item')];
+      // A total only when every song has a length, or it would read short.
+      const ms = rows.every(r => r.dataset.ms) ? rows.reduce((n, r) => n + Number(r.dataset.ms), 0) : 0;
+      document.getElementById('req-total').textContent = rows.length
+        ? `${rows.length} ${rows.length === 1 ? 'song' : 'songs'}${ms ? ` · ${Math.round(ms / 60000)} min` : ''}` : '';
+      document.getElementById('req-wish-count').textContent = document.querySelectorAll('#wishlist-list .wishlist-item').length;
+      document.getElementById('req-hist-count').textContent = document.querySelectorAll('#history-list .queue-item').length;
     }
 
     // Slide a request row out instead of having it blink out of existence. The
@@ -3180,7 +3343,7 @@
       el.classList.add('leaving');
       requestAnimationFrame(() => {
         el.style.height = '0px';
-        el.style.marginBottom = '-4px';           // cancels .requests-list gap
+        el.style.minHeight = '0';
         el.style.paddingTop = '0';
         el.style.paddingBottom = '0';
       });
@@ -3198,22 +3361,20 @@
     async function approveRequest(id) {
       const btn = document.querySelector(`#qi-${id} .btn-approve`);
       if (btn) { btn.disabled = true; btn.textContent = 'Queuing\u2026'; }
-      const res = await fetch(`/api/queue/${id}/approve`, { method: 'POST' }).catch(() => null);
       // The broadcast normally repaints this; on failure put the button back so the
       // request is not stranded looking half-done.
-      if ((!res || !res.ok) && btn) { btn.disabled = false; btn.textContent = 'Approve'; }
+      if (!await requestWrite(`/api/queue/${encodeURIComponent(id)}/approve`, 'Could not approve') && btn) { btn.disabled = false; btn.textContent = 'Approve'; }
     }
 
     async function skipRequest(id) {
-      await fetch(`/api/queue/${id}/skip`, { method: 'POST' });
-      removeRowAnimated(document.getElementById(`qi-${id}`), flingX());
+      if (await requestWrite(`/api/queue/${encodeURIComponent(id)}/skip`, 'Could not remove that request')) {
+        removeRowAnimated(document.getElementById(`qi-${id}`), flingX());
+      }
     }
 
     document.getElementById('btn-clear-queue').addEventListener('click', async () => {
       for (const el of document.querySelectorAll('[id^="qi-"]')) {
-        const id = el.id.replace('qi-', '');
-        await fetch(`/api/queue/${id}/skip`, { method: 'POST' });
-        removeRowAnimated(el, flingX());
+        await skipRequest(el.id.replace('qi-', ''));
       }
       // Deliberately not stamping the empty state in here: the rows are still on
       // their way out, and overwriting the list would delete them mid-flight.
@@ -3231,7 +3392,7 @@
       for (const [id, text] of Object.entries(REQUEST_EMPTY)) {
         const list = document.getElementById(id);
         if (!list || list.children.length) continue;
-        list.innerHTML = `<div class="empty-state" style="padding:20px 0">${text}</div>`;
+        list.innerHTML = `<div class="empty-state">${text}</div>`;
       }
       updateSidebarCounts();
     }
@@ -3246,18 +3407,20 @@
       const el = document.createElement('div');
       el.className = 'queue-item played';
       el.id = `hi-${entry.id}`;
-      const title = entry.resolvedItem
-        ? `${escHtml(entry.resolvedItem.artist)} \u2014 ${escHtml(entry.resolvedItem.name)}`
-        : escHtml(entry.query);
+      const item = entry.resolvedItem;
+      const title = item ? item.name : entry.query;
+      const by = [item?.artist, `@${entry.user}`].filter(Boolean).join(' · ');
       const when = entry.playedAt
         ? new Date(entry.playedAt).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' })
         : '';
       el.innerHTML = `
-        <div class="queue-item-info">
-          <div class="queue-item-title">${title}</div>
-          <div class="queue-item-meta">${escHtml(entry.user)}${when ? ' \u00b7 ' + when : ''}</div>
-        </div>`;
+        <div class="req-info">
+          <div class="req-title" title="${escHtml(title)}">${escHtml(title)}</div>
+          <div class="req-sub">${escHtml(by)}</div>
+        </div>
+        <span class="req-time">${when}</span>`;
       prepend ? list.prepend(el) : list.appendChild(el);
+      updateRequestTotals();
     }
 
     document.getElementById('btn-clear-history').addEventListener('click', () => {
@@ -3273,28 +3436,30 @@
       const el = document.createElement('div');
       el.className = 'wishlist-item';
       el.id = `wi-${entry.id}`;
+      const when = entry.addedAt
+        ? new Date(entry.addedAt).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' })
+        : '';
       el.innerHTML = `
-        <div class="queue-item-info">
-          <div class="queue-item-title">${escHtml(entry.query)}</div>
-          <div class="queue-item-meta">requested by ${escHtml(entry.user)} · not in library</div>
+        <div class="req-info">
+          <div class="req-title" title="${escHtml(entry.query)}">"${escHtml(entry.query)}"</div>
+          <div class="req-sub">@${escHtml(entry.user)} · nothing playable matched</div>
         </div>
-        <div class="queue-item-actions">
-          <button class="btn btn-danger btn-sm" onclick="removeWishlist('${entry.id}')">✕</button>
-        </div>`;
+        <span class="req-time">${when}</span>
+        <button class="link-btn" aria-label="Remove ${escHtml(entry.query)} from the wishlist">Remove</button>`;
+      el.querySelector('button').addEventListener('click', () => removeWishlist(entry.id));
       list.appendChild(el);
       updateSidebarCounts();
     }
 
     async function removeWishlist(id) {
-      await fetch(`/api/wishlist/${id}`, { method: 'DELETE' });
-      removeRowAnimated(document.getElementById(`wi-${id}`), flingX());
+      if (await requestWrite(`/api/wishlist/${encodeURIComponent(id)}`, 'Could not remove that item', 'DELETE')) {
+        removeRowAnimated(document.getElementById(`wi-${id}`), flingX());
+      }
     }
 
     document.getElementById('btn-clear-wishlist').addEventListener('click', async () => {
       for (const el of document.querySelectorAll('[id^="wi-"]')) {
-        const id = el.id.replace('wi-', '');
-        await fetch(`/api/wishlist/${id}`, { method: 'DELETE' });
-        removeRowAnimated(el, flingX());
+        await removeWishlist(el.id.replace('wi-', ''));
       }
       setTimeout(refreshRequestEmptyStates, 450);
     });
