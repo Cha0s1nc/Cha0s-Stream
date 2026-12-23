@@ -1,6 +1,10 @@
-# The Flathub manifest's template. update-sources.sh fills in the commit
-# (@COMMIT@) and writes xyz.chaosinc.stream.yml plus generated-sources.json
-# beside this file; those two are what Flathub builds. See FLATHUB.md.
+# CI test-build manifest, written by Claude. NOT for Flathub: Flathub's
+# requirements bar AI-generated or AI-assisted content in manifests, even when
+# disclosed, so the manifest submitted there has to be written by hand
+# (FLATHUB.md). This one builds the same way Flathub does (from a git commit,
+# offline) so CI catches packaging problems and ships a test bundle.
+# update-sources.sh fills in the commit (@COMMIT@) and writes test-build.yml
+# plus generated-sources.json beside this file.
 id: xyz.chaosinc.stream
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'

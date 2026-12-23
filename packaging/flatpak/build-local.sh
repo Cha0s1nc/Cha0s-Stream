@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the manifest update-sources.sh wrote, the way Flathub does (offline),
-# and installs it for this user:
+# Builds the CI test-build manifest update-sources.sh wrote, the way Flathub
+# builds (offline), and installs it for this user:
 #
 #   packaging/flatpak/build-local.sh [bundle.flatpak]
 #   flatpak run xyz.chaosinc.stream
@@ -17,12 +17,12 @@ BUNDLE=${1:+$(cd "$(dirname "$1")" && pwd)/$(basename "$1")}
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK="${XDG_CACHE_HOME:-$HOME/.cache}/cha0s-stream-flatpak"
 mkdir -p "$WORK"
-[ -f "$HERE/xyz.chaosinc.stream.yml" ] || { echo "Run update-sources.sh first." >&2; exit 1; }
+[ -f "$HERE/test-build.yml" ] || { echo "Run update-sources.sh first." >&2; exit 1; }
 
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 cd "$HERE"
 flatpak-builder --user --install --force-clean --sandbox --install-deps-from=flathub \
-  --state-dir="$WORK/state" --repo="$WORK/repo" "$WORK/build" xyz.chaosinc.stream.yml
+  --state-dir="$WORK/state" --repo="$WORK/repo" "$WORK/build" test-build.yml
 echo "Installed. Run it with: flatpak run xyz.chaosinc.stream"
 
 if [ -n "$BUNDLE" ]; then

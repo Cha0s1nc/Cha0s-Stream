@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Writes the Flathub manifest for one release from flatpak-template.yml:
+# Writes the CI test-build manifest for one commit from flatpak-template.yml:
 #
-#   packaging/flatpak/update-sources.sh v2.5.0
+#   packaging/flatpak/update-sources.sh <tag or sha>
+#
+# Not the Flathub manifest: see FLATHUB.md.
 #
 # Pins the app's source to that tag's commit (or a full commit sha, for a test
 # build) and runs flatpak-node-generator on that commit's package-lock.json, so
-# every npm package and the Electron zip are sources Flathub downloads before
-# its offline build. Writes xyz.chaosinc.stream.yml and generated-sources.json
-# here (both gitignored); copy them into the Flathub repo (FLATHUB.md). Rerun it
-# for every release. Needs git, python3 and network.
+# every npm package and the Electron zip are downloaded before the offline
+# build. Writes test-build.yml and generated-sources.json here (both
+# gitignored). Needs git, python3 and network.
 set -euo pipefail
 
 REF=${1:?usage: update-sources.sh <tag or commit>}
@@ -32,5 +33,5 @@ git -C "$ROOT" show "$COMMIT:package-lock.json" > "$WORK/package-lock.json"
 git -C "$ROOT" show "$COMMIT:package.json" > "$WORK/package.json"
 "$VENV/bin/flatpak-node-generator" npm "$WORK/package-lock.json" -o "$HERE/generated-sources.json"
 
-sed "s|'@COMMIT@'|$COMMIT|" "$HERE/flatpak-template.yml" > "$HERE/xyz.chaosinc.stream.yml"
-echo "Wrote xyz.chaosinc.stream.yml and generated-sources.json for $REF ($COMMIT)"
+sed "s|'@COMMIT@'|$COMMIT|" "$HERE/flatpak-template.yml" > "$HERE/test-build.yml"
+echo "Wrote test-build.yml and generated-sources.json for $REF ($COMMIT)"
