@@ -579,7 +579,13 @@ function sendOSMediaKey(action) {
     prev:  { win32: `powershell -Command "(New-Object -ComObject WScript.Shell).SendKeys([char]177)"`, linux: `xdotool key XF86AudioPrev` },
   };
 
-  const cmd = platform === 'darwin' ? darwinCmds[action] : commands[action]?.[platform];
+  // The Flatpak has no xdotool (and Wayland takes no injected keys anyway), so
+  // it drives the player over MPRIS with the playerctl it bundles.
+  const flatpakCmds = { play: 'playerctl play-pause', pause: 'playerctl play-pause', next: 'playerctl next', prev: 'playerctl previous' };
+
+  const cmd = platform === 'darwin' ? darwinCmds[action]
+    : (platform === 'linux' && process.env.FLATPAK_ID) ? flatpakCmds[action]
+    : commands[action]?.[platform];
   if (!cmd) throw new Error(`OS media key not supported for ${action} on ${platform}`);
   return new Promise((resolve, reject) => exec(cmd, err => err ? reject(err) : resolve()));
 }

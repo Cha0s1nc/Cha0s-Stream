@@ -214,6 +214,10 @@ function openUpdaterWindow(updateInfo) {
 // distro's release file is the best available signal for deb vs rpm.
 function linuxPackageKind() {
   if (process.env.APPIMAGE) return 'AppImage';
+  // deb and rpm install under /opt. Anywhere else is the tarball (or the
+  // Flatpak), which has no installer to hand over, so it gets the release page
+  // rather than a deb or rpm that would install a second copy.
+  if (!process.execPath.startsWith('/opt/')) return null;
   // ponytail: a deb installed on an rpm distro (or vice versa) guesses wrong.
   // Read the app's owning package manager if that ever actually happens.
   if (fs.existsSync('/etc/debian_version')) return 'deb';
@@ -248,6 +252,12 @@ function pickAsset(assets = []) {
 }
 
 async function checkForUpdates() {
+  // Flathub delivers the Flatpak's updates, and apps there must not update
+  // themselves.
+  if (process.env.FLATPAK_ID) {
+    console.log('[updater] Flatpak build: updates come from Flathub');
+    return { hasUpdate: false };
+  }
   console.log('[updater] Checking for update...');
   if (updaterWindow && !updaterWindow.isDestroyed()) {
     updaterWindow.webContents.send('updater:log', 'Checking for update...');

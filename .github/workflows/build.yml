@@ -190,7 +190,7 @@ jobs:
           path: dist/*.dmg
           retention-days: 7
 
-  # ── Linux (AppImage + rpm + deb) ───────────────────────────────────────────
+  # ── Linux (AppImage + tarball + rpm + deb) ─────────────────────────────────
   build-linux:
     needs: [setup, test]
     # Pinned as in Cascade: ubuntu-latest became 26.04, whose rpm 6 fails the
@@ -229,6 +229,13 @@ jobs:
           path: dist/*.AppImage
           retention-days: 7
 
+      - name: Upload tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux-tarball
+          path: dist/*.tar.gz
+          retention-days: 7
+
       - name: Upload rpm (Fedora)
         uses: actions/upload-artifact@v4
         with:
@@ -243,9 +250,49 @@ jobs:
           path: dist/*.deb
           retention-days: 7
 
+  # ── Flatpak ────────────────────────────────────────────────────────────────
+  # Builds packaging/flatpak's manifest exactly as Flathub would (from this
+  # commit on GitHub, offline, every npm package pinned) and ships it as a
+  # single-file bundle until Stream is on Flathub. A bundle gets no updates.
+  # Everything that can fail is in one step allowed to fail, as in Cascade: a
+  # Flatpak problem must not hold back the other installers.
+  build-flatpak:
+    needs: [setup, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # A cold run downloads the freedesktop SDK, the Electron BaseApp and the
+      # Node extension (about 1 GB). Ubuntu 24.04 stops bubblewrap from making
+      # the user namespaces flatpak-builder needs, hence the sysctl.
+      - name: Build
+        id: build
+        continue-on-error: true
+        timeout-minutes: 50
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder python3-venv
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          packaging/flatpak/update-sources.sh "$GITHUB_SHA"
+          mkdir -p dist
+          packaging/flatpak/build-local.sh "dist/Cha0s.Stream-${VERSION}-x86_64.flatpak"
+
+      - if: steps.build.outcome != 'success'
+        run: echo "::warning::The Flatpak did not build; the release goes out without it."
+
+      - if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux-flatpak
+          path: dist/*.flatpak
+          retention-days: 7
+
   # ── Release ────────────────────────────────────────────────────────────────
   release:
-    needs: [setup, test, build-windows, build-mac, build-linux]
+    needs: [setup, test, build-windows, build-mac, build-linux, build-flatpak]
     if: needs.setup.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:

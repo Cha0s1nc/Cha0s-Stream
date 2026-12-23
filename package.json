@@ -111,6 +111,12 @@
           ]
         },
         {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "rpm",
           "arch": [
             "x64"
