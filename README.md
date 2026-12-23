@@ -219,7 +219,7 @@ Each alert type has its own colour, message template, and optional sound.
 
 Add the chat browser source URL as a transparent Browser Source in OBS. Displays live Twitch chat with emotes, badges, and configurable appearance.
 
-Appearance is configured under **Settings → Overlays → Chat** or via the visual **Overlay Editor** at [chaosinc.xyz](https://chaosinc.xyz/github/projects/cha0s-stream/overlay-editor).
+Appearance is configured under **Settings → Overlays → Chat** or via the visual **Overlay Editor** at [chaosinc.xyz](https://chaosinc.xyz/project/stream/overlay-editor).
 
 ### Alert overlay
 

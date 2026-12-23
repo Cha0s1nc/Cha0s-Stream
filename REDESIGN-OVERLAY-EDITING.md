@@ -80,7 +80,7 @@ No settings of its own. It renders the Events and Chat configs together (both cu
 
 | Overlay | Where it goes | Target classes the app lists beside the box | Validation |
 |---|---|---|---|
-| Events | `<style id="custom-styles">`, after the base and animation styles, so it wins on equal specificity | "Available: .alert .alert-follow .alert-cheer .alert-sub .alert-resub .alert-giftsub; Inner: .alert-icon .alert-label .alert-main; Color var: --alert-color". The list leaves out `.alert-body` and `.alert-sub`, which exist, and `.alert.leaving` for the exit animation. | None. Stored as a raw string, injected as text, no size limit. Can import a `.css` file. |
+| Events | `<style id="custom-styles">`, after the base and animation styles, so it wins on equal specificity | "Available: .alert .alert-follow .alert-cheer .alert-sub .alert-resub .alert-giftsub; Inner: .alert-icon .alert-label .alert-main; Color var: --alert-color". The cheer/resub message line was also named `.alert-sub`, which collided with the Sub card's type class; it is now `.alert-message`, and the list includes `.alert-body`, `.alert-message` and `.alert.leaving`. | None. Stored as a raw string, injected as text, no size limit. Can import a `.css` file. |
 | Chat | `<style id="custom-styles">` | "body · .chat-msg · .chat-name · .chat-text · .chat-badge · .chat-badges · .chat-ts". Not listed but real: `.chat-emote .chat-colon .chat-source`. | None |
 | Combined | `custom-alert-styles` and `custom-chat-styles`, same strings as above | same as above | None |
 | Now Playing | none (OBS field only) | see variables above | n/a |

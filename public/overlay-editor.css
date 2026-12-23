@@ -37,7 +37,7 @@
 .oe-tests { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
 .oe-url { display: flex; gap: 8px; }
 .oe-url .setting-input { flex: 1; width: auto; min-width: 0; }
-.oe-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 10px; }
+.oe-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 10px; align-items: end; }
 .oe-nums label { display: flex; flex-direction: column; gap: 6px; font: var(--calm-type-small); color: var(--text2); }
 .oe-nums .setting-input, .oe-side .oe-full { width: 100%; }
 .oe-type-top { display: flex; align-items: center; gap: 10px; }
@@ -57,8 +57,9 @@
 .oe-main .set-hint { margin: 10px 0 0; }
 
 @media (max-width: 1100px) {
-  .oe-head { padding-right: 16px; }
-  .oe-bar { padding: 0 16px 8px; }
+  .oe-head { padding-right: 12px; }
+  .oe-head .page-title { padding-left: 12px; }
+  .oe-bar { padding: 0 12px 8px; }
   .oe-body { gap: 8px; padding: 0 12px 12px; }
   .oe-main { padding: 12px; }
   .oe-side { width: 232px; }
