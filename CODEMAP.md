@@ -136,6 +136,7 @@ uses PKCE + a dedicated auth port (3773), settings persist to `.env`.
 ## public/
 Single-file pages, no build. `index.html` (3504 lines) is the whole dashboard
 SPA (vanilla JS). `nowplaying/overlay/alerts/chat.html` are browser sources.
+The frame is a sidebar (`.sidenav`: pages, now playing, connections, settings) plus one `.main` panel; each `.nav-item[data-panel=x]` shows `#tab-x`. The dashboard's look comes from `calm-tokens.css` (a copy of the shared Cha0s Calm tokens; edit it in `~/Cha0s Design/Cha0s Calm/` and copy it back) and the bundled fonts in `public/fonts/`. `index.html`'s `:root` maps Stream's own variable names onto the `--calm-` ones. The overlay pages do not use Calm: they are the on-stream look.
 
 ## Guard relay (`relay-client.js`)
 

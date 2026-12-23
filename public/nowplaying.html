@@ -188,6 +188,7 @@
     </div>
   </div>
 
+<script src="/overlay-preview.js"></script>
 <script>
   // Everything is a query parameter so the overlay stays a plain browser source
   // with no state of its own - copy a URL, paste it into OBS, done.
@@ -369,17 +370,24 @@
   }
   setInterval(tick, 250);
 
+  // The listener sends the whole payload on every change, so this is a
+  // replacement rather than a patch; a null track means nothing is playing.
+  function nowPlaying(data) {
+    track = data.track ? data : null;
+    positionAt = Date.now();
+    render();
+    tick();
+  }
+
+  // The dashboard editor's "Nothing playing", through the same path.
+  const sampled = previewSamples(d => { if (d.event === 'now_playing') nowPlaying(d); });
+
   function connect() {
     const ws = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + (new URLSearchParams(location.search).get('preview') === '1' ? '' : '/?overlay=nowplaying'));
     ws.onmessage = (e) => {
       let data; try { data = JSON.parse(e.data); } catch { return; }
-      if (data.event !== 'now_playing') return;
-      // The listener sends the whole payload on every change, so this is a
-      // replacement rather than a patch; a null track means nothing is playing.
-      track = data.track ? data : null;
-      positionAt = Date.now();
-      render();
-      tick();
+      if (data.event !== 'now_playing' || sampled(data.event)) return;
+      nowPlaying(data);
     };
     ws.onclose = () => setTimeout(connect, 3000);
     ws.onerror = () => {};

@@ -96,6 +96,13 @@ test('handshake, serial command.run, reply capture, idempotency', async () => {
   assert.equal(byId.b.reply, 'done: !sr two');
   assert.equal(results.filter((r) => r.id === 'a').length, 2);
 
+  // Cover art links hold the Jellyfin server's address, so they stay on this machine
+  deps.state.queue.push({ id: 'q1', resolvedItem: { name: 'Awake', art: '/api/art?u=http%3A%2F%2F10.0.0.5' } });
+  wss._ws.send(JSON.stringify({ type: 'queue.list', id: 'q' }));
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(results.find((r) => r.id === 'q').queue, [{ id: 'q1', resolvedItem: { name: 'Awake' } }]);
+  assert.ok(deps.state.queue[0].resolvedItem.art, 'our own copy keeps it');
+
   wss.close();
   server.close();
   relay.stop();

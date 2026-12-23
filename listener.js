@@ -14,7 +14,7 @@ const PERSIST_KEYS = [
   'SONG_REQUEST_APPROVAL','SONG_REQUEST_FILTERS','CIDER_STOREFRONT',
   'COMMANDS_CONFIG','CUSTOM_COMMANDS','REDEEM_ACTIONS',
   'ALERT_MODE','ALERT_OBS_SOURCE','ALERT_OBS_DURATION','ALERT_CUSTOM_CONFIG',
-  'CHAT_OVERLAY_CONFIG','CHAT_OVERLAY_CHANNEL','CHAT_CHANNELS','CHAT_TABS','CHAT_FILTERS','CHAT_HISTORY_ENABLED','OVERLAY_MODE','OVERLAYS_ENABLED','NOWPLAYING_CONFIG',
+  'CHAT_OVERLAY_CONFIG','CHAT_OVERLAY_CHANNEL','CHAT_CHANNELS','CHAT_TABS','CHAT_FILTERS','CHAT_MOD_BUTTONS','CHAT_HISTORY_ENABLED','OVERLAY_MODE','OVERLAYS_ENABLED','NOWPLAYING_CONFIG',
   'SEVENTV_ENABLED','BTTV_ENABLED','FFZ_ENABLED','SEVENTV_BADGES_ENABLED',
   'EVENT_TRIGGERS',
   'TTS_ENABLED','TTS_VOICE','TTS_RATE',
@@ -100,6 +100,8 @@ const DEV_MODE = process.env.DEV_MODE === 'true' ||
 
 const { isLocalRequest } = require('./local-only');
 const { overlayForUrl, overlayForSocket, deriveStates: deriveOverlayStates } = require('./overlay-usage');
+const { makeBitrateMeter, sourceKind } = require('./obs-stats');
+const obsBitrate = makeBitrateMeter();
 
 const app = express();
 // Loopback-only, and not reachable from other web pages either: see local-only.js.
@@ -124,6 +126,13 @@ const PORT = process.env.LISTENER_PORT || 3000;
 // Guard <-> Stream relay client. init() is called near the mod server block once
 // its dependencies exist; every method is a no-op until then / until connected.
 const relayClient = require('./relay-client');
+const { feedSubscriptions, feedEntry, createFeed, REMOVAL_TYPES, removalFor } = require('./stream-events');
+const { withoutRemoved } = require('./public/chat-removal');
+const { MOD_TYPES, OWN_TYPES, holdFor, createHolds, answerHold } = require('./holds');
+const { handleCompose, isCommandText, runCommand, commandList, buttonProblem, prepareButton } = require('./twitch-commands');
+const { modButtonConfig, MOD_BUTTONS_MAX } = require('./public/chat-mod');
+const { createTwitchAccount } = require('./twitch-account');
+const { BROADCASTER_SCOPES } = require('./twitch-scopes');
 const OBS_HOST = process.env.OBS_HOST || 'localhost';
 const OBS_PORT = process.env.OBS_PORT || 4455;
 const OBS_PASSWORD = process.env.OBS_PASSWORD;
@@ -132,9 +141,9 @@ const OBS_PASSWORD = process.env.OBS_PASSWORD;
 // permission: one of PERMISSION_LEVELS, lowest to highest
 const PERMISSION_LEVELS = ['everyone', 'subscriber', 'vip', 'moderator', 'lead_moderator', 'broadcaster'];
 // sources: any combination of 'chat' | 'whisper' | 'redemption_input'
-// response: chat reply template — supports {user}, {song}, {result}, {query}. Empty = no reply.
+// response: chat reply template, supports {user}, {song}, {link}, {result}, {query}. Empty = no reply.
 const DEFAULT_COMMANDS = {
-  song:      { enabled: true,  permission: 'everyone',    sources: ['chat','whisper'],                    response: 'Now playing: {song}',                          description: "Show what's currently playing" },
+  song:      { enabled: true,  permission: 'everyone',    sources: ['chat','whisper'],                    response: 'Now playing: {song} {link}',                   description: "Show what's currently playing" },
   sr:        { enabled: true,  permission: 'everyone',    sources: ['chat','whisper','redemption_input'], response: '@{user} — {result}',                           description: 'Request a song (!sr <query>)' },
   play:      { enabled: true,  permission: 'moderator',   sources: ['chat','whisper'],                    response: '{result}',                                     description: 'Resume playback' },
   pause:     { enabled: true,  permission: 'moderator',   sources: ['chat','whisper'],                    response: '{result}',                                     description: 'Pause playback' },
@@ -221,6 +230,16 @@ function savePluginStore() {
 // Registry of loaded plugins: id -> { manifest, filePath, enabled }
 const loadedPlugins = new Map();
 
+// Who registered what, so reloading one plugin leaves the others listening.
+let pluginListeners = [];
+function unhookPlugin(id) {
+  for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
+    if (cfg.pluginId === id) delete state.pluginCommands[cmd];
+  }
+  for (const l of pluginListeners) if (l.pluginId === id) pluginEvents.off(l.event, l.handler);
+  pluginListeners = pluginListeners.filter(l => l.pluginId !== id);
+}
+
 function createPluginApi(pluginId) {
   return {
     addCommand(name, config) {
@@ -229,7 +248,10 @@ function createPluginApi(pluginId) {
     removeCommand(name) {
       delete state.pluginCommands[name.toLowerCase()];
     },
-    on(event, handler)  { pluginEvents.on(event, handler); },
+    on(event, handler) {
+      pluginEvents.on(event, handler);
+      pluginListeners.push({ pluginId, event, handler });
+    },
     off(event, handler) { pluginEvents.off(event, handler); },
     sendChat: (text) => sendChatMessage(text),
     get obs() { return obs; },
@@ -255,12 +277,7 @@ function loadPlugin(filePath) {
       console.log(`Plugin ${filePath}: missing required fields (id, name, register)`);
       return null;
     }
-    // Remove old commands from this plugin if reloading
-    for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
-      if (cfg.pluginId === manifest.id) delete state.pluginCommands[cmd];
-    }
-    // Remove old event listeners from this plugin
-    pluginEvents.removeAllListeners();
+    unhookPlugin(manifest.id);
     const enabled = pluginStore[`__enabled_${manifest.id}`] !== false;
     if (enabled) {
       const api = createPluginApi(manifest.id);
@@ -422,7 +439,7 @@ async function refreshOverlaySources() {
       const overlay = overlayForUrl(inputSettings.url, PORT);
       if (!overlay) continue;
       const { videoActive } = await obs.call('GetSourceActive', { sourceName: inputName });
-      found.push({ overlay, active: videoActive });
+      found.push({ name: inputName, overlay, active: videoActive });
     }
     overlayObsSources = found;
   } catch {} // keep the last answer; the next event or poll tries again
@@ -555,10 +572,19 @@ async function getControllableSession() {
  * Approve a pending request: hand it to the player as "play next".
  *
  * Shared by the dashboard route and the relay client, so the two cannot drift.
+ * One at a time: each approval has to see where the one before it landed.
  */
-async function approveQueueEntry(id, via) {
+let approving = Promise.resolve();
+function approveQueueEntry(id, via) {
+  const run = approving.then(() => approveNow(id, via));
+  approving = run.catch(() => {});
+  return run;
+}
+
+async function approveNow(id, via) {
   const entry = state.queue.find(e => e.id === id);
   if (!entry) return { status: 404, body: { error: 'Not found' } };
+  if (entry.status === 'approved') return { status: 200, body: { ok: true } }; // a double click must not queue it twice
   if (!entry.resolvedItem) return { status: 400, body: { error: 'No resolved item' } };
   try {
     const { label, queueNext } = mediaAdapter();
@@ -708,7 +734,8 @@ async function spotifyGetCurrentTrack() {
       title:     data.item.name,
       artist:    data.item.artists?.map(a => a.name).join(', ') || 'Unknown',
       album:     data.item.album?.name || '',
-      id:        data.item.id,
+      id:        data.item.uri,   // not .id: requests are queued by uri, and the two are compared
+      url:       data.item.external_urls?.spotify,
       // images[0] is the largest Spotify offers; the overlay scales it down.
       art:        data.item.album?.images?.[0]?.url || null,
       durationMs: data.item.duration_ms ?? null,
@@ -788,6 +815,8 @@ async function cascadeGetNowPlaying() {
 // modes - nothing ever broadcast there.
 let nowPlayingTimer = null;
 let nowPlayingCurrent = null;
+let nowPlayingRun = 0;          // bumped on stop, so a poll still in flight is dropped
+let stopCiderEvents = null;
 
 // Spotify and Jellyfin are network round trips; Cascade is a loopback read and
 // can afford to be snappier.
@@ -801,25 +830,48 @@ function nowPlayingStartPolling() {
   // Spotify without credentials would poll forever and always answer null.
   if (adapter.available && !adapter.available()) return;
 
+  const run = nowPlayingRun;
+  let busy = false, again = false, sampledAt = 0;
+  // One at a time: with events and the timer both asking, a slow answer must not
+  // land on top of a newer one. A request during a poll earns one more after it.
   const poll = async () => {
-    // The mode can change under us between ticks; the next call re-arms.
-    if (mediaMode() !== mode) return;
-    let track = null;
-    try { track = await adapter.nowPlaying(); } catch { track = null; }
-    const now = formatTrack(track);
-    const playing = track?.isPlaying ?? false;
-    const changed = now !== formatTrack(nowPlayingCurrent) || playing !== (nowPlayingCurrent?.isPlaying ?? false);
-    nowPlayingCurrent = track;
-    // Before the broadcast, so the payload below carries this track's requester
-    // rather than the previous one's.
-    reconcileQueueWithTrack(track);
-    if (changed) broadcast(nowPlayingPayload(track));
+    if (busy) { again = true; return; }
+    busy = true;
+    do {
+      again = false;
+      let track = null;
+      try { track = await adapter.nowPlaying(); } catch { track = null; }
+      // Stopped or restarted while waiting, or the mode changed under us.
+      if (run !== nowPlayingRun || mediaMode() !== mode) return;
+      const now = formatTrack(track);
+      const playing = track?.isPlaying ?? false;
+      const changed = now !== formatTrack(nowPlayingCurrent) || track?.url !== nowPlayingCurrent?.url || playing !== (nowPlayingCurrent?.isPlaying ?? false)
+        || (mode === 'cider' && seeked(nowPlayingCurrent, sampledAt, track?.positionMs / 1000));
+      nowPlayingCurrent = track;
+      sampledAt = Date.now();
+      // Before the broadcast, so the payload below carries this track's requester
+      // rather than the previous one's.
+      reconcileQueueWithTrack(track);
+      if (changed) broadcast(nowPlayingPayload(track));
+    } while (again);
+    busy = false;
   };
+  const every = ms => { clearInterval(nowPlayingTimer); nowPlayingTimer = setInterval(poll, ms); };
   // Once straight away, then on the interval. Waiting a full period first left
   // nowPlayingCurrent null, so anything connecting in those first seconds - an
   // OBS source starting with the app - was told nothing was playing.
   poll();
-  nowPlayingTimer = setInterval(poll, NOW_PLAYING_POLL_MS[mode] || 8000);
+  every(NOW_PLAYING_POLL_MS[mode] || 8000);
+  // Cider says when something changes, so the timer is only the safety net while
+  // that socket is up.
+  if (mode === 'cider') {
+    stopCiderEvents = watchCider({
+      WebSocket, url: `${CIDER_HOST.replace('http', 'ws')}/socket.io/?EIO=4&transport=websocket`,
+      onChange: poll,
+      onTime: data => { if (seeked(nowPlayingCurrent, sampledAt, data?.currentPlaybackTime)) poll(); },
+      onUp: up => { every(up ? 15000 : NOW_PLAYING_POLL_MS.cider); poll(); },
+    });
+  }
 }
 
 // --- Request lifecycle ---------------------------------------------------
@@ -827,8 +879,11 @@ function nowPlayingStartPolling() {
 // half is the bit with the side effects.
 const { reconcile: reconcileQueue } = require('./queue-lifecycle');
 const { parseAllowlist, hostAllowed, pathAllowed } = require('./script-allowlist');
-const { isHomeChannel, normalizeLogin, parseChannelList } = require('./chat-channels');
-const { parseIrcMessage } = require('./irc-parse');
+const { isHomeChannel, normalizeLogin } = require('./chat-channels');
+const { createGuestChannels } = require('./guest-channels');
+const { createIrcReader } = require('./irc-guest');
+const { parseIrcMessage, parseIrcModeration } = require('./irc-parse');
+const { webLink, catalogId, queueBehindWaiting, watchCider, seeked, connectError } = require('./cider');
 
 let queuePlayingId = null;
 const HISTORY_MAX = 50;
@@ -853,6 +908,10 @@ function nowPlayingRequester() {
   return state.queue.find(e => e.id === queuePlayingId)?.user || null;
 }
 
+function proxyArt(url) {
+  return url ? (url.startsWith('/') ? url : `/api/art?u=${encodeURIComponent(url)}`) : null;
+}
+
 /**
  * The now_playing message, built in one place because it is sent from two: the
  * poller on a change, and every newly connected client.
@@ -875,10 +934,9 @@ function nowPlayingPayload(track) {
     requestedBy: nowPlayingRequester(),
     // Proxied so the overlay's canvas can read it - see /api/art. Art that is
     // already ours (Windows' thumbnail, /api/art/os) is a local path, not a URL.
-    art: track?.art
-      ? (track.art.startsWith('/') ? track.art : `/api/art?u=${encodeURIComponent(track.art)}`)
-      : null,
+    art: proxyArt(track?.art),
     durationMs: track?.durationMs ?? null,
+    link: webLink(track?.url),
     // Sampled at poll time, so an overlay wanting a smooth bar should tick
     // forward locally from here rather than waiting for the next poll.
     positionMs: track?.positionMs ?? null,
@@ -887,6 +945,8 @@ function nowPlayingPayload(track) {
 
 function nowPlayingStopPolling() {
   if (nowPlayingTimer) { clearInterval(nowPlayingTimer); nowPlayingTimer = null; }
+  if (stopCiderEvents) { stopCiderEvents(); stopCiderEvents = null; }
+  nowPlayingRun++;
   nowPlayingCurrent = null;
 }
 
@@ -924,7 +984,7 @@ async function getTwitchUserId(channelName, token) {
 // `fatal` is for the home channel: a rejected token there means nothing works, so
 // we latch and stop reconnecting. Guest channels pass fatal:false — one banned or
 // suspended channel must not take down ingest for every other one.
-// Returns the created subscription (we need its id to unsubscribe), or null.
+// Returns { sub } (we need its id to unsubscribe) or { sub: null, status, message }.
 async function subscribeEventSub(sessionId, type, condition, version = '1', { fatal = true } = {}) {
   const token = (process.env.TWITCH_OAUTH || '').replace(/^oauth:/i, '');
   const clientId = getEffectiveClientId();
@@ -939,15 +999,16 @@ async function subscribeEventSub(sessionId, type, condition, version = '1', { fa
       twitchAuthFailed = true;
       addLog('system', 'twitch',
         `Token rejected (${res.status}) — check Twitch settings. Auto-reconnect paused.`, false);
-      // Close the WebSocket — the close handler will skip reconnect because twitchAuthFailed is set
-      if (twitchWs) { twitchWs.removeAllListeners(); twitchWs.terminate(); twitchWs = null; }
+      // The listeners come off before the close, so say it is paused here.
+      state.twitch.paused = true;
+      dropTwitchSocket();
     } else {
       addLog('system', 'twitch', `Subscription failed (${type}): ${err.message || res.status}`, false);
     }
-    return null;
+    return { sub: null, status: res.status, message: err.message || '' };
   }
   const data = await res.json().catch(() => ({}));
-  return data.data?.[0] || null;
+  return { sub: data.data?.[0] || null };
 }
 
 async function unsubscribeEventSub(subId) {
@@ -964,95 +1025,147 @@ async function unsubscribeEventSub(subId) {
   }
 }
 
-// Subscribes to a guest channel's chat on the session we already have open.
-// user_id is us — that is what makes the subscription free and what our
-// user:read:chat scope authorizes.
-async function subscribeGuestChannel(login) {
-  const home = state.twitch.broadcasterId;
-  if (!twitchSessionId || !home) return { ok: false, error: 'Twitch not connected' };
+// Guest channels: guest-channels.js decides, these are its ways to reach Twitch.
+const ircReader = createIrcReader({
+  WebSocket,
+  // Straight to the dashboard and nowhere else: display only, like any guest.
+  onChat: msg => broadcast(msg),
+  onRemove: removal => removeFromChat(removal),
+  log: (detail, ok) => addLog('system', 'twitch', detail, ok),
+});
 
-  let id;
-  try {
-    id = await getTwitchUserId(login, process.env.TWITCH_OAUTH || '');
-  } catch (err) {
-    return { ok: false, error: `Lookup failed: ${err.message}` };
+// The chat subscription for one guest room. user_id is us: that is what makes it
+// free and what user:read:chat authorizes. Never fatal, so one refused channel
+// cannot tear down ingest for our own chat.
+async function subscribeGuest(id) {
+  const condition = { broadcaster_user_id: id, user_id: state.twitch.broadcasterId };
+  const { sub, status, message } = await subscribeEventSub(twitchSessionId, 'channel.chat.message',
+    condition, '1', { fatal: false });
+  if (!sub) return { status, message };
+  const subIds = [sub.id, ...await subscribeRemovals(condition), ...await subscribeHolds(id)];
+  await loadUnbanRequests(id);
+  return { subIds };
+}
+
+// Prompts: our own held messages everywhere, the rest where we moderate.
+async function subscribeHolds(id) {
+  const me = state.twitch.broadcasterId;
+  const wanted = [
+    ...OWN_TYPES.map(([type, version]) => [type, version, { broadcaster_user_id: id, user_id: me }]),
+    ...(id === me || account.canModerate(id) ? MOD_TYPES.map(([type, version]) => [type, version, { broadcaster_user_id: id, moderator_user_id: me }]) : []),
+  ];
+  const ids = [];
+  for (const [type, version, condition] of wanted) {
+    const { sub } = await subscribeEventSub(twitchSessionId, type, condition, version, { fatal: false });
+    if (sub) ids.push(sub.id);
   }
-  if (!id) return { ok: false, error: `No Twitch channel called "${login}"` };
-
-  // fatal:false — a banned, suspended or otherwise refused guest channel must not
-  // latch twitchAuthFailed and tear down ingest for our own chat.
-  const sub = await subscribeEventSub(twitchSessionId, 'channel.chat.message',
-    { broadcaster_user_id: id, user_id: home }, '1', { fatal: false });
-  if (!sub) return { ok: false, error: `Twitch refused a chat subscription for "${login}"` };
-
-  state.twitch.channels[login] = { id, subId: sub.id, error: null };
-  return { ok: true, login, id };
+  return ids;
 }
 
-function persistChannels() {
-  process.env.CHAT_CHANNELS = JSON.stringify(Object.keys(state.twitch.channels));
-  persistSettings();
-}
-
-async function joinChannel(input) {
-  const login = normalizeLogin(input);
-  if (!login) return { ok: false, error: 'That is not a valid Twitch channel name' };
-  if (login === normalizeLogin(process.env.TWITCH_CHANNEL)) {
-    return { ok: false, error: 'Your own channel is always shown' };
+// Unban requests that were already waiting before we connected.
+async function loadUnbanRequests(id) {
+  if (id !== state.twitch.broadcasterId && !account.canModerate(id)) return;
+  const r = await account.helix('GET', 'moderation/unban_requests',
+    { query: { broadcaster_id: id, moderator_id: state.twitch.broadcasterId, status: 'pending', first: 100 } });
+  for (const req of r.data) {
+    holds.add(holdFor('channel.unban_request.create', { ...req, broadcaster_user_id: id, broadcaster_user_login: req.broadcaster_login }).add);
   }
-  if (state.twitch.channels[login]) return { ok: true, login, already: true };
-
-  const result = await subscribeGuestChannel(login);
-  if (!result.ok) return result;
-  persistChannels();
-  addLog('system', 'twitch', `Joined #${login}`);
-  broadcast({ event: 'chat_channels', channels: listChannels() });
-  return result;
 }
 
-async function leaveChannel(input) {
-  const login = normalizeLogin(input);
-  const entry = state.twitch.channels[login];
-  if (!entry) return { ok: false, error: 'Not joined' };
-  delete state.twitch.channels[login];
-  persistChannels();
-  await unsubscribeEventSub(entry.subId);
-  addLog('system', 'twitch', `Left #${login}`);
-  broadcast({ event: 'chat_channels', channels: listChannels() });
-  return { ok: true, login };
-}
-
-function listChannels() {
-  return Object.entries(state.twitch.channels)
-    .map(([login, v]) => ({ login, id: v.id, error: v.error || null }));
-}
-
-// Re-join everything in CHAT_CHANNELS. Called only on a fresh EventSub session:
-// Twitch migrates subscriptions itself across a session_reconnect, so running
-// this on a reconnect would double every subscription.
-async function resubscribeSavedChannels() {
-  const saved = parseChannelList(process.env.CHAT_CHANNELS, process.env.TWITCH_CHANNEL);
-  state.twitch.channels = {};
-  for (const login of saved) {
-    const result = await subscribeGuestChannel(login);
-    if (!result.ok) {
-      // Keep the tab, mark it broken. Dropping it silently would lose the channel
-      // from the user's saved layout because of one bad reconnect.
-      state.twitch.channels[login] = { id: null, subId: null, error: result.error };
-      addLog('system', 'twitch', `Could not rejoin #${login}: ${result.error}`, false);
-    }
+// Deletes, timeouts, bans and clears, so those messages leave the screen.
+async function subscribeRemovals(condition) {
+  const ids = [];
+  for (const type of REMOVAL_TYPES) {
+    const { sub } = await subscribeEventSub(twitchSessionId, type, condition, '1', { fatal: false });
+    if (sub) ids.push(sub.id);
   }
-  if (saved.length) broadcast({ event: 'chat_channels', channels: listChannels() });
+  return ids;
+}
+
+const guests = createGuestChannels({
+  channels: () => state.twitch.channels,
+  session: () => twitchSessionId,
+  homeId: () => state.twitch.broadcasterId,
+  homeLogin: () => process.env.TWITCH_CHANNEL,
+  reconnecting: () => !!process.env.TWITCH_OAUTH && !state.twitch.paused && !twitchAuthFailed,
+  lookupId: login => getTwitchUserId(login, process.env.TWITCH_OAUTH || ''),
+  subscribe: subscribeGuest,
+  unsubscribe: unsubscribeEventSub,
+  irc: ircReader,
+  persist: () => { process.env.CHAT_CHANNELS = JSON.stringify(Object.keys(state.twitch.channels)); persistSettings(); },
+  changed: channels => broadcast({ event: 'chat_channels', channels }),
+  left: login => holds.removeChannel(login),
+  log: (detail, ok) => addLog('system', 'twitch', detail, ok),
+});
+
+// --- Moderation: what the token may do, and what is waiting ---
+const account = createTwitchAccount({
+  fetch: (...args) => fetch(...args),
+  token: () => process.env.TWITCH_OAUTH,
+  clientId: getEffectiveClientId,
+});
+const holds = createHolds({ onChange: list => broadcast({ event: 'chat_holds', holds: list }) });
+setInterval(() => holds.expire(), 15000).unref();
+
+// Which rooms get message buttons, and which features need a new sign-in.
+function chatModInfo() {
+  const home = normalizeLogin(process.env.TWITCH_CHANNEL);
+  return { moderates: [home, ...account.moderatedLogins()].filter(Boolean), missing: account.missing() };
+}
+app.get('/api/chat/mod', (req, res) => res.json({ ...chatModInfo(), holds: holds.list() }));
+
+// Gone everywhere a copy is kept or shown: panes and overlays by broadcast,
+// cached and later history, and the text on any of the feed's lines.
+const recentRemovals = [];
+function removeFromChat(removal) {
+  recentRemovals.push(removal);
+  if (recentRemovals.length > 200) recentRemovals.shift();
+  const cached = historyCache.get(removal.channel);
+  if (cached) cached.messages = withoutRemoved(cached.messages, [removal]);
+  if (removal.channel === normalizeLogin(process.env.TWITCH_CHANNEL)
+      && (removal.kind === 'clear' || removal.userId)) feed.scrub(removal.userId);
+  broadcast({ event: 'chat_remove', ...removal });
+  if (removal.kind === 'user') holds.removeUser(removal.channel, removal.userId);
+}
+
+// Every way of giving up on a socket goes through here, so a dead session id can
+// never be used and the status never claims a connection that is gone.
+function dropTwitchSocket() {
+  if (twitchKeepaliveTimer) { clearTimeout(twitchKeepaliveTimer); twitchKeepaliveTimer = null; }
+  if (twitchWs) {
+    twitchWs.removeAllListeners();
+    twitchWs.on('error', () => {});   // terminating mid-handshake emits one
+    twitchWs.terminate();
+    twitchWs = null;
+  }
+  twitchSessionId = null;
+  if (state.twitch.connected) {
+    state.twitch.connected = false;
+    broadcast({ event: 'status', service: 'twitch', connected: false, paused: !!state.twitch.paused });
+  }
 }
 
 function resetKeepaliveWatchdog() {
   if (twitchKeepaliveTimer) clearTimeout(twitchKeepaliveTimer);
   twitchKeepaliveTimer = setTimeout(() => {
     addLog('system', 'twitch', 'Keepalive timeout — reconnecting', false);
-    if (twitchWs) { twitchWs.removeAllListeners(); twitchWs.terminate(); twitchWs = null; }
     connectTwitchEventSub();
   }, twitchKeepaliveTimeout + 5000);
 }
+
+// --- Events feed ---
+const feed = createFeed();
+let feedHasModerate = false;
+
+function addFeedEvent(subType, event) {
+  // Guest channels also send chat.* notices. The feed is about our own channel.
+  if (event?.broadcaster_user_id &&
+      !isHomeChannel(event.broadcaster_user_id, state.twitch.broadcasterId)) return;
+  const entry = feedEntry(subType, event, { hasModerate: feedHasModerate });
+  if (entry) broadcast({ event: 'stream_event', entry: feed.add(entry) });
+}
+
+app.get('/api/stream-events', (req, res) => res.json({ events: feed.list() }));
 
 function attachTwitchHandlers(socket) {
   socket.on('open', () => { resetKeepaliveWatchdog(); });
@@ -1075,6 +1188,9 @@ function attachTwitchHandlers(socket) {
       twitchIsReconnect = false;
       addLog('system', 'twitch', wasReconnect ? 'EventSub reconnected (subscriptions migrated)' : 'EventSub connected');
 
+      // Channels asked for while the socket was down. Twitch migrates the rest.
+      if (wasReconnect) await guests.resubscribe({ fresh: false });
+
       // Only subscribe on the initial connection — Twitch migrates subscriptions
       // automatically during session_reconnect, so re-subscribing creates duplicates.
       const channel = process.env.TWITCH_CHANNEL;
@@ -1089,40 +1205,32 @@ function attachTwitchHandlers(socket) {
             invalidateEmoteCache();
             // Tell all connected clients to re-fetch emotes now that we have the broadcaster ID
             broadcast({ event: 'seventv_ready' });
+            // First: Twitch hangs up on a session with no subscription after 10 seconds.
             await subscribeEventSub(twitchSessionId, 'channel.chat.message', {
               broadcaster_user_id: broadcasterId, user_id: broadcasterId
             });
+            await account.refresh();
+            broadcast({ event: 'chat_mod', ...chatModInfo() });
+            await subscribeRemovals({ broadcaster_user_id: broadcasterId, user_id: broadcasterId });
+            await subscribeHolds(broadcasterId);
+            await loadUnbanRequests(broadcasterId);
             // Guest channels we also read. Inside the !wasReconnect guard on
             // purpose — Twitch migrates these itself on session_reconnect.
-            await resubscribeSavedChannels();
-            // Whisper subscription (needs user:read:whispers scope)
+            guests.seed(process.env.CHAT_CHANNELS);
+            await guests.resubscribe({ fresh: true });
+            // Only the home chat subscription above is fatal. Everything below is
+            // optional: an older token is missing permissions and keeps the rest.
             await subscribeEventSub(twitchSessionId, 'user.whisper.message', {
               user_id: broadcasterId
-            });
-            const srMode = process.env.SONG_REQUEST_MODE || 'chat';
-            const hasRedeemActions = Object.keys(state.redeemActions).length > 0;
-            if (srMode === 'channel_points' || hasRedeemActions) {
-              await subscribeEventSub(twitchSessionId, 'channel.channel_points_custom_reward_redemption.add', {
-                broadcaster_user_id: broadcasterId
-              });
+            }, '1', { fatal: false });
+            await subscribeEventSub(twitchSessionId, 'channel.channel_points_custom_reward_redemption.add', {
+              broadcaster_user_id: broadcasterId
+            }, '1', { fatal: false });
+            feedHasModerate = false;
+            for (const [subType, version, condition] of feedSubscriptions(broadcasterId)) {
+              const { sub } = await subscribeEventSub(twitchSessionId, subType, condition, version, { fatal: false });
+              if (subType === 'channel.moderate') feedHasModerate = !!sub;
             }
-            // Alert subscriptions — follow (v2), cheer, subscribe, resub, gift subs
-            await subscribeEventSub(twitchSessionId, 'channel.follow', {
-              broadcaster_user_id: broadcasterId,
-              moderator_user_id: broadcasterId
-            }, '2');
-            await subscribeEventSub(twitchSessionId, 'channel.cheer', {
-              broadcaster_user_id: broadcasterId
-            });
-            await subscribeEventSub(twitchSessionId, 'channel.subscribe', {
-              broadcaster_user_id: broadcasterId
-            });
-            await subscribeEventSub(twitchSessionId, 'channel.subscription.message', {
-              broadcaster_user_id: broadcasterId
-            });
-            await subscribeEventSub(twitchSessionId, 'channel.subscription.gift', {
-              broadcaster_user_id: broadcasterId
-            });
           }
         } catch (err) {
           addLog('system', 'twitch', `Subscription setup error: ${err.message}`, false);
@@ -1149,6 +1257,14 @@ function attachTwitchHandlers(socket) {
     if (type === 'notification') {
       const subType = msg.metadata?.subscription_type;
       const event = msg.payload?.event;
+      // Before anything below: alerts wait on their sound, the feed must not.
+      const removal = removalFor(subType, event, Date.parse(msg.metadata?.message_timestamp) || Date.now());
+      if (removal) removeFromChat(removal);
+      addFeedEvent(subType, event);
+      const held = holdFor(subType, event);
+      if (held?.add) holds.add(held.add);
+      if (held?.remove) holds.remove(held.remove);
+      if (held?.notice) broadcast({ event: 'chat_notice', ...held.notice });
       if (subType === 'channel.channel_points_custom_reward_redemption.add') {
         const redeemTitle = event?.reward?.title;
         const user = event?.user_name || 'unknown';
@@ -1220,6 +1336,7 @@ function attachTwitchHandlers(socket) {
 
   socket.on('close', () => {
     if (socket !== twitchWs) return;
+    twitchSessionId = null;
     if (twitchKeepaliveTimer) { clearTimeout(twitchKeepaliveTimer); twitchKeepaliveTimer = null; }
     state.twitch.connected = false;
     broadcast({ event: 'status', service: 'twitch', connected: false });
@@ -1253,10 +1370,12 @@ function attachTwitchHandlers(socket) {
 function connectTwitchEventSub() {
   if (twitchReconnectTimer) { clearTimeout(twitchReconnectTimer); twitchReconnectTimer = null; }
   if (!process.env.TWITCH_OAUTH) return;
+  dropTwitchSocket();   // Twitch allows 3 per user; a leaked one ends in a 429
   twitchWs = new WebSocket('wss://eventsub.wss.twitch.tv/ws');
   attachTwitchHandlers(twitchWs);
 }
 
+guests.seed(process.env.CHAT_CHANNELS);
 if (process.env.TWITCH_OAUTH) {
   connectTwitchEventSub();
 }
@@ -1460,6 +1579,20 @@ function featureOn(key) {
   return process.env[key] !== 'false';
 }
 
+async function runPluginCommand(pluginCmd, cmd, permEvent, source, user, args) {
+  if (!pluginCmd.sources || !pluginCmd.sources.includes(source)) return;
+  if (!checkPermission(permEvent, pluginCmd.permission || 'everyone')) {
+    addLog('plugin', `!${cmd}`, `${user} — permission denied`, false);
+    return;
+  }
+  try {
+    await pluginCmd.handler({ user, args, source, event: permEvent });
+    addLog('plugin', `!${cmd}`, `${user} (${source})`);
+  } catch (err) {
+    addLog('plugin', `!${cmd}`, `Error: ${err.message}`, false);
+  }
+}
+
 async function dispatchCommand(permEvent, source, user, text, opts = {}) {
   // Master switch for the whole Commands category. Gated here rather than at each
   // caller because chat, whispers, redemptions, the dashboard socket and the Guard
@@ -1500,6 +1633,10 @@ async function dispatchCommand(permEvent, source, user, text, opts = {}) {
   const cfg = state.commands[cmd];
   const custom = state.customCommands[cmd];
 
+  // Before the "unknown command" return: plugin commands are in neither table.
+  const pluginCmd = state.pluginCommands[cmd];
+  if (!cfg && !custom && pluginCmd) return runPluginCommand(pluginCmd, cmd, permEvent, source, user, args);
+
   if (!cfg && !custom) return;
 
   const activeCfg = cfg || custom;
@@ -1521,22 +1658,6 @@ async function dispatchCommand(permEvent, source, user, text, opts = {}) {
     return;
   }
 
-  // Plugin command
-  const pluginCmd = state.pluginCommands[cmd];
-  if (pluginCmd && !cfg) {
-    if (!pluginCmd.sources || !pluginCmd.sources.includes(source)) return;
-    if (!checkPermission(permEvent, pluginCmd.permission || 'everyone')) {
-      addLog('plugin', `!${cmd}`, `${user} — permission denied`, false);
-      return;
-    }
-    try {
-      await pluginCmd.handler({ user, args, source, event: permEvent });
-      addLog('plugin', `!${cmd}`, `${user} (${source})`);
-    } catch (err) {
-      addLog('plugin', `!${cmd}`, `Error: ${err.message}`, false);
-    }
-    return;
-  }
 
   switch (cmd) {
     case 'song':       await cmdSong(user); break;
@@ -1596,7 +1717,7 @@ async function sendChatMessage(text, sender = 'auto', channel = process.env.TWIT
     const botUsername = hasBotCreds ? (process.env.TWITCH_BOT_USERNAME || '') : '';
     const senderId = botUsername
       ? await getTwitchUserId(botUsername, rawToken)
-      : broadcasterId;
+      : await getTwitchUserId(process.env.TWITCH_CHANNEL, rawToken);   // us, whichever room this is going to
     if (!senderId) {
       addLog('system', 'chat', `Could not resolve sender ID for bot username "${botUsername}" — is it correct?`, false);
       return { ok: false, error: `Unknown bot username "${botUsername}"` };
@@ -1635,10 +1756,14 @@ async function sendChatMessage(text, sender = 'auto', channel = process.env.TWIT
 function fillTemplate(template, vars) {
   if (!template) return '';
   return template
+    // With no link, take the space or separator in front of {link} with it.
+    // First, so a song title containing "{link}" is left alone.
+    .replace(vars.link ? /\{link\}/g : /[\s|:,\u00b7\u2013\u2014-]*\{link\}/g, () => vars.link || '')
     .replace(/\{user\}/g, vars.user || '')
     .replace(/\{song\}/g, vars.song || '')
     .replace(/\{result\}/g, vars.result || '')
-    .replace(/\{query\}/g, vars.query || '');
+    .replace(/\{query\}/g, vars.query || '')
+    .trim();
 }
 
 // --- Media control modes ---
@@ -1682,22 +1807,26 @@ async function jellyfinControl(action) {
   await jellyfinRequest(`/Sessions/${session.Id}/Playing/${command}`, 'POST');
 }
 
-async function jellyfinNowPlaying() {
-  const session = await getActiveSession();
-  const item = session?.NowPlayingItem;
-  if (!item) return null;
+function jellyfinArt(item) {
   const base = jellyfinBaseUrl || process.env.JELLYFIN_URL;
   // Jellyfin serves item images without a token, so the overlay can load this
   // directly - no proxy route and no credential in a browser-source URL. The
   // tag busts the cache when the artwork is replaced.
   const artId = item.AlbumId || item.Id;
   const artTag = item.AlbumPrimaryImageTag || item.ImageTags?.Primary;
+  return base && artId ? `${base}/Items/${artId}/Images/Primary?maxHeight=600${artTag ? `&tag=${artTag}` : ''}` : null;
+}
+
+async function jellyfinNowPlaying() {
+  const session = await getActiveSession();
+  const item = session?.NowPlayingItem;
+  if (!item) return null;
   return {
     id:     item.Id || null,
     title:  item.Name || '',
     artist: item.Artists?.[0] || item.AlbumArtist || 'Unknown Artist',
     album:  item.Album || '',
-    art: base && artId ? `${base}/Items/${artId}/Images/Primary?maxHeight=600${artTag ? `&tag=${artTag}` : ''}` : null,
+    art: jellyfinArt(item),
     durationMs: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000) : null,
     positionMs: session.PlayState?.PositionTicks ? Math.round(session.PlayState.PositionTicks / 10000) : null,
     isPlaying: !session.PlayState?.IsPaused,
@@ -1769,7 +1898,8 @@ async function osNowPlaying() {
 // Access). The header is `apptoken`: Cider's own docs say `apitoken`, and that
 // is simply wrong - verified against a running Cider, apptoken returns 200 and
 // apitoken 403.
-const CIDER_API = 'http://127.0.0.1:10767/api/v1';
+const CIDER_HOST = 'http://127.0.0.1:10767';
+const CIDER_API = `${CIDER_HOST}/api/v1`;
 
 /** Cider's config, where the tokens generated in its UI are stored. */
 /**
@@ -1791,7 +1921,8 @@ function ciderConfigPaths() {
   const os = require('os'), path = require('path');
   const file = 'spa-config.yml';
   if (process.platform === 'darwin') {
-    return [path.join(os.homedir(), 'Library', 'Application Support', 'sh.cider.genten', file)];
+    // Cider 4.1 moved to `cider`. Tried first: the old file can hold a stale token.
+    return ['cider', 'sh.cider.genten'].map(dir => path.join(os.homedir(), 'Library', 'Application Support', dir, file));
   }
   if (process.platform === 'win32') {
     const roaming = process.env.APPDATA || '';
@@ -1849,11 +1980,13 @@ async function ciderFetch(path, method = 'GET', body = null) {
   if (!token) throw new Error('No Cider app token (Settings \u2192 Connectivity \u2192 Manage External Application Access)');
   const headers = { apptoken: token };
   if (body) headers['Content-Type'] = 'application/json';
-  const r = await fetch(`${CIDER_API}${path}`, {
+  // Paths are v1 unless they say otherwise; only queue ordering needs v2.
+  const url = path.startsWith('/api/') ? CIDER_HOST + path : CIDER_API + path;
+  const r = await fetch(url, {
     method, signal: AbortSignal.timeout(6000), headers,
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!r.ok) throw new Error(r.status === 403 ? 'Cider rejected the app token' : `Cider returned ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(r.status === 403 ? 'Cider rejected the app token' : `Cider returned ${r.status}`), { status: r.status });
   return r;
 }
 
@@ -1888,6 +2021,8 @@ async function ciderNowPlaying() {
     if (!info?.name) return null;
     const isPlaying = playRes ? (await playRes.json())?.is_playing ?? true : true;
     return {
+      id:     catalogId(info.playParams),
+      url:    webLink(info.url),
       title:  info.name,
       artist: info.artistName || '',
       album:  info.albumName || '',
@@ -1921,6 +2056,8 @@ async function jellyfinSearch(query) {
     name: item.Name || '',
     artist: item.Artists?.[0] || item.AlbumArtist || '',
     album: item.Album || '',
+    durationMs: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000) : null,
+    art: proxyArt(jellyfinArt(item)),
     // Jellyfin has no reliable explicit flag on audio, so nothing to filter on.
     explicit: false,
   };
@@ -1947,14 +2084,26 @@ async function ciderSearch(query) {
     name: a.name || '',
     artist: a.artistName || '',
     album: a.albumName || '',
+    durationMs: a.durationInMillis ?? null,
+    art: proxyArt(ciderArtUrl(a.artwork?.url)),
     explicit: a.contentRating === 'explicit',
   };
 }
 
 async function ciderQueueNext(item) {
-  // Schema is { type, id } - both required strings, per the endpoint's own
-  // validation error.
-  await ciderFetch('/playback/play-next', 'POST', { type: item.type || 'songs', id: item.id });
+  const err = await queueBehindWaiting({
+    id: item.id,
+    waiting: state.queue.filter(e => e.status === 'approved' && e.id !== queuePlayingId).map(e => e.resolvedItem.id),
+    // Schema is { type, id } - both required strings, per the endpoint's own
+    // validation error.
+    add: () => ciderFetch('/playback/play-next', 'POST', { type: item.type || 'songs', id: item.id }),
+    api: async (path, method, body) => {
+      const r = await ciderFetch(path, method, body);
+      return method === 'POST' ? null : r.json();
+    },
+  });
+  // 404 is a Cider from before /api/v2: it keeps play-next order, as always.
+  if (err && err.status !== 404) addLog('system', 'cider', `Queued to play next, but could not put it behind earlier requests: ${err.message}`, false);
 }
 
 async function spotifySearch(query) {
@@ -1968,6 +2117,8 @@ async function spotifySearch(query) {
     name: t.name || '',
     artist: t.artists?.map(a => a.name).join(', ') || '',
     album: t.album?.name || '',
+    durationMs: t.duration_ms ?? null,
+    art: proxyArt(t.album?.images?.[0]?.url),
     explicit: !!t.explicit,
   };
 }
@@ -2090,7 +2241,8 @@ function cmdFailed(source, cmd, user, reason) {
 async function cmdSong(user) {
   const { label, nowPlaying } = mediaAdapter();
   try {
-    const song = formatTrack(await nowPlaying());
+    const track = await nowPlaying();
+    const song = formatTrack(track);
     if (!song) {
       addLog('system', '!song', `${user} — nothing playing`);
       await sendChatMessage(`@${user} — Nothing is playing right now.`);
@@ -2098,7 +2250,7 @@ async function cmdSong(user) {
     }
     addLog('system', '!song', `${user} → ${song} [${label}]`);
     const tmpl = state.commands.song?.response;
-    if (tmpl) await sendChatMessage(fillTemplate(tmpl, { user, song }));
+    if (tmpl) await sendChatMessage(fillTemplate(tmpl, { user, song, link: webLink(track.url) }));
   } catch (err) { cmdFailed('system', 'song', user, err.message); }
 }
 async function cmdSongRequest(user, query) {
@@ -2536,6 +2688,35 @@ app.get('/api/cider/status', async (req, res) => {
   }
 });
 
+// Cider 4.1 can hand out its own token: it asks the user in a popup and this
+// request waits for the answer, up to 100 seconds. The token stays on this side.
+const CIDER_SCOPES = ['playback', 'queue', 'library'];
+
+app.post('/api/cider/connect', async (req, res) => {
+  const fail = error => res.json({ ok: false, error });
+  let r, body;
+  try {
+    r = await fetch(`${CIDER_HOST}/api/v2/auth/request`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app_name: 'Cha0s Stream', scopes: CIDER_SCOPES }),
+      signal: AbortSignal.timeout(110_000),
+    });
+    body = await r.json().catch(() => null);
+  } catch (err) {
+    return fail(err.name === 'TimeoutError' ? connectError(408) : 'Cider is not running on this computer. Open it and try again.');
+  }
+  if (!r.ok) return fail(connectError(r.status, body?.error?.code, r.headers.get('retry-after')));
+  const { token, scopes } = body?.data || {};
+  if (!token) return fail('Cider approved it but sent no token. Try again.');
+  process.env.CIDER_TOKEN = token;
+  persistSettings();
+  addLog('system', 'cider', 'Connected to Cider');
+  checkMediaConnection();
+  if (mediaMode() === 'cider') nowPlayingStartPolling();
+  // The popup lets the user untick things, so say what will not work.
+  res.json({ ok: true, missing: CIDER_SCOPES.filter(s => !(scopes || []).includes(s)) });
+});
+
 app.get('/api/cascade/status', async (req, res) => {
   try {
     await cascadeProbe();
@@ -2621,8 +2802,13 @@ app.post('/run', async (req, res) => {
 app.get('/api/queue', (req, res) => res.json({ queue: state.queue, history: state.history, wishlist: state.wishlist }));
 
 app.post('/api/queue/add', async (req, res) => {
-  const { user, query, itemId, itemName, itemArtist, itemAlbum } = req.body;
-  const entry = { id: `req_${Date.now()}`, user: user || 'streamer', query: query || itemName, source: 'manual', resolvedItem: itemId ? { id: itemId, name: itemName, artist: itemArtist, album: itemAlbum } : null, status: 'pending', addedAt: new Date().toISOString() };
+  const { user, query, itemId, itemName, itemArtist, itemAlbum, itemDurationMs, itemArt } = req.body;
+  const extra = {
+    durationMs: Number.isFinite(itemDurationMs) ? itemDurationMs : null,
+    // Only our own proxy path: this lands in an <img> on the dashboard.
+    art: typeof itemArt === 'string' && itemArt.startsWith('/api/art?u=') ? itemArt : null,
+  };
+  const entry = { id: `req_${Date.now()}`, user: user || 'streamer', query: query || itemName, source: 'manual', resolvedItem: itemId ? { id: itemId, name: itemName, artist: itemArtist, album: itemAlbum, ...extra } : null, status: 'pending', addedAt: new Date().toISOString() };
   state.queue.push(entry);
   broadcast({ event: 'queue_add', entry });
   addLog('jellyfin', 'queue', `Manually queued: ${itemArtist} — ${itemName}`);
@@ -2659,7 +2845,8 @@ app.get('/api/jellyfin/search', async (req, res) => {
     const result = await jellyfinRequest(path);
     const items = (result?.Items || []).map(item => ({
       id: item.Id, name: item.Name, artist: item.Artists?.[0] || item.AlbumArtist || '',
-      album: item.Album || '', duration: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000000) : null
+      album: item.Album || '', duration: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000000) : null,
+      art: proxyArt(jellyfinArt(item))
     }));
     res.json({ items });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -2712,9 +2899,75 @@ app.post('/api/chat/send', async (req, res) => {
   if (!text) return res.status(400).json({ error: 'No message' });
   if (!state.twitch.connected) return res.status(503).json({ error: 'Twitch not connected' });
   try {
-    const result = await sendChatMessage(text, sender, channel);
+    // Slash commands are dealt with here and nowhere else.
+    const result = await handleCompose(text, {
+      send: message => sendChatMessage(message, sender, channel),
+      run: parsed => runInChannel(parsed, channel),
+    });
     if (!result?.ok) return res.status(502).json({ error: result?.error || 'Send failed' });
-    res.json({ ok: true });
+    res.json({ ok: true, notice: result.message });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// A command acts in the pane's channel as the broadcaster account, whatever the
+// sender switch says: the bot's token can only send messages.
+async function commandContext(channel) {
+  const login = normalizeLogin(channel || process.env.TWITCH_CHANNEL);
+  const lookup = name => getTwitchUserId(name, process.env.TWITCH_OAUTH || '');
+  return { helix: account.helix, me: state.twitch.broadcasterId, lookup, channel: login, channelId: login && await lookup(login) };
+}
+
+async function runInChannel(parsed, channel) {
+  const ctx = await commandContext(channel);
+  if (!ctx.channelId || !ctx.me) return { ok: false, error: 'No channel to run that in' };
+  const result = await runCommand(parsed, ctx);
+  addLog('system', 'mod', `/${parsed.cmd} in #${ctx.channel}: ${result.ok ? 'done' : result.error}`, result.ok);
+  return result;
+}
+
+app.get('/api/chat/commands', (req, res) => res.json({ commands: commandList() }));
+
+app.post('/api/chat/hold', async (req, res) => {
+  const hold = holds.get(String(req.body?.id || ''));
+  if (!hold) return res.status(404).json({ error: 'That one has already been answered' });
+  const result = await answerHold(hold, req.body?.action, { helix: account.helix, me: state.twitch.broadcasterId });
+  if (result.done) holds.remove(hold.id);
+  if (!result.ok) return res.status(502).json({ error: result.error });
+  res.json({ ok: true });
+});
+
+// Message buttons: { enabled, buttons }. Saved like the filters above.
+app.get('/api/chat/mod-buttons', (req, res) => res.json(modButtonConfig(process.env.CHAT_MOD_BUTTONS)));
+
+app.post('/api/chat/mod-buttons', (req, res) => {
+  const buttons = req.body?.buttons;
+  if (!Array.isArray(buttons) || buttons.length > MOD_BUTTONS_MAX) return res.status(400).json({ error: `Up to ${MOD_BUTTONS_MAX} buttons` });
+  for (const [index, button] of buttons.entries()) {
+    const error = buttonProblem(button);
+    if (error) return res.status(400).json({ error, index });
+  }
+  const config = modButtonConfig({ enabled: req.body.enabled, buttons });
+  process.env.CHAT_MOD_BUTTONS = JSON.stringify(config);
+  persistSettings();
+  broadcast({ event: 'chat_mod_buttons', ...config });
+  res.json({ ok: true, ...config });
+});
+
+// Same runner as a typed command, so there is one path to Twitch.
+app.post('/api/chat/mod-button', async (req, res) => {
+  try {
+    const ctx = await commandContext(req.body?.channel);
+    const { parsed, error } = prepareButton(modButtonConfig(process.env.CHAT_MOD_BUTTONS), req.body, {
+      channel: ctx.channel,
+      channelId: ctx.channelId,
+      canModerate: ctx.channelId === ctx.me || account.canModerate(ctx.channelId),
+    });
+    if (error) return res.status(403).json({ error });
+    const result = await runInChannel(parsed, ctx.channel);
+    if (!result.ok) return res.status(502).json({ error: result.error });
+    res.json({ ok: true, notice: result.message });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2776,13 +3029,18 @@ app.get('/api/chat/history', async (req, res) => {
 
   try {
     const r = await fetch(
-      `https://recent-messages.robotty.de/api/v2/recent-messages/${encodeURIComponent(login)}?limit=200`,
+      `https://recent-messages.robotty.de/api/v2/recent-messages/${encodeURIComponent(login)}?limit=200&hide_moderated_messages=true`,
       { headers: { 'User-Agent': 'Cha0sStream/1.0' }, signal: AbortSignal.timeout(6000) });
     if (!r.ok) return res.json({ messages: [] });
     const body = await r.json();
-    const messages = (body?.messages || [])
+    const lines = body?.messages || [];
+    // The service is asked to leave moderated messages out; any CLEARCHAT or
+    // CLEARMSG line that still comes back is applied too, as is anything removed
+    // here while this request was out.
+    const removals = [...lines.map(parseIrcModeration).filter(Boolean), ...recentRemovals];
+    const messages = withoutRemoved(lines
       .map(parseIrcMessage)
-      .filter(m => m && m.channel === login);
+      .filter(m => m && m.channel === login), removals);
     historyCache.set(login, { at: Date.now(), messages });
     res.json({ messages: messages.slice(-limit) });
   } catch (err) {
@@ -2807,19 +3065,19 @@ app.post('/api/chat/filters', (req, res) => {
 
 // Guest chat channels. The home channel is implicit and never listed here.
 app.get('/api/chat/channels', (req, res) => {
-  res.json({ home: normalizeLogin(process.env.TWITCH_CHANNEL), channels: listChannels() });
+  res.json({ home: normalizeLogin(process.env.TWITCH_CHANNEL), channels: guests.list() });
 });
 
 app.post('/api/chat/channels', async (req, res) => {
-  const result = await joinChannel(req.body?.channel);
+  const result = await guests.join(req.body?.channel);
   if (!result.ok) return res.status(400).json({ error: result.error });
-  res.json({ ok: true, login: result.login, channels: listChannels() });
+  res.json({ ok: true, login: result.login, channels: guests.list() });
 });
 
 app.delete('/api/chat/channels/:login', async (req, res) => {
-  const result = await leaveChannel(req.params.login);
+  const result = await guests.leave(req.params.login);
   if (!result.ok) return res.status(404).json({ error: result.error });
-  res.json({ ok: true, login: result.login, channels: listChannels() });
+  res.json({ ok: true, login: result.login, channels: guests.list() });
 });
 
 app.post('/api/chat/config', (req, res) => {
@@ -2855,7 +3113,7 @@ function getOverlaysEnabled() {
 
 const NOWPLAYING_DEFAULTS = {
   theme: 'card', accent: 'auto', width: 440, size: 15, radius: 14,
-  align: 'bottom-left', art: true, album: true, req: true, bar: true, times: true,
+  align: 'bottom-left', art: true, album: true, req: true, bar: true, times: true, hide: true,
 };
 function getNowPlayingConfig() {
   try {
@@ -2876,6 +3134,7 @@ function nowPlayingUrl(cfg = getNowPlayingConfig(), host = `localhost:${PORT}`) 
   if (+cfg.radius !== NOWPLAYING_DEFAULTS.radius) q.set('radius', cfg.radius);
   if (cfg.align  !== NOWPLAYING_DEFAULTS.align)  q.set('align', cfg.align);
   for (const k of ['art', 'album', 'req', 'bar', 'times']) if (!cfg[k]) q.set(k, '0');
+  if (cfg.hide === false) q.set('hide', '0');
   const qs = q.toString();
   return `http://${host}/nowplaying${qs ? '?' + qs : ''}`;
 }
@@ -3537,9 +3796,13 @@ app.get('/api/obs/sources', async (req, res) => {
     const scene = scenes.find(s => s.sceneName === currentProgramSceneName) || scenes[scenes.length - 1];
     if (!scene) return res.json({ sources: [], scene: null });
     const { sceneItems } = await obs.call('GetSceneItemList', { sceneName: scene.sceneName });
+    const overlayNames = new Set(overlayObsSources.map(s => s.name));
     res.json({
       scene: scene.sceneName,
-      sources: sceneItems.map(i => ({ id: i.sceneItemId, name: i.sourceName, enabled: i.sceneItemEnabled }))
+      sources: sceneItems.map(i => {
+        const overlay = overlayNames.has(i.sourceName);
+        return { id: i.sceneItemId, name: i.sourceName, enabled: i.sceneItemEnabled, kind: overlay ? 'Stream overlay' : sourceKind(i), overlay };
+      })
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -3558,11 +3821,18 @@ app.post('/api/obs/source', async (req, res) => {
 app.get('/api/obs/status', async (req, res) => {
   if (!state.obs.connected) return res.status(503).json({ error: 'OBS not connected' });
   try {
-    const [streamStatus, recordStatus] = await Promise.all([
+    const [streamStatus, recordStatus, stats] = await Promise.all([
       obs.call('GetStreamStatus'),
       obs.call('GetRecordStatus'),
+      obs.call('GetStats').catch(() => null), // nice to have; the rest must still come back
     ]);
     res.json({
+      fps: stats?.activeFps ?? null,
+      cpu: stats?.cpuUsage ?? null,
+      // Frames the stream output dropped, which is what OBS's own status bar calls dropped.
+      droppedPercent: streamStatus.outputActive && streamStatus.outputTotalFrames
+        ? streamStatus.outputSkippedFrames / streamStatus.outputTotalFrames * 100 : null,
+      bitrateKbps: obsBitrate(streamStatus, Date.now()),
       streaming: streamStatus.outputActive,
       streamTime: streamStatus.outputTimecode,
       recording: recordStatus.outputActive,
@@ -3652,7 +3922,8 @@ app.get('/api/plugins', (req, res) => {
     author:      manifest.author   || '',
     panel:       manifest.panel    || null,
     enabled,
-    file:        require('path').basename(filePath)
+    file:        require('path').basename(filePath),
+    commands:    Object.keys(state.pluginCommands).filter(c => state.pluginCommands[c].pluginId === manifest.id)
   }));
   res.json({ plugins });
 });
@@ -3663,11 +3934,7 @@ app.post('/api/plugins/:id/toggle', (req, res) => {
   entry.enabled = !entry.enabled;
   pluginStore[`__enabled_${req.params.id}`] = entry.enabled;
   savePluginStore();
-  // Remove commands registered by this plugin then reload
-  for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
-    if (cfg.pluginId === req.params.id) delete state.pluginCommands[cmd];
-  }
-  pluginEvents.removeAllListeners();
+  unhookPlugin(req.params.id);
   loadPlugin(entry.filePath);
   broadcast({ event: 'plugins_update' });
   res.json({ ok: true, enabled: entry.enabled });
@@ -3694,18 +3961,11 @@ app.delete('/api/plugins/:id', (req, res) => {
   const entry = loadedPlugins.get(req.params.id);
   if (!entry) return res.status(404).json({ error: 'Plugin not found' });
   try { fs.unlinkSync(entry.filePath); } catch {}
-  for (const [cmd, cfg] of Object.entries(state.pluginCommands)) {
-    if (cfg.pluginId === req.params.id) delete state.pluginCommands[cmd];
-  }
+  unhookPlugin(req.params.id);
   loadedPlugins.delete(req.params.id);
   delete pluginStore[req.params.id];
   delete pluginStore[`__enabled_${req.params.id}`];
   savePluginStore();
-  pluginEvents.removeAllListeners();
-  // Re-register remaining enabled plugins' events
-  for (const { manifest, filePath, enabled } of loadedPlugins.values()) {
-    if (enabled) { try { const m = require(filePath); m.register(createPluginApi(manifest.id)); } catch {} }
-  }
   broadcast({ event: 'plugins_update' });
   addLog('plugin', 'unload', `Removed: ${entry.manifest.name}`);
   res.json({ ok: true });
@@ -3743,6 +4003,9 @@ app.get('/settings', (req, res) => {
   for (const key of SETTINGS_KEYS) {
     if (process.env[key] !== undefined) settings[key] = process.env[key];
   }
+  // Write-only: the page needs to know there is a Cider token, never what it is.
+  settings.CIDER_TOKEN_SET = !!settings.CIDER_TOKEN;
+  delete settings.CIDER_TOKEN;
   res.json(settings);
 });
 
@@ -3768,15 +4031,14 @@ app.post('/settings', (req, res) => {
   if (updated.some(k => k.startsWith('JELLYFIN_') || k === 'MEDIA_CONTROL_MODE' || k === 'CIDER_TOKEN')) checkMediaConnection();
   if (updated.some(k => k.startsWith('TWITCH_'))) {
     twitchAuthFailed = false;  // clear auth-failure latch so reconnect is allowed with new credentials
-    if (twitchWs) { twitchWs.removeAllListeners(); twitchWs.terminate(); twitchWs = null; }
-    if (twitchKeepaliveTimer) { clearTimeout(twitchKeepaliveTimer); twitchKeepaliveTimer = null; }
+    dropTwitchSocket();
     if (process.env.TWITCH_OAUTH) setTimeout(connectTwitchEventSub, 500);
   }
   if (updated.some(k => ['SEVENTV_ENABLED','BTTV_ENABLED','FFZ_ENABLED'].includes(k))) {
     // Bust the emote cache so the next overlay fetch picks up the new setting
     invalidateEmoteCache();
   }
-  if (updated.includes('MEDIA_CONTROL_MODE')) nowPlayingStartPolling();
+  if (updated.some(k => k === 'MEDIA_CONTROL_MODE' || k === 'CIDER_TOKEN' || k === 'MEDIA_ENABLED')) nowPlayingStartPolling();
   if (updated.some(k => k.startsWith('RELAY_'))) relayClient.reload();
   // Turning the Commands category off changes what this app can run, so the relay
   // has to hear about it. Without this Guard keeps forwarding triggers and gets
@@ -3821,6 +4083,8 @@ wss.on('connection', (ws, req) => {
     devMode: DEV_MODE,
     botUsername: process.env.TWITCH_BOT_USERNAME || '',
     overlayUsage: overlayStates(),
+    chatMod: chatModInfo(),
+    holds: holds.list(),
   }));
 
   // Handle incoming commands from WebSocket clients (e.g. Macro Deck plugin)
@@ -3864,7 +4128,8 @@ wss.on('connection', (ws, req) => {
           // Deliberately no channel argument. This socket has no auth, so letting
           // it name a channel would let anything on the network post as us in
           // any room. The dashboard sends through /api/chat/send instead.
-          if (msg.text) await sendChatMessage(msg.text, msg.sender || 'auto');
+          // Commands do not run from this socket, and must not go out as chat either.
+          if (msg.text && !isCommandText(msg.text)) await sendChatMessage(msg.text, msg.sender || 'auto');
           break;
         case 'command': {
           // Execute any built-in or custom command as broadcaster, bypassing chat
@@ -3899,18 +4164,7 @@ wss.on('connection', (ws, req) => {
 //   4. Server fetches username, auto-saves channel / bot-username, broadcasts via WebSocket
 //   5. Dashboard updates status and saves tokens
 
-const TWITCH_SCOPES = [
-  'user:read:chat',
-  'user:write:chat',
-  'channel:bot',
-  'channel:read:redemptions',
-  'user:read:whispers',
-  'whispers:read',
-  'moderator:read:chat_messages',
-  'moderator:read:followers',
-  'bits:read',
-  'channel:read:subscriptions'
-].join(' ');
+const TWITCH_SCOPES = BROADCASTER_SCOPES.join(' ');
 
 const TWITCH_BOT_SCOPES = 'user:write:chat';
 
@@ -4097,8 +4351,7 @@ async function handleOAuthCallback(req, res) {
       addLog('system', 'twitch', `OAuth token acquired${username ? ` (${username})` : ''}`);
       broadcast({ event: 'oauth_token', token: oauthToken, username });
       // Reconnect EventSub with the fresh token
-      if (twitchWs) { twitchWs.removeAllListeners(); twitchWs.terminate(); twitchWs = null; }
-      if (twitchKeepaliveTimer) { clearTimeout(twitchKeepaliveTimer); twitchKeepaliveTimer = null; }
+      dropTwitchSocket();
       setTimeout(connectTwitchEventSub, 500);
       res.send(page('✅', 'Authorized!', `Logged in as <strong>${username || 'unknown'}</strong>. You can close this tab.`));
     }
@@ -4192,8 +4445,7 @@ app.post('/api/twitch/disconnect/:which', (req, res) => {
     process.env.TWITCH_OAUTH = '';
     persistSettings();
     // Drop the socket rather than waiting for Twitch to reject the dead token.
-    if (twitchWs) { twitchWs.removeAllListeners(); twitchWs.terminate(); twitchWs = null; }
-    if (twitchKeepaliveTimer) { clearTimeout(twitchKeepaliveTimer); twitchKeepaliveTimer = null; }
+    dropTwitchSocket();
     state.twitch.connected = false;
     broadcast({ event: 'status', service: 'twitch', connected: false, paused: false });
     broadcast({ event: 'twitch_disconnected', which });

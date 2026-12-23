@@ -26,8 +26,9 @@ function trackMatchesEntry(track, entry) {
  */
 function reconcile(queue, track, prevPlayingId) {
   const playing = track && queue.find(e => e.status === 'approved' && trackMatchesEntry(track, e));
-  if (playing) return { playingId: playing.id, retiredId: null };
-  return { playingId: null, retiredId: prevPlayingId || null };
+  const playingId = playing ? playing.id : null;
+  // Straight from one request into the next still finishes the first.
+  return { playingId, retiredId: prevPlayingId && prevPlayingId !== playingId ? prevPlayingId : null };
 }
 
 module.exports = { trackMatchesEntry, reconcile };
