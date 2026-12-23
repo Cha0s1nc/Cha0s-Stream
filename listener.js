@@ -14,7 +14,7 @@ const PERSIST_KEYS = [
   'SONG_REQUEST_APPROVAL','SONG_REQUEST_FILTERS','CIDER_STOREFRONT',
   'COMMANDS_CONFIG','CUSTOM_COMMANDS','REDEEM_ACTIONS',
   'ALERT_MODE','ALERT_OBS_SOURCE','ALERT_OBS_DURATION','ALERT_CUSTOM_CONFIG',
-  'CHAT_OVERLAY_CONFIG','CHAT_OVERLAY_CHANNEL','CHAT_CHANNELS','CHAT_TABS','CHAT_FILTERS','CHAT_MOD_BUTTONS','CHAT_HISTORY_ENABLED','OVERLAY_MODE','OVERLAYS_ENABLED','NOWPLAYING_CONFIG',
+  'CHAT_OVERLAY_CONFIG','CHAT_OVERLAY_CHANNEL','CHAT_CHANNELS','CHAT_TABS','CHAT_FILTERS','CHAT_MOD_BUTTONS','MIXER_MIC','CHAT_HISTORY_ENABLED','OVERLAY_MODE','OVERLAYS_ENABLED','NOWPLAYING_CONFIG',
   'SEVENTV_ENABLED','BTTV_ENABLED','FFZ_ENABLED','SEVENTV_BADGES_ENABLED',
   'EVENT_TRIGGERS',
   'TTS_ENABLED','TTS_VOICE','TTS_RATE',
@@ -84,6 +84,7 @@ const express = require('express');
 const http = require('http');
 const { WebSocketServer, WebSocket } = require('ws');
 const OBSWebSocket = require('obs-websocket-js').default;
+const { EventSubscription } = require('obs-websocket-js');
 const crypto = require('crypto');
 
 // Built-in Twitch app Client ID (PKCE public client — no secret needed).
@@ -103,6 +104,7 @@ const { cascadeFetch } = require('./cascade-client');
 const { overlayForUrl, overlayForSocket, deriveStates: deriveOverlayStates } = require('./overlay-usage');
 const { makeBitrateMeter, sourceKind } = require('./obs-stats');
 const obsBitrate = makeBitrateMeter();
+const mixer = require('./obs-mixer');
 
 const app = express();
 // Loopback-only, and not reachable from other web pages either: see local-only.js.
@@ -357,6 +359,7 @@ async function connectOBS() {
     state.obs.paused = false;
     broadcast({ event: 'status', service: 'obs', connected: true, paused: false });
     addLog('obs', 'connect', 'OBS WebSocket connected');
+    syncMeters();
     refreshOverlaySources();
   } catch (err) {
     state.obs.reconnecting = false;
@@ -380,6 +383,7 @@ obs.on('ConnectionClosed', () => {
   state.obs.connected = false;
   state.obs.failCount = 0; // genuine disconnect — reset the failure counter
   state.obs.paused = false;
+  metersOn = false; // the next connection starts without them
   broadcast({ event: 'status', service: 'obs', connected: false, paused: false });
   addLog('obs', 'disconnect', 'OBS connection lost — reconnecting...', false);
   refreshOverlaySources(); // OBS gone: nothing is live, only connected pages remain
@@ -401,6 +405,48 @@ obs.on('RecordStateChanged', ({ outputActive }) => {
 obs.on('SceneItemEnableStateChanged', ({ sceneName, sceneItemId, sceneItemEnabled }) => {
   broadcast({ event: 'obs_source', scene: sceneName, id: sceneItemId, enabled: sceneItemEnabled });
 });
+
+// --- Mixer page ---
+// Dashboards with the page open. Only they are sent levels and changes, and OBS
+// only sends meters (20 a second) while there is one.
+const mixerSockets = new Set();
+let metersOn = false;
+let metersSentAt = 0;
+
+function mixerSend(data) {
+  const msg = JSON.stringify(data);
+  for (const ws of mixerSockets) if (ws.readyState === WebSocket.OPEN) ws.send(msg);
+}
+const mixerChanged = () => mixerSend({ event: 'mixer_changed' });
+
+function syncMeters() {
+  const want = mixerSockets.size > 0;
+  if (!state.obs.connected || want === metersOn) return;
+  metersOn = want;
+  obs.reidentify({ eventSubscriptions: want ? EventSubscription.All | EventSubscription.InputVolumeMeters : EventSubscription.All })
+    .catch((err) => { metersOn = !want; console.error(`OBS meters: ${err.message}`); }); // the next page to open or close tries again
+}
+
+obs.on('InputVolumeMeters', ({ inputs }) => {
+  if (Date.now() - metersSentAt < 90) return; // every other one, about 10 a second
+  metersSentAt = Date.now();
+  mixerSend({ event: 'mixer_meters', levels: mixer.meterLevels(inputs) });
+});
+obs.on('InputVolumeChanged', ({ inputName, inputVolumeDb }) => {
+  mixerSend({ event: 'mixer_level', name: inputName, db: inputVolumeDb ?? -100 });
+});
+// The chosen mic keeps being the mic under its new name. Otherwise "Mute mic" would move to another one.
+obs.on('InputNameChanged', ({ oldInputName, inputName }) => {
+  if (process.env.MIXER_MIC !== oldInputName) return;
+  process.env.MIXER_MIC = inputName;
+  persistSettings();
+});
+for (const ev of ['InputMuteStateChanged', 'InputAudioTracksChanged', 'InputAudioMonitorTypeChanged', 'InputAudioMonitorEnabledChanged',
+  'InputCreated', 'InputRemoved', 'InputNameChanged', 'CurrentProgramSceneChanged', 'SceneTransitionEnded', 'SceneCreated',
+  'SceneRemoved', 'SceneNameChanged', 'SceneItemCreated', 'SceneItemRemoved', 'SceneItemEnableStateChanged',
+  'CurrentSceneCollectionChanged', 'CurrentProfileChanged']) {
+  obs.on(ev, mixerChanged);
+}
 
 // --- Overlay usage: which overlays are in OBS, loaded, or live (overlay-usage.js) ---
 const overlaySockets = new Map(); // ws -> overlay name, from the page's ?overlay= tag
@@ -3855,6 +3901,48 @@ app.post('/api/obs/record', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+const readMixer = () => mixer.readMixer(obs, { savedMic: process.env.MIXER_MIC, overlayNames: new Set(overlayObsSources.map(s => s.name)) });
+
+app.get('/api/obs/mixer', async (req, res) => {
+  if (!state.obs.connected) return res.status(503).json({ error: 'OBS not connected' });
+  try { res.json(await readMixer()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Every change names a source and says what it should be, never "toggle".
+function mixerPost(path, valid, run) {
+  app.post(`/api/obs/mixer/${path}`, async (req, res) => {
+    if (!state.obs.connected) return res.status(503).json({ error: 'OBS not connected' });
+    const body = req.body || {};
+    if (typeof body.name !== 'string' || !body.name || !valid(body)) return res.status(400).json({ error: 'Invalid' });
+    try {
+      if (await run(body) === false) return res.status(400).json({ error: 'Invalid' });
+      mixerChanged();
+      res.json({ ok: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+}
+
+mixerPost('level', b => mixer.clampDb(b.db) !== null,
+  b => obs.call('SetInputVolume', { inputName: b.name, inputVolumeDb: mixer.clampDb(b.db) }));
+mixerPost('mute', b => typeof b.muted === 'boolean', async ({ name, muted }) => {
+  await mixer.setMute(obs, name, muted);
+  addLog('obs', 'mixer', `${muted ? 'Muted' : 'Unmuted'} "${name}"`);
+});
+mixerPost('stream', b => typeof b.on === 'boolean', async ({ name, on }) => {
+  await mixer.setStream(obs, name, on);
+  addLog('obs', 'mixer', `Stream ${on ? 'on' : 'off'} for "${name}"`);
+});
+mixerPost('monitor', b => typeof b.on === 'boolean', async ({ name, on }) => {
+  await mixer.setMonitor(obs, name, on);
+  addLog('obs', 'mixer', `Headphones ${on ? 'on' : 'off'} for "${name}"`);
+});
+mixerPost('mic', () => true, async ({ name }) => {
+  if (!(await readMixer()).mic.candidates.includes(name)) return false;
+  process.env.MIXER_MIC = name;
+  persistSettings();
+});
+
 app.get('/api/commands', (req, res) => res.json({ commands: state.commands }));
 app.post('/api/commands', (req, res) => {
   const { commands } = req.body;
@@ -4047,6 +4135,7 @@ wss.on('connection', (ws, req) => {
     ws.on('close', () => { overlaySockets.delete(ws); broadcastOverlayStates(); });
     broadcastOverlayStates();
   }
+  ws.on('close', () => { if (mixerSockets.delete(ws)) syncMeters(); });
   // Whatever is playing right now, so a source that connected mid-song is not
   // blank until the next track change.
   ws.send(JSON.stringify(nowPlayingPayload(nowPlayingCurrent)));
@@ -4085,6 +4174,10 @@ wss.on('connection', (ws, req) => {
 
     try {
       switch (msg.action) {
+        case 'mixer_meters':
+          if (msg.on === true) mixerSockets.add(ws); else mixerSockets.delete(ws);
+          syncMeters();
+          break;
         case 'obs_scene':
           if (msg.scene && state.obs.connected) {
             await obs.call('SetCurrentProgramScene', { sceneName: msg.scene });
