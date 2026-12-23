@@ -8,6 +8,7 @@ const os     = require('os');
 const crypto = require('crypto');
 const { fork, spawn } = require('child_process');
 const Store  = require('electron-store');
+const { escapeHtml } = require('../local-only');
 
 const GITHUB_REPO = 'Cha0s1nc/cha0s-stream';
 
@@ -903,7 +904,8 @@ function startTwitchOAuth(flowType) {
         const error = url.searchParams.get('error');
         if (error) {
           res.writeHead(200, { 'Content-Type': 'text/html' });
-          res.end(page('❌', 'Authorization cancelled', error));
+          // Escaped: anything can be put in this URL, and this page is a localhost origin.
+          res.end(page('❌', 'Authorization cancelled', escapeHtml(error)));
           return settle(() => reject(new Error(error)));
         }
         res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -946,7 +948,7 @@ function startTwitchOAuth(flowType) {
         } catch {}
 
         const successHtml = page('✅', flowType === 'bot' ? 'Bot authorized!' : 'Authorized!',
-          `Logged in as <strong>${username || 'unknown'}</strong>. You can close this tab.`);
+          `Logged in as <strong>${escapeHtml(username || 'unknown')}</strong>. You can close this tab.`);
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end(successHtml);
         settle(() => resolve({ token: `oauth:${token}`, username }));
@@ -1013,6 +1015,22 @@ ipcMain.handle('save-settings', (event, settings) => {
 });
 
 // ── App lifecycle ──────────────────────────────────────────────────────────────
+
+// Every window, docks and the updater included: see nav-guard.js for why a page
+// must never leave its own origin inside the app.
+const { navigationDecision, windowOpenDecision } = require('./nav-guard');
+app.on('web-contents-created', (_e, contents) => {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (windowOpenDecision(url) === 'external') shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  contents.on('will-navigate', (event, url) => {
+    const decision = navigationDecision(contents.getURL(), url);
+    if (decision === 'allow') return;
+    event.preventDefault();
+    if (decision === 'external') shell.openExternal(url);
+  });
+});
 
 app.whenReady().then(() => {
   startListener(getConfig());
