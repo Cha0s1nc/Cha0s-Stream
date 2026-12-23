@@ -39,7 +39,7 @@ A stream management app that bridges Twitch events to OBS, Jellyfin, Spotify, al
 
 Download the latest release for your platform from the [Releases](https://github.com/Cha0s1nc/cha0s-stream/releases) page.
 
-- **Mac** — open the `.dmg` and drag the app to your Applications folder. Apple Silicon only. The app is ad-hoc signed rather than notarised, so the first launch needs right-click then Open
+- **Mac** — open the `.dmg` and drag the app to your Applications folder. Apple Silicon only, macOS 13 or newer. The app is ad-hoc signed rather than notarised, so the first launch needs right-click then Open
 - **Windows** — run the `.exe` installer
 - **Linux** — run the `.AppImage` directly, or install the `.deb` on Debian/Ubuntu or the `.rpm` on Fedora
 
@@ -275,7 +275,7 @@ Upload files from **Settings → Sounds** or drop them into the `sounds/` folder
 
 ### Prerequisites
 
-- Node.js v18 or newer
+- Node.js v22.12 or newer
 - npm
 
 ### Setup

@@ -11,6 +11,21 @@ const Store  = require('electron-store');
 
 const GITHUB_REPO = 'Cha0s1nc/cha0s-stream';
 
+// Wayland does not let an app place its own windows or keep them on top, and a
+// detached pane does both. Electron picks Wayland by itself since 38, before any
+// of our code runs (setting the switch from here only crashes the GPU process),
+// so start again on XWayland. Passing --ozone-platform yourself skips this.
+if (process.platform === 'linux' && process.env.DISPLAY
+    && app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
+    && !process.argv.some(arg => arg.startsWith('--ozone-platform'))) {
+  // Not app.relaunch: its helper runs from the AppImage's mount, which goes away
+  // when this process exits, so the app would never come back.
+  spawn(process.env.APPIMAGE || process.execPath,
+    ['--ozone-platform=x11', ...process.argv.slice(1)], { detached: true, stdio: 'inherit' }).unref();
+  app.exit(0);
+  return;
+}
+
 // --- Dev mode: presence of a .debug file next to the exe (or project root in dev) unlocks the Dev tab ---
 function getDebugFlagPath() {
   return app.isPackaged
