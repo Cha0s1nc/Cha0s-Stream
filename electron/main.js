@@ -728,6 +728,7 @@ function openPaneWindow(pane) {
   const port = store.get('LISTENER_PORT') || 3000;
   const params = new URLSearchParams({ kind: pane.kind || 'chat' });
   if (pane.channel) params.set('channel', pane.channel);
+  if (saved.alwaysOnTop) params.set('pinned', '1');
   win.loadURL(`http://localhost:${port}/pane.html?${params}`).catch(() => {});
 
   // Save on the events that actually mean "the user put it there", and once more

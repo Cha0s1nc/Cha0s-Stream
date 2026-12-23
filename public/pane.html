@@ -67,22 +67,28 @@
 
   // Always-on-top lives on the dock itself, which is where you look for it.
   // Absent outside Electron, so the button only appears when it can work.
+  let pinned = new URLSearchParams(location.search).get('pinned') === '1';
   function addPin() {
     const header = document.querySelector('.stream-col-header');
-    if (!header || !window.electronAPI?.setPaneAlwaysOnTop || header.querySelector('.pane-pin')) return;
+    if (!header || !window.electronAPI?.setPaneAlwaysOnTop) return;
     const q = new URLSearchParams(location.search);
     const pane = { kind: q.get('kind') || 'chat', channel: (q.get('channel') || '').toLowerCase() };
     const btn = document.createElement('button');
     btn.className = 'pane-pin';
     btn.textContent = 'Pin';
     btn.title = 'Keep this window above others';
+    btn.classList.toggle('active', pinned);
     btn.addEventListener('click', async () => {
-      const r = await window.electronAPI.setPaneAlwaysOnTop(pane, !btn.classList.contains('active'));
-      btn.classList.toggle('active', !!r?.alwaysOnTop);
+      const r = await window.electronAPI.setPaneAlwaysOnTop(pane, !pinned);
+      if (r?.ok) pinned = r.alwaysOnTop;
+      btn.classList.toggle('active', pinned);
     });
     header.appendChild(btn);
   }
-  document.addEventListener('DOMContentLoaded', () => setTimeout(addPin, 300));
+  // Each draw builds a new header, and the first waits on the server, so the
+  // button goes in with the header rather than on a timer.
+  const drawPanes = renderPanes;
+  renderPanes = () => { drawPanes(); addPin(); };
 
   (function connect() {
     const ws = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host);
