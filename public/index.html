@@ -331,6 +331,48 @@
     #custom-cmd-add-form { flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
     #custom-cmd-add-form .setting-input { width: 150px; }
     #custom-cmd-add-form #new-cmd-response { flex: 1; min-width: 180px; }
+    /* Mixer. Reuses the OBS page's frame, strip and off card. */
+    .mixer-scene strong, .mixer-mic-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mixer-mic-name, #mixer-mic-select { font: var(--calm-type-small); color: var(--text2); }
+    #mixer-mic-select { width: auto; max-width: 200px; padding: 0 4px; }
+    .mixer-mic-line { display: flex; align-items: center; gap: 8px; }
+    .mixer-page .obs-strip .dot { background: var(--green); }
+    .card.mixer-card { flex-shrink: 0; }
+    .mixer-grid, .mixer-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) minmax(140px, 1.6fr) 64px 184px; grid-template-areas: "mute name level db sends"; align-items: center; column-gap: 16px; padding: 0 20px; }
+    .mixer-grid { justify-content: stretch; }
+    .mixer-grid h2 { grid-column: 1 / 3; }
+    .mixer-head-level { grid-area: level; }
+    .mixer-head-sends { grid-area: sends; }
+    .mixer-row { min-height: 72px; padding-top: 10px; padding-bottom: 10px; row-gap: 8px; border-bottom: 1px solid var(--border); }
+    #mixer-here-section:not([hidden]) + #mixer-other-section .card-head { border-top: 1px solid var(--border); }
+    .mixer-card section:last-of-type .mixer-row:last-child { border-bottom: none; }
+    .mixer-mute { grid-area: mute; width: 32px; height: 32px; display: grid; place-items: center; border: none; border-radius: 50%; background: var(--surface2); color: var(--text); cursor: pointer; }
+    .mixer-mute svg { width: 16px; height: 16px; fill: currentColor; }
+    .mixer-mute[aria-pressed="true"] { background: var(--red-tint); color: var(--red); }
+    .mixer-name { grid-area: name; min-width: 0; }
+    .mixer-name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mixer-name strong { font: var(--calm-type-row); }
+    .mixer-name span { font: var(--calm-type-small); color: var(--text3); margin-top: 2px; }
+    .mixer-name b { font-weight: 400; color: var(--red); }
+    .mixer-level { grid-area: level; min-width: 0; }
+    .mixer-level input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 16px; background: none; cursor: pointer; --fill: var(--accent); --at: 0%; }
+    .mixer-level input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--fill) var(--at), var(--border-strong) var(--at)); }
+    .mixer-level input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--text); }
+    .mixer-row.muted .mixer-level input { --fill: var(--text3); }
+    .mixer-meter { height: 3px; margin-top: 3px; border-radius: 2px; background: var(--surface2); overflow: hidden; }
+    .mixer-meter i { display: block; height: 100%; width: 100%; background: var(--green); transform: scaleX(0); transform-origin: left; transition: transform 0.1s linear; }
+    .mixer-db { grid-area: db; font: var(--calm-type-small); color: var(--text2); font-variant-numeric: tabular-nums; text-align: right; }
+    .mixer-sends { grid-area: sends; display: flex; gap: 6px; font: var(--calm-type-small); color: var(--text3); }
+    .mixer-sends button { padding: 6px 10px; border: none; border-radius: var(--calm-radius-sm); background: var(--surface2); color: var(--text2); font: var(--calm-type-small); cursor: pointer; }
+    .mixer-sends button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+    .mixer-row button:focus-visible, .mixer-level input:focus-visible, #mixer-mic-btn:focus-visible, #mixer-mic-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (max-width: 1000px) {
+      .mixer-grid, .mixer-row { grid-template-columns: 32px minmax(0, 1fr) 64px; grid-template-areas: "mute name db" ". level level" ". sends sends"; column-gap: 12px; padding-left: 16px; padding-right: 16px; }
+      .mixer-grid { grid-template-areas: none; }
+      .mixer-head-level, .mixer-head-sends { display: none; }
+      .mixer-page .obs-actions { margin-left: auto; width: auto; }
+    }
+
     .sources-dropdown { position: relative; }
     .sources-trigger { font: var(--calm-type-small); width: 100%; min-height: 32px; min-width: 90px; display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--calm-radius-sm); color: var(--text); padding: 5px 10px; cursor: pointer; text-align: left; }
     .sources-trigger:hover { border-color: var(--accent); }
@@ -643,6 +685,7 @@
         <button type="button" class="nav-item active" id="nav-item-activity" data-panel="activity" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-6c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zm0-8v2h14V5H7z"/></svg><span class="nav-label">Activity</span></button>
         <button type="button" class="nav-item" id="nav-item-chat" data-panel="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zm-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z"/></svg><span class="nav-label">Chat</span></button>
         <button type="button" class="nav-item" id="nav-item-obs" data-panel="obs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg><span class="nav-label">OBS</span></button>
+        <button type="button" class="nav-item" id="nav-item-mixer" data-panel="mixer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z"/></svg><span class="nav-label">Mixer</span></button>
         <div class="nav-sep"></div>
         <button type="button" class="nav-item" id="nav-item-requests" data-panel="requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg><span class="nav-label">Requests</span><span class="nav-count" id="nav-count-requests" hidden></span></button>
         <button type="button" class="nav-item" id="nav-item-plugins" data-panel="plugins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z"/></svg><span class="nav-label">Plugins</span></button>
@@ -731,6 +774,34 @@
               </div>
               </div>
             </section>
+          </div>
+        </div>
+      </div>
+      <div class="panel-view" id="tab-mixer">
+        <h1 class="page-title">Mixer</h1>
+        <div class="obs-page mixer-page" id="mixer-page">
+          <p class="obs-error" id="mixer-error" role="alert" hidden></p>
+          <div class="card obs-off" id="mixer-off" hidden>
+            <div><strong>OBS is not connected</strong><span>Open OBS and check that its WebSocket server is on.</span></div>
+            <button class="btn btn-primary" onclick="reconnectService('obs')">Reconnect</button>
+          </div>
+          <div class="card obs-strip" id="mixer-strip" hidden>
+            <div class="obs-stat obs-live"><span class="dot on"></span><div><span class="caps">Mixer</span><strong>OBS</strong></div></div>
+            <div class="obs-stat mixer-scene"><span class="caps">Scene</span><strong id="mixer-scene"></strong></div>
+            <div class="obs-stat"><span class="caps">Your mic</span><div class="mixer-mic-line"><strong id="mixer-mic-state"></strong><span class="mixer-mic-name" id="mixer-mic-name"></span><select class="setting-input" id="mixer-mic-select" aria-label="Which source is your mic" hidden></select></div></div>
+            <div class="obs-stat"><span class="caps">On stream</span><strong id="mixer-on-stream"></strong></div>
+            <div class="obs-actions"><button type="button" class="btn btn-primary" id="mixer-mic-btn" hidden></button></div>
+          </div>
+          <div class="card mixer-card" id="mixer-card" hidden>
+            <section id="mixer-here-section" aria-labelledby="mixer-here-title">
+              <div class="card-head mixer-grid"><h2 class="caps" id="mixer-here-title">In this scene</h2><span class="caps mixer-head-level">Level</span><span class="caps mixer-head-sends">OBS sends it to</span></div>
+              <div id="mixer-here"></div>
+            </section>
+            <section id="mixer-other-section" aria-labelledby="mixer-other-title">
+              <div class="card-head"><h2 class="caps" id="mixer-other-title">In other scenes</h2></div>
+              <div id="mixer-other"></div>
+            </section>
+            <div class="empty-state" id="mixer-empty" hidden>No audio sources in OBS</div>
           </div>
         </div>
       </div>
@@ -946,6 +1017,7 @@
 <script src="/chat-pane.js"></script>
 <script src="/chat-mod-ui.js"></script>
 <script src="/overlay-editor.js"></script>
+<script src="/mixer-db.js"></script>
 <script>
     let ws, activeFilter = 'all';
     let logCounts = {};
@@ -976,6 +1048,7 @@
         item.setAttribute('aria-current', 'page');
         to?.classList.add('active');
         if (panel === 'obs') { loadObsPanel(); startObsStatusPoll(); }
+        watchMixer();
         if (panel === 'settings') { loadSettings(); loadRedeems(); loadAlertConfig(); loadChatConfig(); loadSounds(); renderCommandsTable(); renderCustomCommandsTable(); loadTriggers(); }
         if (panel === 'plugins') { loadPlugins(); }
         if (panel === 'requests') { loadRequestSettings(); }
@@ -1005,6 +1078,7 @@
           if (data.customCommands) { customCommandsConfig = data.customCommands; renderCustomCommandsTable(); }
           loadTriggers();
           loadObsPanel();
+          watchMixer();
           loadRequestSettings();
           loadPlugins();   // init's own list has no commands
           // Apply modes from server
@@ -1030,12 +1104,18 @@
           setPaneBotName(data.botUsername || '');
         } else if (data.event === 'status') {
           updateService(data.service, data.connected, data.paused || false);
-          if (data.service === 'obs') loadObsPanel();
+          if (data.service === 'obs') { loadObsPanel(); loadMixer(); }
           // Load 7TV emotes when Twitch first connects (broadcasterId is now set)
           if (data.service === 'twitch' && data.connected && !streamTwitchWasConnected) {
             streamTwitchWasConnected = true;
             reloadPaneAssets();
           }
+        } else if (data.event === 'mixer_meters') {
+          showMeters(new Map(data.levels));
+        } else if (data.event === 'mixer_level') {
+          showMixerLevel(data.name, data.db);
+        } else if (data.event === 'mixer_changed') {
+          reloadMixerSoon();
         } else if (data.event === 'overlay_states') {
           renderOverlayStates(data);
         } else if (data.event === 'relay_status') {
@@ -1240,12 +1320,12 @@
       obsErrorTimer = setTimeout(() => { el.hidden = true; }, 6000);
     }
 
-    async function obsPost(path, body, failed) {
+    async function obsPost(path, body, failed, show = showObsError) {
       try {
         const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         if (r.ok) return true;
-        showObsError(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
-      } catch { showObsError(`${failed}. Cha0s Stream is not answering.`); }
+        show(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
+      } catch { show(`${failed}. Cha0s Stream is not answering.`); }
       return false;
     }
 
@@ -1407,6 +1487,231 @@
       if (obsStatusInterval) return;
       obsStatusInterval = setInterval(() => { if (obsTabActive()) loadObsStatus(); }, 2000);
     }
+
+    // ── Mixer ────────────────────────────────────────────────────────────
+    const mixerRows = new Map();    // source name -> its row, kept so focus and a drag survive a redraw
+    const mixerSending = new Map(); // source name -> level still to be sent, or null while the last one is out
+    let mixerHeld = null;           // the slider under a finger or mouse
+    let mixerMic = null;            // { name, muted } as shown in the strip
+    let mixerSeq = 0;
+    let mixerTimer = null;
+    let mixerErrorTimer = null;
+    const MIXER_ICONS = {
+      mic: 'M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z',
+      micOff: 'M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z',
+      speaker: 'M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z',
+      speakerOff: 'M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z',
+    };
+
+    const mixerTabActive = () => document.getElementById('tab-mixer').classList.contains('active');
+
+    // Tells the server whether to send levels here, and reads the page fresh when it opens.
+    function watchMixer() {
+      const on = mixerTabActive();
+      if (ws?.readyState === 1) ws.send(JSON.stringify({ action: 'mixer_meters', on }));
+      if (on) loadMixer(); else showMeters(new Map());
+    }
+
+    function reloadMixerSoon() {
+      clearTimeout(mixerTimer);
+      mixerTimer = setTimeout(loadMixer, 100);
+    }
+
+    function showMixerError(msg) {
+      const el = document.getElementById('mixer-error');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(mixerErrorTimer);
+      mixerErrorTimer = setTimeout(() => { el.hidden = true; }, 6000);
+    }
+
+    async function loadMixer() {
+      if (!mixerTabActive()) return;
+      const seq = ++mixerSeq;
+      let r, data;
+      try {
+        r = await fetch('/api/obs/mixer');
+        data = await r.json();
+      } catch {}
+      if (seq !== mixerSeq) return; // a newer read is on its way
+      const off = r?.status === 503;
+      document.getElementById('mixer-off').hidden = !off;
+      if (off || !r?.ok || !data) {
+        // Nothing stays on screen that OBS can no longer vouch for.
+        for (const id of ['mixer-strip', 'mixer-card']) document.getElementById(id).hidden = true;
+        if (!off) showMixerError(`Could not read the mixer. ${data?.error || ''}`);
+        return;
+      }
+      renderMixer(data);
+    }
+
+    async function mixerPost(path, body, failed) {
+      await obsPost(`/api/obs/mixer/${path}`, body, failed, showMixerError);
+      loadMixer(); // whether it worked or not, show what OBS really has
+    }
+
+    // One request at a time per source, at most 20 a second, and the last value always goes.
+    async function sendMixerLevel(name, db) {
+      const busy = mixerSending.has(name);
+      mixerSending.set(name, db);
+      if (busy) return;
+      while (mixerSending.get(name) !== null) {
+        const value = mixerSending.get(name);
+        mixerSending.set(name, null);
+        const started = Date.now();
+        await obsPost('/api/obs/mixer/level', { name, db: value }, `Could not change ${name}`, showMixerError);
+        await new Promise(done => setTimeout(done, 50 - (Date.now() - started)));
+      }
+      mixerSending.delete(name);
+      loadMixer();
+    }
+
+    function setMixerSlider(row, db) {
+      const slider = row.querySelector('input');
+      slider.value = Math.max(-60, Math.min(0, db));
+      slider.style.setProperty('--at', `${(Number(slider.value) + 60) / 0.6}%`);
+      slider.setAttribute('aria-valuetext', dbText(db));
+      row.querySelector('.mixer-db').textContent = dbText(db);
+    }
+
+    // OBS echoes every change back. It must not move a slider the user is on.
+    function showMixerLevel(name, db) {
+      const row = mixerRows.get(name);
+      if (row && mixerHeld !== name && !mixerSending.has(name)) setMixerSlider(row, db);
+    }
+
+    function showMeters(levels) {
+      for (const [name, row] of mixerRows) {
+        const db = levels.get(name) ?? -100;
+        row.querySelector('.mixer-meter i').style.transform = `scaleX(${Math.max(0, Math.min(1, (db + 60) / 60))})`;
+      }
+    }
+
+    function makeMixerRow(name) {
+      const row = document.createElement('div');
+      row.className = 'mixer-row';
+      row.innerHTML = `
+        <button type="button" class="mixer-mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+        <div class="mixer-name"><strong></strong><span></span></div>
+        <div class="mixer-level"><input type="range" min="-60" max="0" step="0.5"><div class="mixer-meter" aria-hidden="true"><i></i></div></div>
+        <span class="mixer-db"></span>
+        <div class="mixer-sends">
+          <button type="button" data-send="stream" title="Send to the stream. Turning it off also affects recordings that use the same track.">Stream</button>
+          <button type="button" data-send="monitor" title="Play it in your headphones through OBS monitoring.">Headphones</button>
+          <span>Not playing now</span>
+        </div>`;
+      // Names come from OBS: set as text and properties, never as markup.
+      const title = row.querySelector('strong');
+      title.textContent = title.title = name;
+      const slider = row.querySelector('input');
+      slider.setAttribute('aria-label', `${name} level`);
+      const mute = row.querySelector('.mixer-mute');
+      mute.setAttribute('aria-label', `Mute ${name}`);
+      mute.addEventListener('click', () => {
+        const muted = mute.getAttribute('aria-pressed') !== 'true';
+        mixerPost('mute', { name, muted }, `Could not ${muted ? 'mute' : 'unmute'} ${name}`);
+      });
+      row.querySelectorAll('[data-send]').forEach(btn => {
+        btn.setAttribute('aria-label', `${btn.textContent}, ${name}`);
+        btn.addEventListener('click', () => mixerPost(btn.dataset.send, { name, on: btn.getAttribute('aria-pressed') !== 'true' }, `Could not change ${name}`));
+      });
+      slider.addEventListener('pointerdown', () => { mixerHeld = name; });
+      slider.addEventListener('input', () => {
+        const db = sliderDb(Number(slider.value));
+        setMixerSlider(row, db);
+        sendMixerLevel(name, db);
+      });
+      return row;
+    }
+
+    for (const type of ['pointerup', 'pointercancel']) {
+      window.addEventListener(type, () => { if (mixerHeld !== null) { mixerHeld = null; reloadMixerSoon(); } });
+    }
+
+    function updateMixerRow(row, src, here, mic) {
+      const muted = src.muted;
+      row.classList.toggle('muted', muted);
+      const mute = row.querySelector('.mixer-mute');
+      mute.setAttribute('aria-pressed', muted);
+      mute.title = muted ? 'Unmute' : 'Mute';
+      mute.querySelector('path').setAttribute('d', MIXER_ICONS[src.name === mic ? (muted ? 'micOff' : 'mic') : (muted ? 'speakerOff' : 'speaker')]);
+
+      const sub = row.querySelector('.mixer-name span');
+      const words = here ? [src.kind] : [src.scenes.join(', ') || 'Not in a scene'];
+      if (here && !src.live) words.push('hidden');
+      if (here && !src.stream) words.push('not on stream');
+      sub.textContent = sub.title = words.join(' · ');
+      if (muted) {
+        const word = document.createElement('b');
+        word.textContent = 'muted';
+        sub.append(' · ', word);
+      }
+
+      showMixerLevel(src.name, src.db);
+      for (const btn of row.querySelectorAll('[data-send]')) {
+        btn.hidden = !here;
+        btn.setAttribute('aria-pressed', src[btn.dataset.send]);
+      }
+      row.querySelector('.mixer-sends span').hidden = here;
+    }
+
+    function renderMixer(data) {
+      const set = (id, text) => { const el = document.getElementById(id); el.textContent = el.title = text; };
+      const { mic, onStream, inputs } = data;
+      for (const id of ['mixer-strip', 'mixer-card']) document.getElementById(id).hidden = false;
+      set('mixer-scene', data.scene);
+      set('mixer-on-stream', `${onStream.on} of ${onStream.of} sources`);
+
+      mixerMic = mic.name ? { name: mic.name, muted: mic.muted } : null;
+      set('mixer-mic-state', !mixerMic ? 'No mic found' : mic.muted ? 'Muted' : 'On');
+      const select = document.getElementById('mixer-mic-select');
+      const several = !!mixerMic && mic.candidates.length > 1;
+      select.hidden = !several;
+      const list = JSON.stringify(mic.candidates);
+      if (select.dataset.list !== list) {
+        select.dataset.list = list;
+        select.replaceChildren(...mic.candidates.map(name => new Option(name, name)));
+      }
+      if (mixerMic) select.value = mic.name;
+      const name = document.getElementById('mixer-mic-name');
+      name.hidden = several || !mixerMic;
+      set('mixer-mic-name', mic.name || '');
+      const btn = document.getElementById('mixer-mic-btn');
+      btn.hidden = !mixerMic;
+      btn.disabled = false;
+      btn.textContent = mic.muted ? 'Unmute mic' : 'Mute mic';
+
+      const focused = document.activeElement;
+      const names = new Set(inputs.map(i => i.name));
+      for (const [name, row] of mixerRows) if (!names.has(name)) { row.remove(); mixerRows.delete(name); }
+      const count = { here: 0, other: 0 };
+      for (const src of inputs) {
+        const here = src.live || src.scenes.includes(data.scene);
+        const where = here ? 'here' : 'other';
+        let row = mixerRows.get(src.name);
+        if (!row) mixerRows.set(src.name, row = makeMixerRow(src.name));
+        const list = document.getElementById(`mixer-${where}`);
+        const at = count[where]++;
+        // Only moved when out of place: moving an element drops its focus.
+        if (list.children[at] !== row) list.insertBefore(row, list.children[at] || null);
+        updateMixerRow(row, src, here, mic.name);
+      }
+      for (const where of ['here', 'other']) document.getElementById(`mixer-${where}-section`).hidden = !count[where];
+      document.getElementById('mixer-empty').hidden = !!inputs.length;
+      if (focused && focused !== document.activeElement && focused.isConnected) focused.focus();
+    }
+
+    // The button acts on the mic whose name is showing, and says what it will do.
+    document.getElementById('mixer-mic-btn').addEventListener('click', () => {
+      if (!mixerMic) return;
+      const muted = !mixerMic.muted;
+      mixerPost('mute', { name: mixerMic.name, muted }, `Could not ${muted ? 'mute' : 'unmute'} your mic`);
+    });
+    document.getElementById('mixer-mic-select').addEventListener('change', (e) => {
+      mixerMic = null; // until the page has caught up with the new choice
+      document.getElementById('mixer-mic-btn').disabled = true;
+      mixerPost('mic', { name: e.target.value }, 'Could not change your mic');
+    });
 
     // --- Spotify ---
     function updateTTSUI() {

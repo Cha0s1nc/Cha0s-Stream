@@ -1,6 +1,6 @@
 # OBS mixer: code map
 
-Written against `ea184eb`. Line numbers drift as soon as someone edits, so search for the name when they are off. General layout is in `REDESIGN-MAP.md` ("The setup", "Shared pieces").
+Written against `ea184eb`, updated for the Mixer page on `feature/obs-mixer`. The line numbers below are from before the page was built. Line numbers drift as soon as someone edits, so search for the name when they are off. General layout is in `REDESIGN-MAP.md` ("The setup", "Shared pieces").
 
 ## The design
 
@@ -31,3 +31,10 @@ Written against `ea184eb`. Line numbers drift as soon as someone edits, so searc
 - An input has six audio tracks. The stream uses track 1 in Simple mode, and `AdvOut/TrackIndex` in Advanced mode (`GetProfileParameter`, `Output/Mode`).
 - Monitoring: `SetInputAudioMonitorEnabled` is new in 5.8. Before that it is `SetInputAudioMonitorType`, now deprecated. `GetVersion` lists `availableRequests`.
 - `InputVolumeMeters` is a high-volume event, off by default, every 50 ms.
+
+## Where the Mixer page lives
+
+- `obs-mixer.js`: reading OBS (`readMixer`, batched), mic choice, stream track, the checked writes (`setMute`, `setStream`, `setMonitor`), meter levels. `public/mixer-db.js`: clamping and dB wording, shared with the page. Tests in `test/obs-mixer.test.js`.
+- `listener.js`: "Mixer page" block (sockets, meters through `reidentify`, events) and the `/api/obs/mixer*` routes. The saved mic is `MIXER_MIC`.
+- Socket: the page sends `{action:'mixer_meters', on}`. Only those sockets get `mixer_meters`, `mixer_level` and `mixer_changed` (which makes the page read again).
+- `public/index.html`: CSS "Mixer", `#tab-mixer`, script section "Mixer". Rows are kept and updated in place so focus and a drag survive.

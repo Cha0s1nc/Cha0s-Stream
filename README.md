@@ -9,6 +9,7 @@ A stream management app that bridges Twitch events to OBS, Jellyfin, Spotify, al
 - **Multi-channel chat** — the Twitch Stream panel reads and sends in any channel, not just your own. Tabs hold independent layouts, each tab splits into resizable panes, and any pane can be popped out into its own window like an OBS dock
 - **Chat filters** — hide or highlight messages by author, text, or channel, with presets for bots, `!` commands, and mentions of you
 - **OBS Controls** — scene switching, source toggling, stream and recording control from the dashboard or via chat commands. Full OBS tab with live scene list and source toggles, plus an OBS pane in the Twitch Stream panel.
+- **Mixer**: level, mute, live meter and Stream/Headphones switches for every audio source in OBS, with a one-click mic mute
 - **Cascade integration** — direct playback control for the [Cascade](https://github.com/Cha0s1nc/Cascade-Project) Jellyfin music client via a local connection. `!play`, `!pause`, `!skip`, and `!prev` work reliably without OS key simulation
 - **Jellyfin playback** — play, pause, skip, previous, and now playing via the Jellyfin session API
 - **Spotify integration** — connect via OAuth for `!song`, `!play`, `!pause`, `!skip`, and `!prev` through the Spotify Web API (requires Spotify Premium)
