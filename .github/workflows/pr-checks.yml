@@ -1,0 +1,50 @@
+# Checks every pull request.
+#
+# Release markers ("[BETA]", "Release (x.X.0)" and the like) are the
+# maintainer's alone: merged from a pull request, a [BETA] would publish a beta
+# at once, and a bump marker would set the next release's version when dev
+# reaches stable.
+name: PR checks
+
+on:
+  pull_request:
+    # edited: a changed title has to be checked again.
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  release-markers:
+    name: Release markers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: No release markers in the title or commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/release-plan.js check-pr
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm test

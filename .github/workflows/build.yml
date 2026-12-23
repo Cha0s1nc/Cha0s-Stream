@@ -1,106 +1,124 @@
 name: Build
 
 on:
+  # Release markers count only in a commit's first line; the rules live in
+  # scripts/release-plan.js (tested), and match Cascade's.
+  #
+  # stable: "Release (x.x.X)" (patch), "Release (x.X.0)" (minor) or
+  # "Release (X.0.0)" (major) in the pushed range makes a DRAFT release, the
+  # last published version bumped. Without one it only builds.
+  # dev: a "[BETA]" commit PUBLISHES a -bN prerelease at once; anything else
+  # does nothing past the setup job.
+  #
+  # NOT tags. Publishing a draft creates its tag - which pushed a 'v*' tag,
+  # retriggered this workflow, and had it rebuild and overwrite the assets that
+  # had just been published.
   push:
-    # NOT tags. Releases are created as drafts, and publishing a draft creates
-    # its tag - which pushes a 'v*' tag, retriggers this workflow, and has it
-    # rebuild and overwrite the assets that were just published. Worse, the tag
-    # lands on whatever target_commitish the release carries, so the rebuild is
-    # of a different commit. Use workflow_dispatch for manual builds instead.
-    branches: ['stable']
-  # Manual runs build any branch. Leave prerelease off for a test build (installers
-  # on the run page, no release); turn it on to publish a -bN beta draft.
+    branches: ['stable', 'dev']
+  # Manual runs build any branch and never publish: no bump is a test build
+  # (installers on the run page, no release); a bump or beta makes a draft.
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Version to build (e.g. 1.1.1) - leave blank to use package.json'
-        required: false
+      bump:
+        description: 'Make a draft release, bumping the last published version'
+        type: choice
+        options: ['', 'patch', 'minor', 'major']
         default: ''
-      prerelease:
-        description: 'Publish as a beta (-bN) prerelease draft'
+      beta:
+        description: 'Make a -bN beta draft instead'
         type: boolean
         default: false
 
 permissions:
-  contents: write
+  contents: read
+
+# Two runs on one branch cannot claim the same version: they queue.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  # ── Resolve version & release metadata ────────────────────────────────────
+  # ── Decide what this run does ─────────────────────────────────────────────
   setup:
     runs-on: ubuntu-latest
+    # write, not read: drafts are only listed to a token that can push, and a
+    # draft beta's number must not be reused.
+    permissions:
+      contents: write
     outputs:
-      version: ${{ steps.resolve.outputs.version }}
-      tag: ${{ steps.resolve.outputs.tag }}
-      prerelease: ${{ steps.resolve.outputs.prerelease }}
-      should_release: ${{ steps.resolve.outputs.should_release }}
+      mode: ${{ steps.plan.outputs.mode }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      publish: ${{ steps.plan.outputs.publish }}
+      last_tag: ${{ steps.plan.outputs.last_tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Resolve version and release type
-        id: resolve
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Every value reaches the script through env, never pasted into the
+      # script itself: commit messages are read from git inside it.
+      - name: Plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          INPUT_BUMP: ${{ inputs.bump }}
+          INPUT_BETA: ${{ inputs.beta }}
         run: |
-          PKG=$(node -p "require('./package.json').version")
+          # The latest PUBLISHED, non-prerelease release: never a draft.
+          LAST_VERSION=$(gh release view --json tagName -q .tagName)
+          echo "last_tag=$LAST_VERSION" >> "$GITHUB_OUTPUT"
+          # Drafts included, so a beta number is never reused.
+          TAGS=$(gh release list --limit 200 --json tagName -q '.[].tagName')
+          export LAST_VERSION TAGS
+          node scripts/release-plan.js plan
 
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ github.event.inputs.prerelease }}" == "true" ]]; then
-            # Manual beta - auto-increment beta build number
-            BASE="${PKG%%-*}"
-            COUNT=$(git tag -l "v${BASE}-b[0-9]*" | wc -l | tr -d ' ')
-            BETA_NUM=$((COUNT + 1))
-            VERSION="${BASE}-b${BETA_NUM}"
-            TAG="v${VERSION}"
-            echo "version=$VERSION"      >> $GITHUB_OUTPUT
-            echo "tag=$TAG"             >> $GITHUB_OUTPUT
-            echo "prerelease=true"      >> $GITHUB_OUTPUT
-            echo "should_release=true"  >> $GITHUB_OUTPUT
+  # ── Test ──────────────────────────────────────────────────────────────────
+  # Gates every build job below: a red test must never reach a packaged build.
+  test:
+    needs: setup
+    if: needs.setup.outputs.mode != 'none'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
 
-          elif [[ "${{ github.event_name }}" == "push" && "${{ github.ref }}" == "refs/heads/stable" ]]; then
-            # Push to stable - use package.json version as-is
-            VERSION="$PKG"
-            TAG="v${VERSION}"
-            echo "version=$VERSION"      >> $GITHUB_OUTPUT
-            echo "tag=$TAG"             >> $GITHUB_OUTPUT
-            echo "prerelease=false"     >> $GITHUB_OUTPUT
-            echo "should_release=true"  >> $GITHUB_OUTPUT
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
 
-          elif [[ "${{ github.event_name }}" == "push" ]]; then
-            # Tag push - use the tag. Unreachable while the trigger above only
-            # lists branches; kept so re-enabling 'tags' still resolves sanely.
-            REF="${{ github.ref_name }}"
-            VERSION="${REF#v}"
-            TAG="$REF"
-            [[ "$REF" == *-* ]] && PRE=true || PRE=false
-            echo "version=$VERSION"      >> $GITHUB_OUTPUT
-            echo "tag=$TAG"             >> $GITHUB_OUTPUT
-            echo "prerelease=$PRE"      >> $GITHUB_OUTPUT
-            echo "should_release=true"  >> $GITHUB_OUTPUT
-
-          else
-            # workflow_dispatch test build
-            INPUT="${{ github.event.inputs.version }}"
-            VERSION="${INPUT:-$PKG}"
-            TAG="v${VERSION}"
-            echo "version=$VERSION"      >> $GITHUB_OUTPUT
-            echo "tag=$TAG"             >> $GITHUB_OUTPUT
-            echo "prerelease=false"     >> $GITHUB_OUTPUT
-            echo "should_release=false" >> $GITHUB_OUTPUT
-          fi
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
 
   # ── Windows ────────────────────────────────────────────────────────────────
   build-windows:
-    needs: setup
+    needs: [setup, test]
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
+      # Empty for a build without a release: package.json's version stays.
       - name: Set version
-        run: npm version ${{ needs.setup.outputs.version }} --no-git-tag-version --allow-same-version
+        if: needs.setup.outputs.version != ''
+        shell: bash
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
 
       - name: Install dependencies
         run: npm ci
@@ -109,7 +127,7 @@ jobs:
         run: npm run build:win
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-windows
           path: dist/*.exe
@@ -117,18 +135,23 @@ jobs:
 
   # ── macOS ──────────────────────────────────────────────────────────────────
   build-mac:
-    needs: setup
+    needs: [setup, test]
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
+      # Empty for a build without a release: package.json's version stays.
       - name: Set version
-        run: npm version ${{ needs.setup.outputs.version }} --no-git-tag-version --allow-same-version
+        if: needs.setup.outputs.version != ''
+        shell: bash
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
 
       - name: Install dependencies
         run: npm ci
@@ -161,7 +184,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-mac
           path: dist/*.dmg
@@ -169,14 +192,14 @@ jobs:
 
   # ── Linux (AppImage + rpm + deb) ───────────────────────────────────────────
   build-linux:
-    needs: setup
+    needs: [setup, test]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       # rpm is not on the runner image. fakeroot, dpkg and bsdtar are, but they
@@ -187,8 +210,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y rpm libarchive-tools fakeroot dpkg
 
+      # Empty for a build without a release: package.json's version stays.
       - name: Set version
-        run: npm version ${{ needs.setup.outputs.version }} --no-git-tag-version --allow-same-version
+        if: needs.setup.outputs.version != ''
+        shell: bash
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
 
       - name: Install dependencies
         run: npm ci
@@ -197,51 +225,61 @@ jobs:
         run: npm run build:linux
 
       - name: Upload AppImage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-linux-appimage
           path: dist/*.AppImage
           retention-days: 7
 
       - name: Upload rpm (Fedora)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-linux-rpm
           path: dist/*.rpm
           retention-days: 7
 
       - name: Upload deb (Debian/Ubuntu)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-linux-deb
           path: dist/*.deb
           retention-days: 7
 
   # ── Release ────────────────────────────────────────────────────────────────
+  # Runs only if all three builds made it.
   release:
     needs: [setup, build-windows, build-mac, build-linux]
-    if: needs.setup.outputs.should_release == 'true'
+    if: needs.setup.outputs.mode == 'release' || needs.setup.outputs.mode == 'beta'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.setup.outputs.tag }}
-          # Without this the draft carries no commitish, so publishing it creates
-          # the tag on the DEFAULT branch rather than the commit that was built.
-          # Cascade shipped a beta this way: the tag landed on a three-week-old
-          # stable commit and the binaries came from code that had none of the
-          # work they were supposed to contain.
-          target_commitish: ${{ github.sha }}
-          files: artifacts/**
-          generate_release_notes: true
-          draft: true
-          prerelease: ${{ needs.setup.outputs.prerelease }}
+      - name: Create the release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.setup.outputs.tag }}
+          LAST_TAG: ${{ needs.setup.outputs.last_tag }}
+          PUBLISH: ${{ needs.setup.outputs.publish }}
+          PRERELEASE: ${{ needs.setup.outputs.prerelease }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # --target: without it the tag lands on the DEFAULT branch rather than
+          # the commit that was built. Cascade shipped a beta that way.
+          FLAGS=(--title "$TAG" --generate-notes --notes-start-tag "$LAST_TAG" --target "$SHA")
+          [ "$PUBLISH" = true ] || FLAGS+=(--draft)
+          [ "$PRERELEASE" = false ] || FLAGS+=(--prerelease)
+          # GitHub refuses (403) to let the workflow token aim a release at a
+          # commit whose .github/workflows differ from its branch's tip, which
+          # happens when a push that changes a workflow lands mid-build.
+          if ! gh release create "$TAG" "${FLAGS[@]}" artifacts/*; then
+            echo "::error::Could not create $TAG. If .github/workflows changed on $GITHUB_REF_NAME after this run started, run the build again from the branch's tip."
+            exit 1
+          fi
