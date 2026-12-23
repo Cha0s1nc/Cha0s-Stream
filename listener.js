@@ -99,6 +99,7 @@ const DEV_MODE = process.env.DEV_MODE === 'true' ||
   (() => { try { return fs.existsSync(require('path').join(__dirname, '.debug')); } catch { return false; } })();
 
 const { isLocalRequest } = require('./local-only');
+const { cascadeFetch } = require('./cascade-client');
 const { overlayForUrl, overlayForSocket, deriveStates: deriveOverlayStates } = require('./overlay-usage');
 const { makeBitrateMeter, sourceKind } = require('./obs-stats');
 const obsBitrate = makeBitrateMeter();
@@ -473,7 +474,7 @@ let jellyfinBaseUrl = null;
 // no working credentials of its own, so a valid explicit config always wins.
 async function jellyfinCredsFromCascade() {
   try {
-    const r = await fetch('http://127.0.0.1:47847/cascade/jellyfin', { signal: AbortSignal.timeout(2000), headers: cascadeAuthHeaders() });
+    const r = await cascadeFetch('/cascade/jellyfin', { signal: AbortSignal.timeout(2000) });
     if (!r.ok) return null;
     const d = await r.json();
     return d?.url && d?.token ? d : null;
@@ -747,19 +748,8 @@ async function spotifyGetCurrentTrack() {
 
 // --- Cascade now-playing polling ---
 
-// Cascade's control server requires this token on every request (any local webpage
-// can otherwise reach a loopback port). Cascade writes it to ~/.cascade-control-token;
-// re-read on every call since it's a tiny local file and this avoids needing a restart
-// if Cascade ever regenerates it.
-function cascadeAuthHeaders() {
-  try {
-    const token = fs.readFileSync(require('path').join(require('os').homedir(), '.cascade-control-token'), 'utf8').trim();
-    return { 'X-Cascade-Token': token };
-  } catch { return {}; }
-}
-
 async function cascadeProbe() {
-  const r = await fetch('http://127.0.0.1:47847/cascade/status', { signal: AbortSignal.timeout(800), headers: cascadeAuthHeaders() });
+  const r = await cascadeFetch('/cascade/status', { signal: AbortSignal.timeout(800) });
   if (!r.ok) throw new Error(`Cascade returned ${r.status}`);
 }
 
@@ -780,7 +770,7 @@ async function ensureJellyfinBaseForArt() {
 
 async function cascadeGetNowPlaying() {
   try {
-    const r = await fetch('http://127.0.0.1:47847/cascade/now-playing', { signal: AbortSignal.timeout(2000), headers: cascadeAuthHeaders() });
+    const r = await cascadeFetch('/cascade/now-playing', { signal: AbortSignal.timeout(2000) });
     if (!r.ok) return null;
     const data = await r.json();
     if (!data.title) return null;
@@ -1779,9 +1769,9 @@ function fillTemplate(template, vars) {
 
 async function cascadeControl(action) {
   const map = { play: 'playpause', pause: 'playpause', next: 'next', prev: 'prev' };
-  const r = await fetch('http://127.0.0.1:47847/cascade/control', {
+  const r = await cascadeFetch('/cascade/control', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...cascadeAuthHeaders() },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: map[action] || action })
   });
   if (!r.ok) throw new Error(`Cascade returned ${r.status}`);
