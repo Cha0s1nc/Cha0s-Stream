@@ -87,9 +87,32 @@ jobs:
             echo "should_release=false" >> $GITHUB_OUTPUT
           fi
 
+  # ── Test ───────────────────────────────────────────────────────────────────
+  # Gates every build job below, as in Cascade: a red test or a syntax error
+  # must never reach a packaged build, let alone a release draft.
+  test:
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Run tests
+        run: npm test
+
   # ── Windows ────────────────────────────────────────────────────────────────
   build-windows:
-    needs: setup
+    needs: [setup, test]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -117,7 +140,7 @@ jobs:
 
   # ── macOS ──────────────────────────────────────────────────────────────────
   build-mac:
-    needs: setup
+    needs: [setup, test]
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -169,8 +192,11 @@ jobs:
 
   # ── Linux (AppImage + rpm + deb) ───────────────────────────────────────────
   build-linux:
-    needs: setup
-    runs-on: ubuntu-latest
+    needs: [setup, test]
+    # Pinned as in Cascade: ubuntu-latest became 26.04, whose rpm 6 fails the
+    # spec electron-builder 24's fpm writes, which broke Cascade's 2.4.0 build.
+    # Try ubuntu-latest again after the move to electron-builder 26.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -219,7 +245,7 @@ jobs:
 
   # ── Release ────────────────────────────────────────────────────────────────
   release:
-    needs: [setup, build-windows, build-mac, build-linux]
+    needs: [setup, test, build-windows, build-mac, build-linux]
     if: needs.setup.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:

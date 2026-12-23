@@ -23,13 +23,18 @@
   "build": {
     "appId": "xyz.chaosinc.stream",
     "productName": "Cha0s Stream",
+    "copyright": "Copyright © 2026 Cha0s",
     "files": [
       "electron/**/*",
       "*.js",
       "public/**/*",
       "node_modules/**/*",
-      "package.json"
+      "package.json",
+      "LICENSE"
     ],
+    "directories": {
+      "output": "dist"
+    },
     "publish": {
       "provider": "github",
       "owner": "Cha0s1nc",
@@ -49,7 +54,30 @@
       "category": "public.app-category.utilities",
       "extendInfo": {
         "NSAppleEventsUsageDescription": "Cha0s Stream reads and controls what Spotify or Music is playing when the media mode is OS."
-      }
+      },
+      "darkModeSupport": true
+    },
+    "dmg": {
+      "title": "Cha0s Stream",
+      "background": "assets/dmg-background.png",
+      "iconSize": 96,
+      "window": {
+        "width": 660,
+        "height": 400
+      },
+      "contents": [
+        {
+          "x": 180,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 480,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     },
     "win": {
       "target": [
@@ -64,7 +92,15 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "installerSidebar": "assets/installer-sidebar.bmp",
+      "installerHeader": "assets/installer-header.bmp",
+      "license": "assets/installer-license.txt",
+      "shortcutName": "Cha0s Stream",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
     },
     "linux": {
       "target": [
@@ -87,10 +123,11 @@
           ]
         }
       ],
-      "icon": "assets/icon.png",
+      "icon": "assets/linux-icons",
       "category": "Utility"
     },
-    "afterPack": "scripts/adhoc-sign.js"
+    "afterPack": "scripts/adhoc-sign.js",
+    "afterAllArtifactBuild": "scripts/dmg-lzma.js"
   },
   "dependencies": {
     "dotenv": "^16.0.0",
