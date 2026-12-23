@@ -108,7 +108,10 @@ async function readMixer(obs, { savedMic, overlayNames = new Set() } = {}) {
   });
 
   const mic = pickMic(savedMic, special, inputs.map(i => ({ name: i.name, kind: i.rawKind })));
-  mic.muted = !!inputs.find(i => i.name === mic.name)?.muted;
+  const source = inputs.find(i => i.name === mic.name);
+  mic.muted = !!source?.muted;
+  // Unmuted is not enough for viewers to hear it: it also has to be playing now, and sent to the stream.
+  mic.onStream = !!source && source.live && source.stream;
   inputs.sort((a, b) => (b.name === mic.name) - (a.name === mic.name));
   for (const i of inputs) delete i.rawKind;
   return { scene: list.currentProgramSceneName, track, mic, onStream: countOnStream(inputs), inputs };

@@ -424,7 +424,7 @@ function syncMeters() {
   if (!state.obs.connected || want === metersOn) return;
   metersOn = want;
   obs.reidentify({ eventSubscriptions: want ? EventSubscription.All | EventSubscription.InputVolumeMeters : EventSubscription.All })
-    .catch((err) => console.error(`OBS meters: ${err.message}`));
+    .catch((err) => { metersOn = !want; console.error(`OBS meters: ${err.message}`); }); // the next page to open or close tries again
 }
 
 obs.on('InputVolumeMeters', ({ inputs }) => {
@@ -434,6 +434,12 @@ obs.on('InputVolumeMeters', ({ inputs }) => {
 });
 obs.on('InputVolumeChanged', ({ inputName, inputVolumeDb }) => {
   mixerSend({ event: 'mixer_level', name: inputName, db: inputVolumeDb ?? -100 });
+});
+// The chosen mic keeps being the mic under its new name. Otherwise "Mute mic" would move to another one.
+obs.on('InputNameChanged', ({ oldInputName, inputName }) => {
+  if (process.env.MIXER_MIC !== oldInputName) return;
+  process.env.MIXER_MIC = inputName;
+  persistSettings();
 });
 for (const ev of ['InputMuteStateChanged', 'InputAudioTracksChanged', 'InputAudioMonitorTypeChanged', 'InputAudioMonitorEnabledChanged',
   'InputCreated', 'InputRemoved', 'InputNameChanged', 'CurrentProgramSceneChanged', 'SceneTransitionEnded', 'SceneCreated',
