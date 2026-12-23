@@ -1,5 +1,7 @@
 /* Chat panes, shared by the dashboard and popped out panes. Colors come from
    calm-tokens.css through the names each page maps in its own :root. */
+/* Windows and Linux draw the scrollbars macOS hides, white unless told otherwise. */
+* { scrollbar-width: thin; scrollbar-color: var(--calm-track) transparent; }
 .stream-wrap { flex: 1; min-height: 0; overflow: hidden; display: flex; }
 /* One group per tab; only the active one is laid out. Keeping the rest in the
    DOM is what preserves their scrollback across a switch. */
@@ -25,8 +27,6 @@ body.pane-dragging iframe, body.pane-dragging .stream-messages { pointer-events:
 .pane-note { font: var(--calm-type-small); color: var(--text3); padding: 6px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 
 .stream-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0; display: flex; flex-direction: column; }
-.stream-messages::-webkit-scrollbar, .hold-strip::-webkit-scrollbar { width: 4px; }
-.stream-messages::-webkit-scrollbar-thumb, .hold-strip::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
 .stream-messages > .empty-state { flex: 0 0 auto; padding: 24px 16px; text-align: center; }
 
 .chat-msg { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: baseline; flex-shrink: 0; padding: 5px 16px 5px 13px; border-left: 3px solid transparent; font: var(--calm-type-regular); line-height: 1.5; overflow-wrap: anywhere; }
