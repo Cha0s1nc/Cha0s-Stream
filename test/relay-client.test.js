@@ -36,7 +36,12 @@ test('handshake, serial command.run, reply capture, idempotency', async () => {
   const deps = {
     state: {
       queue: [], wishlist: [],
-      commands: { sr: { enabled: true, permission: 'everyone', sources: ['chat'] } },
+      commands: {
+        sr:    { enabled: true,  permission: 'everyone',    sources: ['chat'] },
+        // Never advertised, so never run, however the relay asks.
+        run:   { enabled: true,  permission: 'broadcaster', sources: ['chat'] },
+        pause: { enabled: false, permission: 'moderator',   sources: ['chat'] },
+      },
       customCommands: {},
     },
     broadcast: () => {},
@@ -95,6 +100,20 @@ test('handshake, serial command.run, reply capture, idempotency', async () => {
   assert.equal(byId.a.reply, 'done: !sr one');
   assert.equal(byId.b.reply, 'done: !sr two');
   assert.equal(results.filter((r) => r.id === 'a').length, 2);
+
+  // !run, a disabled command and an unknown one are refused here, not left to
+  // the relay to filter.
+  assert.equal(hs.commands.some((c) => c.trigger === 'run' || c.trigger === 'pause'), false);
+  wss._ws.send(JSON.stringify({ type: 'command.run', id: 'd', trigger: 'run', args: ['https://x.example/a.sh'], user: 'eve', userLevel: 'broadcaster' }));
+  wss._ws.send(JSON.stringify({ type: 'command.run', id: 'e', trigger: 'RUN', args: [], user: 'eve', userLevel: 'broadcaster' }));
+  wss._ws.send(JSON.stringify({ type: 'command.run', id: 'f', trigger: 'pause', args: [], user: 'eve', userLevel: 'moderator' }));
+  wss._ws.send(JSON.stringify({ type: 'command.run', id: 'g', trigger: 'nope', args: [], user: 'eve', userLevel: 'broadcaster' }));
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(dispatched.length, 3);
+  for (const id of ['d', 'e', 'f', 'g']) {
+    const r = results.find((x) => x.id === id);
+    assert.equal(r.ok, false, id);
+  }
 
   wss.close();
   server.close();
