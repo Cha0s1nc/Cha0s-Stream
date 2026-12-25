@@ -423,6 +423,13 @@
 
     elChangelog.innerHTML = simpleMarkdown(d.releaseNotes);
     appendLog(`Update available: v${d.currentVersion} → v${d.newVersion}`, 'info');
+
+    // A Flatpak updates from the repo it was installed from, never by itself.
+    if (d.managedBy === 'flatpak') {
+      appendLog('This copy is a Flatpak. Update it with "flatpak update" or your software center.', 'info');
+      btnAction.textContent = 'Got it';
+      btnAction.onclick = () => window.updaterAPI.dismiss();
+    }
   });
 
   window.updaterAPI.onLog((msg) => {

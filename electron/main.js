@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const { installInPlace } = require('./mac-update');
+const { selfUpdateBlocker, installTarball } = require('./linux-update');
 const path   = require('path');
 const fs     = require('fs');
 const https  = require('https');
@@ -202,6 +203,7 @@ function openUpdaterWindow(updateInfo) {
       releaseDate:       updateInfo.releaseDate   || '',
       releaseUrl:        updateInfo.releaseUrl    || '',
       hasDirectDownload: !!updateInfo.downloadUrl,
+      managedBy:         updateInfo.managedBy     || null,
     });
   });
 
@@ -211,12 +213,15 @@ function openUpdaterWindow(updateInfo) {
 // ── GitHub release check ───────────────────────────────────────────────────────
 
 // Which Linux build this install came from, so we hand back an update in the
-// same format. Only the AppImage can be swapped for a new file. The tarball has
-// no installer to hand over, the Flatpak updates through Flathub, and the deb
-// and rpm (installed under /opt) are no longer published, so all of those get
-// the release page.
+// same format. The AppImage is swapped as a file, and a tarball unpacked into a
+// folder this account can write replaces itself (linux-update.js). The Flatpak
+// updates from the repo it was installed from, so it only gets told. Anything
+// else (a tarball in a folder it cannot write, or a deb or rpm under /opt from
+// before those were dropped) gets the release page.
 function linuxPackageKind() {
   if (process.env.APPIMAGE) return 'AppImage';
+  if (process.env.FLATPAK_ID) return 'flatpak';
+  if (!selfUpdateBlocker(path.dirname(process.execPath))) return 'tarball';
   return null;
 }
 
@@ -239,18 +244,13 @@ function pickAsset(assets = []) {
   if (process.platform === 'linux') {
     const kind = linuxPackageKind();
     if (kind === 'AppImage') return byExt(/\.AppImage$/i)[0];
+    if (kind === 'tarball')  return byExt(/\.tar\.gz$/i)[0];
   }
 
   return undefined;
 }
 
 async function checkForUpdates() {
-  // Flathub delivers the Flatpak's updates, and apps there must not update
-  // themselves.
-  if (process.env.FLATPAK_ID) {
-    console.log('[updater] Flatpak build: updates come from Flathub');
-    return { hasUpdate: false };
-  }
   console.log('[updater] Checking for update...');
   if (updaterWindow && !updaterWindow.isDestroyed()) {
     updaterWindow.webContents.send('updater:log', 'Checking for update...');
@@ -303,6 +303,9 @@ async function checkForUpdates() {
       downloadUrl:  asset?.browser_download_url || null,
       assetName:    asset?.name          || null,
       digest:       asset?.digest        || null,
+      // A Flatpak must not replace itself: the notice says where the update
+      // comes from instead of offering a download.
+      managedBy:    process.env.FLATPAK_ID ? 'flatpak' : null,
     });
     return { hasUpdate: true };
 
@@ -512,6 +515,29 @@ ipcMain.handle('updater:install', () => {
       console.error('[updater] In-place update failed, opening the installer:', err.message);
       log(`Could not update in place (${err.message}). Opening the installer instead.`);
       return handOver();
+    });
+  }
+
+  // A tarball install replaces its own folder and relaunches; see
+  // linux-update.js. If that turns out not to be safe after all (the folder
+  // stopped being writable, the download isn't the expected version), the
+  // release page is the fallback: opening a .tar.gz installs nothing.
+  if (process.platform === 'linux' && /\.tar\.gz$/i.test(pendingDownload.destPath)) {
+    const log = (line) => {
+      if (updaterWindow && !updaterWindow.isDestroyed()) updaterWindow.webContents.send('updater:log', line);
+    };
+    return installTarball({
+      tarPath: pendingDownload.destPath,
+      execPath: process.execPath,
+      expectedVersion: pendingDownload.version,
+      pid: process.pid,
+      log,
+    }).then(() => {
+      setTimeout(() => app.quit(), 300);
+    }).catch((err) => {
+      console.error('[updater] Tarball update failed:', err.message);
+      log(`Could not update in place (${err.message}). Opening the release page instead.`);
+      if (pendingDownload.releaseUrl) shell.openExternal(pendingDownload.releaseUrl);
     });
   }
 

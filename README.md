@@ -30,7 +30,7 @@ A stream management app that bridges Twitch events to OBS, Jellyfin, Spotify, al
 - **Mod access through Cha0s Guard**: mods approve or deny song requests from Guard's dashboard, signed in with Discord and checked as mods, over the outbound relay. Nothing to port-forward and no shared link
 - **Sound playback** — local files, absolute paths, or remote URLs via `!sound` or channel point redeems
 - **Verbose log** — filterable activity log with OBS, Media, Sound, System, and Error categories
-- **Auto-updater** — checks GitHub releases on startup, verifies the download against its published SHA-256, and offers an opt-in beta channel. Windows installs and relaunches on its own; macOS opens the disk image for the drag to Applications, because Squirrel refuses to update an app without a Developer ID signature
+- **Auto-updater** — checks GitHub releases on startup, verifies the download against its published SHA-256, and offers an opt-in beta channel. Windows installs and relaunches on its own, macOS replaces the app in place, and a Linux tarball unpacked into a folder you can write replaces itself and relaunches. The AppImage downloads the new file; the Flatpak only tells you, since it updates with `flatpak update` or your software center
 - **Cross-platform** — Mac (`.dmg`, Apple Silicon), Windows (`.exe`), Linux (`.AppImage`, `.tar.gz`, `.flatpak`)
 
 ---
