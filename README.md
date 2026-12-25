@@ -31,7 +31,7 @@ A stream management app that bridges Twitch events to OBS, Jellyfin, Spotify, al
 - **Sound playback** — local files, absolute paths, or remote URLs via `!sound` or channel point redeems
 - **Verbose log** — filterable activity log with OBS, Media, Sound, System, and Error categories
 - **Auto-updater** — checks GitHub releases on startup, verifies the download against its published SHA-256, and offers an opt-in beta channel. Windows installs and relaunches on its own; macOS opens the disk image for the drag to Applications, because Squirrel refuses to update an app without a Developer ID signature
-- **Cross-platform** — Mac (`.dmg`, Apple Silicon), Windows (`.exe`), Linux (`.AppImage`, `.deb`, `.rpm`)
+- **Cross-platform** — Mac (`.dmg`, Apple Silicon), Windows (`.exe`), Linux (`.AppImage`, `.tar.gz`, `.flatpak`)
 
 ---
 
@@ -41,7 +41,7 @@ Download the latest release for your platform from the [Releases](https://github
 
 - **Mac** — open the `.dmg` and drag the app to your Applications folder. Apple Silicon only. The app is ad-hoc signed rather than notarised, so the first launch needs right-click then Open
 - **Windows** — run the `.exe` installer
-- **Linux** — run the `.AppImage` directly, or install the `.deb` on Debian/Ubuntu or the `.rpm` on Fedora
+- **Linux** — run the `.AppImage` directly, extract the `.tar.gz` anywhere and run `cha0s-stream`, or install the `.flatpak` with `flatpak install --user <file>` (the Flatpak bundle doesn't update itself; download each new one)
 
 On first launch, open the **Settings** tab and connect your services. The app connects automatically on startup and checks for updates.
 
@@ -305,11 +305,9 @@ npm run check          # syntax-check listener.js and electron/main.js
 ```bash
 npm run build:mac      # Mac .dmg
 npm run build:win      # Windows .exe installer
-npm run build:linux    # Linux .AppImage, .deb and .rpm
+npm run build:linux    # Linux .AppImage and .tar.gz
 npm run build:all      # All platforms
 ```
-
-> **Linux build deps:** `sudo apt install fakeroot dpkg` may be required for the `.deb` target.
 
 Output goes to the `dist/` folder.
 

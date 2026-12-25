@@ -210,19 +210,13 @@ function openUpdaterWindow(updateInfo) {
 
 // ── GitHub release check ───────────────────────────────────────────────────────
 
-// Which Linux package this install came from, so we hand back an update in the
-// same format. AppImage announces itself through the environment; past that the
-// distro's release file is the best available signal for deb vs rpm.
+// Which Linux build this install came from, so we hand back an update in the
+// same format. Only the AppImage can be swapped for a new file. The tarball has
+// no installer to hand over, the Flatpak updates through Flathub, and the deb
+// and rpm (installed under /opt) are no longer published, so all of those get
+// the release page.
 function linuxPackageKind() {
   if (process.env.APPIMAGE) return 'AppImage';
-  // deb and rpm install under /opt. Anywhere else is the tarball (or the
-  // Flatpak), which has no installer to hand over, so it gets the release page
-  // rather than a deb or rpm that would install a second copy.
-  if (!process.execPath.startsWith('/opt/')) return null;
-  // ponytail: a deb installed on an rpm distro (or vice versa) guesses wrong.
-  // Read the app's owning package manager if that ever actually happens.
-  if (fs.existsSync('/etc/debian_version')) return 'deb';
-  if (fs.existsSync('/etc/redhat-release') || fs.existsSync('/etc/fedora-release')) return 'rpm';
   return null;
 }
 
@@ -245,8 +239,6 @@ function pickAsset(assets = []) {
   if (process.platform === 'linux') {
     const kind = linuxPackageKind();
     if (kind === 'AppImage') return byExt(/\.AppImage$/i)[0];
-    if (kind === 'deb')      return byExt(/\.deb$/i)[0];
-    if (kind === 'rpm')      return byExt(/\.rpm$/i)[0];
   }
 
   return undefined;

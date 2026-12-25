@@ -190,12 +190,12 @@ jobs:
           path: dist/*.dmg
           retention-days: 7
 
-  # ── Linux (AppImage + tarball + rpm + deb) ─────────────────────────────────
+  # ── Linux (AppImage + tarball) ─────────────────────────────────────────────
   build-linux:
     needs: [setup, test]
-    # Pinned as in Cascade: ubuntu-latest became 26.04, whose rpm 6 fails the
-    # spec electron-builder 24's fpm writes, which broke Cascade's 2.4.0 build.
-    # Try ubuntu-latest again after the move to electron-builder 26.
+    # Pinned as in Cascade. The reason there was rpm (26.04's rpm 6 fails
+    # electron-builder 24's spec), which Stream no longer builds, so this can
+    # move to ubuntu-latest once a build there has been checked.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -204,14 +204,6 @@ jobs:
         with:
           node-version: 20
           cache: npm
-
-      # rpm is not on the runner image. fakeroot, dpkg and bsdtar are, but they
-      # are listed because a runner image that quietly drops one fails the build
-      # in electron-builder's output rather than here.
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y rpm libarchive-tools fakeroot dpkg
 
       - name: Set version
         run: npm version ${{ needs.setup.outputs.version }} --no-git-tag-version --allow-same-version
@@ -234,20 +226,6 @@ jobs:
         with:
           name: dist-linux-tarball
           path: dist/*.tar.gz
-          retention-days: 7
-
-      - name: Upload rpm (Fedora)
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist-linux-rpm
-          path: dist/*.rpm
-          retention-days: 7
-
-      - name: Upload deb (Debian/Ubuntu)
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist-linux-deb
-          path: dist/*.deb
           retention-days: 7
 
   # ── Flatpak ────────────────────────────────────────────────────────────────
