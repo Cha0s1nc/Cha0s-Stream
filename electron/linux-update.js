@@ -16,9 +16,9 @@
 // Only for a copy unpacked from the tarball into a folder this account can
 // write (and whose parent it can write, for the staging folder and the swap).
 // selfUpdateBlocker() says why anything else can't, and main.js sends those to
-// the release page instead: the AppImage is swapped as a file, the Flatpak
-// updates from its remote, and an old deb or rpm under /opt belongs to the
-// package manager.
+// the release page instead, except the AppImage, which installAppImage() below
+// swaps as a file. The Flatpak updates from its remote, and an old deb or rpm
+// under /opt belongs to the package manager.
 //
 // Trust rests on the HTTPS download and the release digest main.js verifies
 // before this runs, as on macOS.
@@ -168,4 +168,42 @@ async function installTarball({ tarPath, execPath, expectedVersion, pid, log = (
   return { logPath };
 }
 
-module.exports = { selfUpdateBlocker, findAppRoot, stageTarball, installTarball };
+// Waits for the app to quit, so its ports are free, then starts the new one.
+const RELAUNCH_SCRIPT = `
+tries=0
+while kill -0 "$1" 2>/dev/null; do
+  tries=$((tries + 1))
+  [ "$tries" -gt 300 ] && exit 1
+  sleep 0.2
+done
+cd /
+exec "$2"
+`;
+
+/**
+ * Puts a downloaded AppImage where the running one is and relaunches it. The
+ * running copy keeps its open file, so replacing it right away is safe, and a
+ * failure is known before the app quits. The path stays the same, version in
+ * the name included, so shortcuts to it keep working.
+ * @param {object} o
+ * @param {string} o.newPath  the downloaded, digest-verified AppImage
+ * @param {string} o.appImage the running AppImage ($APPIMAGE)
+ * @param {number} o.pid      the process the relaunch waits on
+ */
+function installAppImage({ newPath, appImage, pid }) {
+  // Copied beside it first: /tmp is often another filesystem, and the final
+  // rename has to be all or nothing.
+  const staged = path.join(path.dirname(appImage), `.${path.basename(appImage)}.update`);
+  try {
+    fs.copyFileSync(newPath, staged);
+    fs.chmodSync(staged, fs.statSync(appImage).mode | 0o755);
+    fs.renameSync(staged, appImage);
+  } catch (err) {
+    fs.rmSync(staged, { force: true });
+    throw err;
+  }
+  fs.rmSync(newPath, { force: true });
+  spawn('/bin/sh', ['-c', RELAUNCH_SCRIPT, 'sh', String(pid), appImage], { detached: true, stdio: 'ignore' }).unref();
+}
+
+module.exports = { selfUpdateBlocker, findAppRoot, stageTarball, installTarball, installAppImage };

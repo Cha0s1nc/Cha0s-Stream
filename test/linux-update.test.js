@@ -12,7 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
-const { selfUpdateBlocker, findAppRoot, stageTarball, installTarball } = require('../electron/linux-update');
+const { selfUpdateBlocker, findAppRoot, stageTarball, installTarball, installAppImage } = require('../electron/linux-update');
 
 const linuxOnly = { skip: process.platform !== 'linux' && 'needs Linux' };
 
@@ -91,7 +91,8 @@ test('the new version replaces the folder once the app quits, and relaunches', l
   // Stands in for the running app: the swap waits for it to exit.
   const app = spawn('sleep', ['0.5']);
   const { logPath } = await installTarball({
-    tarPath, execPath: path.join(installDir, 'cha0s-stream'), expectedVersion: '2.5.0',
+    tarPath, execPath: path.join(installDir, 'cha0s-stream-bin'), // what the launcher runs
+    expectedVersion: '2.5.0',
     pid: app.pid, readVersion,
   });
 
@@ -99,4 +100,42 @@ test('the new version replaces the folder once the app quits, and relaunches', l
   assert.equal(fs.readFileSync(path.join(installDir, 'VERSION'), 'utf8'), '2.5.0');
   assert.equal(fs.readFileSync(marker, 'utf8').trim(), '2.5.0', fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : 'no log');
   assert.deepEqual(fs.readdirSync(path.dirname(installDir)), ['Cha0s Stream']);
+});
+
+test('the new AppImage takes the old one\'s place, can run, and starts once the app quits', { skip: process.platform === 'win32' && 'needs a POSIX shell' }, async () => {
+  const root = tmp();
+  const marker = path.join(root, 'launched');
+  const appImage = path.join(root, 'My Apps', 'Cha0s.Stream-2.5.0.AppImage');
+  fs.mkdirSync(path.dirname(appImage));
+  fs.writeFileSync(appImage, 'old', { mode: 0o755 });
+  const newPath = path.join(root, 'Cha0s.Stream-2.6.0.AppImage');
+  fs.writeFileSync(newPath, `#!/bin/sh\necho "$0" > "${marker}"\n`, { mode: 0o644 });
+
+  const app = spawn('sleep', ['1']);
+  installAppImage({ newPath, appImage, pid: app.pid });
+  assert.deepEqual(fs.readdirSync(path.dirname(appImage)), [path.basename(appImage)]);
+  assert.equal(fs.existsSync(newPath), false);
+  assert.equal(fs.existsSync(marker), false, 'started before the old copy quit');
+
+  for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await new Promise(r => setTimeout(r, 100));
+  assert.notEqual(app.exitCode, null);
+  assert.equal(fs.readFileSync(marker, 'utf8').trim(), appImage);
+});
+
+test('an AppImage that cannot be replaced is left alone', { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'needs a POSIX system, not root' }, () => {
+  const root = tmp();
+  const dir = path.join(root, 'locked');
+  const appImage = path.join(dir, 'app.AppImage');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(appImage, 'old', { mode: 0o755 });
+  const newPath = path.join(root, 'new.AppImage');
+  fs.writeFileSync(newPath, 'new');
+  fs.chmodSync(dir, 0o555);
+  try {
+    assert.throws(() => installAppImage({ newPath, appImage, pid: 1 }), /EACCES/);
+    assert.equal(fs.readFileSync(appImage, 'utf8'), 'old');
+    assert.equal(fs.existsSync(newPath), true);
+  } finally {
+    fs.chmodSync(dir, 0o755);
+  }
 });

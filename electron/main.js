@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const { installInPlace } = require('./mac-update');
 const { flushListener } = require('./flush-listener');
-const { selfUpdateBlocker, installTarball } = require('./linux-update');
+const { selfUpdateBlocker, installTarball, installAppImage } = require('./linux-update');
 const path   = require('path');
 const fs     = require('fs');
 const https  = require('https');
@@ -537,24 +537,28 @@ ipcMain.handle('updater:install', () => {
     });
   }
 
-  // A tarball install replaces its own folder and relaunches; see
-  // linux-update.js. If that turns out not to be safe after all (the folder
-  // stopped being writable, the download isn't the expected version), the
-  // release page is the fallback: opening a .tar.gz installs nothing.
-  if (process.platform === 'linux' && /\.tar\.gz$/i.test(pendingDownload.destPath)) {
+  // A tarball install replaces its own folder and relaunches, and an AppImage
+  // replaces its own file; see linux-update.js. If that turns out not to be safe
+  // after all (the folder isn't writable, the download isn't the expected
+  // version), the release page is the fallback: the download is a .tar.gz, or an
+  // AppImage without permission to run, and opening either does nothing.
+  if (process.platform === 'linux') {
     const log = (line) => {
       if (updaterWindow && !updaterWindow.isDestroyed()) updaterWindow.webContents.send('updater:log', line);
     };
-    return installTarball({
-      tarPath: pendingDownload.destPath,
-      execPath: process.execPath,
-      expectedVersion: pendingDownload.version,
-      pid: process.pid,
-      log,
-    }).then(() => {
+    const install = async () => (process.env.APPIMAGE
+      ? installAppImage({ newPath: pendingDownload.destPath, appImage: process.env.APPIMAGE, pid: process.pid })
+      : installTarball({
+        tarPath: pendingDownload.destPath,
+        execPath: process.execPath,
+        expectedVersion: pendingDownload.version,
+        pid: process.pid,
+        log,
+      }));
+    return install().then(() => {
       setTimeout(() => app.quit(), 300);
     }).catch((err) => {
-      console.error('[updater] Tarball update failed:', err.message);
+      console.error('[updater] Linux update failed:', err.message);
       log(`Could not update in place (${err.message}). Opening the release page instead.`);
       if (pendingDownload.releaseUrl) shell.openExternal(pendingDownload.releaseUrl);
     });
