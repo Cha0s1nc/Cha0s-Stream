@@ -150,7 +150,9 @@ async function installTarball({ tarPath, execPath, expectedVersion, pid, log = (
   const installDir = path.dirname(execPath);
   const blocker = selfUpdateBlocker(installDir);
   if (blocker) throw new Error(blocker);
-  const exeName = path.basename(execPath);
+  // The launcher starts cha0s-stream-bin (scripts/linux-launcher.sh). Relaunch
+  // through it: it decides whether the sandbox can be used.
+  const exeName = path.basename(execPath).replace(/-bin$/, '');
   const staged = await stageTarball({ tarPath, installDir, exeName, expectedVersion, log, ...(readVersion && { readVersion }) });
 
   const backup = path.join(path.dirname(installDir), `.${path.basename(installDir)}-previous`);

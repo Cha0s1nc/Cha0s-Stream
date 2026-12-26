@@ -120,7 +120,7 @@
       "icon": "assets/linux-icons",
       "category": "Utility"
     },
-    "afterPack": "scripts/adhoc-sign.js",
+    "afterPack": "scripts/after-pack.js",
     "afterAllArtifactBuild": "scripts/dmg-lzma.js"
   },
   "dependencies": {

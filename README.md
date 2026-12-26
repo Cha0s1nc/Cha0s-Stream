@@ -42,7 +42,7 @@ Download the latest release for your platform from the [Releases](https://github
 
 - **Mac** — open the `.dmg` and drag the app to your Applications folder. Apple Silicon only, macOS 13 or newer. The app is ad-hoc signed rather than notarised, so the first launch needs right-click then Open
 - **Windows** — run the `.exe` installer
-- **Linux** — run the `.AppImage` directly, extract the `.tar.gz` anywhere and run `cha0s-stream`, or install the `.flatpak` with `flatpak install --user <file>` (the Flatpak bundle doesn't update itself; download each new one)
+- **Linux** — run the `.AppImage` directly, extract the `.tar.gz` anywhere and run `cha0s-stream` (where the system blocks Chromium's sandbox for unpacked apps, as Ubuntu 23.10 and up does, both start without it), or install the `.flatpak` with `flatpak install --user <file>` (the Flatpak bundle doesn't update itself; download each new one)
 
 On first launch, open the **Settings** tab and connect your services. The app connects automatically on startup and checks for updates.
 
