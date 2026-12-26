@@ -1,0 +1,7 @@
+Cha0s Stream
+Copyright (C) 2026 Cha0s
+
+Cha0s Stream is free software under the GNU General Public License,
+version 3. You can use, study, share, and modify it under those terms. The
+full license text is installed alongside the app, and the source is available
+at https://github.com/Cha0s1nc/Cha0s-Stream

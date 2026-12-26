@@ -256,9 +256,22 @@ async function execCommand(msg) {
   const cached = seen.get(msg.id);
   if (cached) return result(msg.id, cached.result);
 
+  // Only what we advertised. The relay is meant to refuse !run and !killswitch
+  // itself, but that made the relay (and Guard, and whoever can reach either)
+  // the only thing between a forwarded message and a script running here. Same
+  // list the handshake sends, so enabling or disabling a command moves both.
+  const trigger = typeof msg.trigger === 'string' ? msg.trigger.toLowerCase() : '';
+  if (!buildCommandList().some((c) => c.trigger === trigger)) {
+    const res = { ok: false, error: 'Command not available' };
+    remember(msg.id, res);
+    result(msg.id, res);
+    deps.addLog('mod', 'relay:' + trigger, 'refused: not a command this app offers to Guard', false);
+    return;
+  }
+
   const user = typeof msg.user === 'string' ? msg.user : 'unknown';
   const args = Array.isArray(msg.args) ? msg.args : [];
-  const text = '!' + msg.trigger + (args.length ? ' ' + args.join(' ') : '');
+  const text = '!' + trigger + (args.length ? ' ' + args.join(' ') : '');
 
   let reply = '';
   // ponytail: module global, safe because command.run is drained serially above;

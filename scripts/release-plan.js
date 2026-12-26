@@ -15,8 +15,8 @@ const fs = require('fs');
 const MARKERS = [['major', '(X.0.0)'], ['minor', '(x.X.0)'], ['patch', '(x.x.X)']];
 
 // What ends up in, or shapes, the packaged app: package.json's build.files,
-// plus the icons, the afterPack script and the package files.
-const APP_FILE = /^(electron|public|assets)\/|^[^/]+\.js$|^package(-lock)?\.json$|^scripts\/adhoc-sign\.js$/;
+// plus the icons, the afterPack and DMG scripts, the Flatpak packaging and the package files.
+const APP_FILE = /^(electron|public|assets)\/|^[^/]+\.js$|^package(-lock)?\.json$|^scripts\/(adhoc-sign|dmg-lzma)\.js$|^packaging\//;
 
 const bumpOf = lines => (MARKERS.find(([, marker]) => lines.some(l => l.includes(marker))) || [null])[0];
 const isBeta = lines => lines.some(l => /\[beta\]/i.test(l));

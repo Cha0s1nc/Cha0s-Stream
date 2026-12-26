@@ -190,10 +190,13 @@ jobs:
           path: dist/*.dmg
           retention-days: 7
 
-  # ── Linux (AppImage + rpm + deb) ───────────────────────────────────────────
+  # ── Linux (AppImage + tarball) ─────────────────────────────────────────────
   build-linux:
     needs: [setup, test]
-    runs-on: ubuntu-latest
+    # Pinned as in Cascade. The reason there was rpm, which Stream no longer
+    # builds, so this can move to ubuntu-latest once a build there has been
+    # checked.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -201,14 +204,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-
-      # rpm is not on the runner image. fakeroot, dpkg and bsdtar are, but they
-      # are listed because a runner image that quietly drops one fails the build
-      # in electron-builder's output rather than here.
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y rpm libarchive-tools fakeroot dpkg
 
       # Empty for a build without a release: package.json's version stays.
       - name: Set version
@@ -231,24 +226,59 @@ jobs:
           path: dist/*.AppImage
           retention-days: 7
 
-      - name: Upload rpm (Fedora)
+      - name: Upload tarball
         uses: actions/upload-artifact@v7
         with:
-          name: dist-linux-rpm
-          path: dist/*.rpm
+          name: dist-linux-tarball
+          path: dist/*.tar.gz
           retention-days: 7
 
-      - name: Upload deb (Debian/Ubuntu)
+  # ── Flatpak ────────────────────────────────────────────────────────────────
+  # Builds packaging/flatpak's manifest exactly as Flathub would (from this
+  # commit on GitHub, offline, every npm package pinned) and ships it as a
+  # single-file bundle until Stream is on Flathub. A bundle gets no updates.
+  # Everything that can fail is in one step allowed to fail, as in Cascade: a
+  # Flatpak problem must not hold back the other installers.
+  build-flatpak:
+    needs: [setup, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # A cold run downloads the freedesktop SDK, the Electron BaseApp and the
+      # Node extension (about 1 GB). Ubuntu 24.04 stops bubblewrap from making
+      # the user namespaces flatpak-builder needs, hence the sysctl.
+      - name: Build
+        id: build
+        continue-on-error: true
+        timeout-minutes: 50
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+        run: |
+          # Empty for a build without a release: use package.json's version.
+          VERSION="${VERSION:-$(jq -r .version package.json)}"
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder python3-venv
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          packaging/flatpak/update-sources.sh "$GITHUB_SHA"
+          mkdir -p dist
+          packaging/flatpak/build-local.sh "dist/Cha0s.Stream-${VERSION}-x86_64.flatpak"
+
+      - if: steps.build.outcome != 'success'
+        run: echo "::warning::The Flatpak did not build; the release goes out without it."
+
+      - if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
-          name: dist-linux-deb
-          path: dist/*.deb
+          name: dist-linux-flatpak
+          path: dist/*.flatpak
           retention-days: 7
 
   # ── Release ────────────────────────────────────────────────────────────────
-  # Runs only if all three builds made it.
+  # Runs only if the Windows, macOS and Linux builds made it; the Flatpak may fail.
   release:
-    needs: [setup, build-windows, build-mac, build-linux]
+    needs: [setup, build-windows, build-mac, build-linux, build-flatpak]
     if: needs.setup.outputs.mode == 'release' || needs.setup.outputs.mode == 'beta'
     runs-on: ubuntu-latest
     permissions:

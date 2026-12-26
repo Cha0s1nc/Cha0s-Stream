@@ -99,7 +99,7 @@ function getEffectiveClientId() {
 const DEV_MODE = process.env.DEV_MODE === 'true' ||
   (() => { try { return fs.existsSync(require('path').join(__dirname, '.debug')); } catch { return false; } })();
 
-const { isLocalRequest } = require('./local-only');
+const { isLocalRequest, escapeHtml } = require('./local-only');
 const { cascadeFetch } = require('./cascade-client');
 const { overlayForUrl, overlayForSocket, deriveStates: deriveOverlayStates } = require('./overlay-usage');
 const { makeBitrateMeter, sourceKind } = require('./obs-stats');
@@ -108,7 +108,7 @@ const mixer = require('./obs-mixer');
 
 const app = express();
 // Loopback-only, and not reachable from other web pages either: see local-only.js.
-app.use((req, res, next) => (isLocalRequest(req.headers, PORT) ? next() : res.status(403).end()));
+app.use((req, res, next) => (isLocalRequest(req.headers, PORT, req.method, req.url) ? next() : res.status(403).end()));
 app.use(express.json());
 app.use(express.static(require('path').join(__dirname, 'public')));
 
@@ -119,7 +119,7 @@ app.use('/sounds', express.static(SOUNDS_DIR));
 
 const server = http.createServer(app);
 // The upgrade request skips express middleware, so the same check runs here.
-const wss = new WebSocketServer({ server, verifyClient: (info) => isLocalRequest(info.req.headers, PORT) });
+const wss = new WebSocketServer({ server, verifyClient: (info) => isLocalRequest(info.req.headers, PORT, info.req.method, info.req.url) });
 // ws re-emits the underlying http server's 'error' on the WebSocketServer too,
 // so handling it on `server` alone still left an unhandled 'error' event here -
 // which is what actually crashed the process on a port collision.
@@ -713,7 +713,13 @@ function sendOSMediaKey(action) {
     prev:  { win32: `powershell -Command "(New-Object -ComObject WScript.Shell).SendKeys([char]177)"`, linux: `xdotool key XF86AudioPrev` },
   };
 
-  const cmd = platform === 'darwin' ? darwinCmds[action] : commands[action]?.[platform];
+  // The Flatpak has no xdotool (and Wayland takes no injected keys anyway), so
+  // it drives the player over MPRIS with the playerctl it bundles.
+  const flatpakCmds = { play: 'playerctl play-pause', pause: 'playerctl play-pause', next: 'playerctl next', prev: 'playerctl previous' };
+
+  const cmd = platform === 'darwin' ? darwinCmds[action]
+    : (platform === 'linux' && process.env.FLATPAK_ID) ? flatpakCmds[action]
+    : commands[action]?.[platform];
   if (!cmd) throw new Error(`OS media key not supported for ${action} on ${platform}`);
   return new Promise((resolve, reject) => exec(cmd, err => err ? reject(err) : resolve()));
 }
@@ -1596,13 +1602,19 @@ async function handleChatMessage(event) {
 
 async function handleWhisperMessage(event) {
   // Whisper event shape: { from_user_name, whisper: { text } }
-  // Build a minimal fake event so checkPermission still works correctly —
-  // whispers are always treated as broadcaster-level since only the broadcaster
-  // receives them and we can't check badges in whispers.
+  // Anyone on Twitch can whisper the broadcaster, so a whisper carries no rank:
+  // no badges, and the broadcaster id only matches when it really is them (it
+  // can't be, since Twitch won't let you whisper yourself). So whispers reach
+  // 'everyone' commands and nothing above. This used to hand every whisper a
+  // broadcaster badge "for full permissions"; that only did nothing because
+  // BADGE_LEVEL has no broadcaster entry, one edit away from letting any
+  // stranger run moderator commands, !run included where it is set to mod.
   const fakeEvent = {
     broadcaster_user_id: event?.to_user_id || '',
-    chatter_user_id:     event?.from_user_id || '',
-    badges: [{ set_id: 'broadcaster' }] // grant full permissions in whispers
+    // Never '' like the line above: two empty ids would compare equal and
+    // read as the broadcaster.
+    chatter_user_id:     event?.from_user_id || 'unknown-whisperer',
+    badges: [],
   };
   await dispatchCommand(fakeEvent, 'whisper',
     event?.from_user_name || 'unknown',
@@ -4360,7 +4372,8 @@ async function handleOAuthCallback(req, res) {
 
   if (error) {
     addLog('system', 'twitch', `OAuth denied: ${error}`, false);
-    return res.send(page('❌', 'Authorization cancelled', error_description || error));
+    // Escaped: this is whatever the redirect URL says, and anyone can build that URL.
+    return res.send(page('❌', 'Authorization cancelled', escapeHtml(error_description || error)));
   }
   if (!code || !state) {
     return res.send(page('❌', 'Missing parameters', 'No code or state in the redirect. Please try again.'));
@@ -4400,7 +4413,7 @@ async function handleOAuthCallback(req, res) {
     if (!tokenRes.ok || !tokenData.access_token) {
       const msg = tokenData.message || `HTTP ${tokenRes.status}`;
       addLog('system', 'twitch', `OAuth token exchange failed: ${msg}`, false);
-      return res.send(page('❌', 'Token exchange failed', msg + '<br><br>Check your Client ID in Advanced settings.'));
+      return res.send(page('❌', 'Token exchange failed', escapeHtml(msg) + '<br><br>Check your Client ID in Advanced settings.'));
     }
 
     // Fetch the username for the account that just authorized
@@ -4426,7 +4439,7 @@ async function handleOAuthCallback(req, res) {
       persistSettings();
       addLog('system', 'twitch', `Bot OAuth token acquired${username ? ` (${username})` : ''}`);
       broadcast({ event: 'oauth_bot_token', token: oauthToken, username });
-      res.send(page('✅', 'Bot authorized!', `Logged in as <strong>${username || 'unknown'}</strong>. You can close this tab.`));
+      res.send(page('✅', 'Bot authorized!', `Logged in as <strong>${escapeHtml(username || 'unknown')}</strong>. You can close this tab.`));
     } else {
       process.env.TWITCH_OAUTH = oauthToken;
       if (username) { process.env.TWITCH_CHANNEL = username; }
@@ -4436,11 +4449,11 @@ async function handleOAuthCallback(req, res) {
       // Reconnect EventSub with the fresh token
       dropTwitchSocket();
       setTimeout(connectTwitchEventSub, 500);
-      res.send(page('✅', 'Authorized!', `Logged in as <strong>${username || 'unknown'}</strong>. You can close this tab.`));
+      res.send(page('✅', 'Authorized!', `Logged in as <strong>${escapeHtml(username || 'unknown')}</strong>. You can close this tab.`));
     }
   } catch (err) {
     addLog('system', 'twitch', `OAuth callback error: ${err.message}`, false);
-    res.send(page('❌', 'Error', err.message));
+    res.send(page('❌', 'Error', escapeHtml(err.message)));
   }
 }
 

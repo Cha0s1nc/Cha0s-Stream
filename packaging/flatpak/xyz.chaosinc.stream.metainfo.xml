@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The app's listing for Flathub and software centers. Before submitting,
+     see FLATHUB.md (screenshots are still missing). -->
+<component type="desktop-application">
+  <id>xyz.chaosinc.stream</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Cha0s Stream</name>
+  <summary>Run your Twitch stream from one place</summary>
+  <developer id="xyz.chaosinc">
+    <name>cha0s_1nc</name>
+  </developer>
+  <description>
+    <p>Cha0s Stream sits between Twitch and everything else you use while live: OBS, your music player, your overlays and your chat commands. It runs on your own machine.</p>
+    <ul>
+      <li>Alerts for follows, subs, cheers and raids, as OBS browser sources</li>
+      <li>Song requests and now playing from Jellyfin, Spotify, Cider or any MPRIS player</li>
+      <li>OBS scene and source control</li>
+      <li>Chat overlay, custom commands and a moderation queue</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">xyz.chaosinc.stream.desktop</launchable>
+  <url type="homepage">https://chaosinc.xyz/project/stream</url>
+  <url type="bugtracker">https://github.com/Cha0s1nc/Cha0s-Stream/issues</url>
+  <url type="vcs-browser">https://github.com/Cha0s1nc/Cha0s-Stream</url>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <branding>
+    <color type="primary" scheme_preference="light">#b9a9f2</color>
+    <color type="primary" scheme_preference="dark">#15121f</color>
+  </branding>
+  <!-- Newest first. Add each release here before tagging it: Flathub shows
+       these on the listing. -->
+  <releases>
+    <release version="2.4.0" date="2026-09-21"/>
+  </releases>
+</component>

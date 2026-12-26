@@ -32,9 +32,11 @@ uses PKCE + a dedicated auth port (3773), settings persist to `.env`.
 - `99-120` - express app, `server` (http), `wss` (WebSocketServer on the same
   server). `PORT` 3000, bound to **`127.0.0.1` only**. Every HTTP request and
   every WS upgrade must pass `isLocalRequest()` (`local-only.js`): Host must be
-  localhost/127.0.0.1 (DNS rebinding) and any Origin must be this app's own
-  (other web pages in the streamer's browser). Overlays therefore only work for
-  an OBS on the same machine.
+  localhost/127.0.0.1 (DNS rebinding), any Origin must be this app's own
+  (other web pages in the streamer's browser), and a request another site
+  started (`Sec-Fetch-Site`) must be a top-level navigation, or a frame of an
+  overlay page. Overlays therefore only work for an OBS on the same machine.
+  Anything a page echoes back from its URL goes through `escapeHtml()`.
 - `132-150` - `DEFAULT_COMMANDS`: the built-in chat command table. `permission`
   one of `everyone|subscriber|vip|moderator|lead_moderator|broadcaster`. `run` and
   `killswitch` ship disabled + broadcaster-only, and `floorPermission` keeps
@@ -96,8 +98,8 @@ uses PKCE + a dedicated auth port (3773), settings persist to `.env`.
     `broadcaster` badge and calls `dispatchCommand`. Anything that reaches
     this socket runs commands as the broadcaster, `run`/`killswitch`
     included. There is no token: what guards it is the loopback bind plus the
-    Host/Origin check in `local-only.js`, so only this machine, and only this
-    app's own pages or non-browser clients, can reach it.
+    Host/Origin/Sec-Fetch check in `local-only.js`, so only this machine, and
+    only this app's own pages or non-browser clients, can reach it.
 
 ### HTTP route groups on the main app (port 3000)
 - `2090-2264` - art, cider/cascade status, sounds, queue, jellyfin
@@ -111,6 +113,10 @@ uses PKCE + a dedicated auth port (3773), settings persist to `.env`.
   also on 0.0.0.0.**
 
 ## electron/main.js map
+- `web-contents-created` (app lifecycle) - every window's `window.open` and
+  off-origin navigation goes to the default browser via `electron/nav-guard.js`.
+  Each window has `electronAPI`, which reads and saves every setting, so no
+  other site may load inside one.
 - `26-88` - `STORE_SCHEMA`: mirror of `PERSIST_KEYS` with defaults/types. Add
   here too when you add a setting.
 - `90-119` - store construction (schema-validated, cleared on corruption) and
