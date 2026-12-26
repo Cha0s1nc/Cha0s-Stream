@@ -80,6 +80,12 @@ function persistSettings() {
   }
   persistEnv();
 }
+
+// The main process asks for this before it saves settings and restarts us: the
+// answer goes out after every persist sent so far (restartListenerWith in main.js).
+process.on('message', (msg) => {
+  if (msg?.type === 'flush') process.send({ type: 'flushed' });
+});
 const express = require('express');
 const http = require('http');
 const { WebSocketServer, WebSocket } = require('ws');

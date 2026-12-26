@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const { installInPlace } = require('./mac-update');
+const { flushListener } = require('./flush-listener');
 const { selfUpdateBlocker, installTarball } = require('./linux-update');
 const path   = require('path');
 const fs     = require('fs');
@@ -136,6 +137,7 @@ try {
 let mainWindow;
 let listenerProcess;
 let crashStreak = 0;
+let quitting = false;
 let updaterWindow      = null;
 let pendingDownload    = null; // { version, downloadUrl, assetName, releaseUrl, digest, destPath }
 
@@ -591,6 +593,7 @@ ipcMain.handle('updater:dismiss', () => {
 // ── Listener process ───────────────────────────────────────────────────────────
 
 function startListener(config) {
+  if (quitting) return; // a save still waiting on its flush must not leave a listener behind
   const listenerPath = app.isPackaged
     ? path.join(process.resourcesPath, 'app.asar', 'listener.js')
     : path.join(__dirname, '..', 'listener.js');
@@ -633,7 +636,11 @@ function startListener(config) {
   //
   // Deliberately no restart: the listener already has these values, that is
   // where they came from. Restarting would drop every websocket for nothing.
-  listenerProcess.on('message', (msg) => {
+  const child = listenerProcess;
+  child.on('message', (msg) => {
+    // A listener that has been replaced still has messages in the pipe, holding
+    // the settings from before the save that replaced it.
+    if (child !== listenerProcess) return;
     if (!msg || msg.type !== 'persist' || !msg.patch) return;
     let n = 0;
     for (const [key, value] of Object.entries(msg.patch)) {
@@ -648,7 +655,6 @@ function startListener(config) {
   listenerProcess.stdout?.on('data', d => console.log('[listener]', d.toString().trim()));
   listenerProcess.stderr?.on('data', d => console.error('[listener error]', d.toString().trim()));
   listenerProcess.on('error', err => console.error('[listener fork error]', err.message));
-  const child = listenerProcess;
   const startedAt = Date.now();
   child.on('exit', (code, signal) => {
     console.log(`Listener exited with code ${code} signal ${signal}`);
@@ -672,6 +678,21 @@ function startListener(config) {
     console.log('Listener crashed - restarting in 3s');
     setTimeout(() => startListener(getConfig()), 3000);
   });
+}
+
+/**
+ * Changes stored settings and restarts the listener on them.
+ *
+ * Every persist message carries all of the listener's settings, so one that is
+ * still on its way when a save writes the store would put the old values back.
+ * Dropping it is no better: it can hold an alert or command edit that is stored
+ * nowhere else. So the listener answers a flush first. Messages arrive in order,
+ * so once the answer is here everything before it is stored, and `change` wins.
+ */
+async function restartListenerWith(change) {
+  await flushListener(listenerProcess);
+  change();
+  startListener(getConfig());
 }
 
 // ── Main window ────────────────────────────────────────────────────────────────
@@ -1017,14 +1038,15 @@ function startTwitchOAuth(flowType) {
 ipcMain.handle('twitch-auth-start', async (event, { flowType = 'broadcaster' } = {}) => {
   try {
     const { token, username } = await startTwitchOAuth(flowType);
-    if (flowType === 'bot') {
-      store.set('TWITCH_BOT_OAUTH', token);
-      if (username) store.set('TWITCH_BOT_USERNAME', username);
-    } else {
-      store.set('TWITCH_OAUTH', token);
-      if (username) store.set('TWITCH_CHANNEL', username);
-    }
-    startListener(getConfig());
+    await restartListenerWith(() => {
+      if (flowType === 'bot') {
+        store.set('TWITCH_BOT_OAUTH', token);
+        if (username) store.set('TWITCH_BOT_USERNAME', username);
+      } else {
+        store.set('TWITCH_OAUTH', token);
+        if (username) store.set('TWITCH_CHANNEL', username);
+      }
+    });
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('oauth-result', { flowType, token, username, ok: true });
     }
@@ -1045,17 +1067,15 @@ ipcMain.handle('get-settings', () => {
   return { ...settings, CIDER_TOKEN_SET: !!CIDER_TOKEN };
 });
 
-ipcMain.handle('wipe-settings', () => {
-  store.clear();
-  startListener(getConfig());
+ipcMain.handle('wipe-settings', async () => {
+  await restartListenerWith(() => store.clear());
   return { ok: true };
 });
 
-ipcMain.handle('save-settings', (event, settings) => {
-  for (const [key, value] of Object.entries(settings)) {
-    store.set(key, value);
-  }
-  startListener(getConfig());
+ipcMain.handle('save-settings', async (event, settings) => {
+  await restartListenerWith(() => {
+    for (const [key, value] of Object.entries(settings)) store.set(key, value);
+  });
   return { ok: true };
 });
 
@@ -1093,5 +1113,6 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  quitting = true;
   if (listenerProcess) { listenerProcess.expectedExit = true; listenerProcess.kill(); }
 });
