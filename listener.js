@@ -25,6 +25,7 @@ const PERSIST_KEYS = [
   'TTS_REDEMPTIONS_ENABLED','TTS_REDEMPTION_NAMES',
   'TTS_ALERTS_ENABLED','TTS_ALERT_TYPES',
   'RELAY_ENABLED','RELAY_URL','RELAY_DEFER_COMMANDS',
+  'URL_ACTIONS_ENABLED',
 ];
 
 function persistEnv() {
@@ -4092,6 +4093,7 @@ const SETTINGS_KEYS = [
   'TTS_REDEMPTIONS_ENABLED','TTS_REDEMPTION_NAMES',
   'TTS_ALERTS_ENABLED','TTS_ALERT_TYPES',
   'RELAY_ENABLED','RELAY_URL','RELAY_DEFER_COMMANDS',
+  'URL_ACTIONS_ENABLED',
 ];
 
 app.get('/settings', (req, res) => {
@@ -4634,4 +4636,63 @@ relayClient.init({
   approveQueueEntry,
   skipQueueEntry,
   setReplyInterceptor,
+});
+
+// --- URL actions (url-actions.js): links like fallwater-crosscurrent://music/next,
+// passed on by electron/main.js. Off unless turned on in Settings, since any web
+// page can open a link: the parser already keeps out everything that starts or
+// stops the stream, sends chat or runs a command.
+const { oldestPending } = require('./url-actions');
+async function runUrlAction(action) {
+  if (process.env.URL_ACTIONS_ENABLED !== 'true') {
+    addLog('system', 'url', 'A link was opened, but URL actions are off in Settings', false);
+    return;
+  }
+  // Run here rather than through the chat commands, which answer in chat.
+  switch (action?.kind) {
+    case 'music': {
+      if (!['play', 'pause', 'next', 'prev'].includes(action.action)) return;
+      const { label, control } = mediaAdapter();
+      await control(action.action);
+      addLog('system', `url:${action.action}`, `link \u2192 ${label}`);
+      return;
+    }
+    case 'scene':
+      if (typeof action.name !== 'string' || !action.name) return;
+      if (!state.obs.connected) { addLog('obs', 'url:scene', 'OBS is not connected', false); return; }
+      await obs.call('SetCurrentProgramScene', { sceneName: action.name });
+      addLog('obs', 'url:scene', `link \u2192 ${action.name}`);
+      return;
+    case 'source': {
+      if (typeof action.name !== 'string' || !action.name) return;
+      if (!state.obs.connected) { addLog('obs', 'url:source', 'OBS is not connected', false); return; }
+      const { scenes } = await obs.call('GetSceneList');
+      for (const scene of scenes) {
+        const { sceneItems } = await obs.call('GetSceneItemList', { sceneName: scene.sceneName });
+        const item = sceneItems.find(i => i.sourceName === action.name);
+        if (!item) continue;
+        await obs.call('SetSceneItemEnabled', { sceneName: scene.sceneName, sceneItemId: item.sceneItemId, sceneItemEnabled: !!action.visible });
+        addLog('obs', 'url:source', `link \u2192 ${action.name} ${action.visible ? 'on' : 'off'}`);
+        return;
+      }
+      addLog('obs', 'url:source', `Source not found: ${action.name}`, false);
+      return;
+    }
+    case 'sound':
+      // A sound from the sounds folder by name: never an address or a path.
+      if (typeof action.name === 'string' && /^[^\/\\:]+$/.test(action.name) && !action.name.includes('..')) await cmdSound('link', action.name);
+      return;
+    case 'queue': {
+      const entry = oldestPending(state.queue);
+      if (!entry) { addLog('jellyfin', 'queue', 'Link: no request is waiting'); return; }
+      if (action.action === 'approve-next') await approveQueueEntry(entry.id, 'link');
+      else if (action.action === 'skip-next') skipQueueEntry(entry.id, 'link');
+      return;
+    }
+    default:
+      addLog('system', 'url', 'A link Stream does not know', false);
+  }
+}
+process.on('message', (msg) => {
+  if (msg?.type === 'url-action') runUrlAction(msg.action).catch(err => addLog('system', 'url', err.message, false));
 });

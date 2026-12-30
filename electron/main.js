@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const { fork, spawn } = require('child_process');
 const Store  = require('electron-store');
 const { escapeHtml } = require('../local-only');
+const { URL_SCHEME, parseStreamUrl, urlsInArgv } = require('../url-actions');
 
 const GITHUB_REPO = 'Cha0s1nc/cha0s-stream';
 
@@ -27,6 +28,50 @@ if (process.platform === 'linux' && process.env.DISPLAY
     ['--ozone-platform=x11', ...process.argv.slice(1)], { detached: true, stdio: 'inherit' }).unref();
   app.exit(0);
   return;
+}
+
+// --- One Stream at a time, and links like fallwater-crosscurrent://music/next ---
+// A second Stream would fight the first for its ports, so a second launch hands
+// what it was started with to the first and quits. That is also how Windows and
+// Linux pass a link: they start the app with it as an argument. macOS sends it
+// to the running app as open-url instead.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+  return;
+}
+// Links that came before the listener could take them (a cold start).
+const pendingUrls = [];
+let listenerReady = false;
+app.on('second-instance', (_e, argv) => {
+  const urls = urlsInArgv(argv);
+  if (!urls.length) return focusMainWindow();
+  urls.forEach(handleUrl);
+});
+app.on('open-url', (e, url) => { e.preventDefault(); handleUrl(url); });
+pendingUrls.push(...urlsInArgv(process.argv));
+
+function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+/** Runs a link (url-actions.js). Show and chat are this process's; the rest
+ *  are the listener's, which checks that URL actions are on in Settings. */
+function handleUrl(url) {
+  const action = parseStreamUrl(url);
+  if (!action) { console.warn('url action: not one Stream knows'); return; }
+  if (action.kind === 'show') return focusMainWindow();
+  if (action.kind === 'chat') {
+    // Your own channel's chat, in a window of its own; before Twitch is set up there is none.
+    const channel = String(store?.get('TWITCH_CHANNEL') || '').replace(/^#/, '').toLowerCase();
+    if (!channel) return focusMainWindow();
+    openPaneWindow({ kind: 'chat', channel });
+    return;
+  }
+  if (!listenerReady || !listenerProcess || !listenerProcess.connected) { pendingUrls.push(url); return; }
+  listenerProcess.send({ type: 'url-action', action });
 }
 
 // --- Dev mode: presence of a .debug file next to the exe (or project root in dev) unlocks the Dev tab ---
@@ -75,6 +120,7 @@ const STORE_SCHEMA = {
   RELAY_ENABLED:            { type: 'string', default: '' },
   RELAY_URL:                { type: 'string', default: '' },
   RELAY_DEFER_COMMANDS:     { type: 'string', default: '' },
+  URL_ACTIONS_ENABLED:      { type: 'string', default: '' },
   ALERT_MODE:               { type: 'string', default: 'browser_source' },
   OVERLAYS_ENABLED:         { type: 'string', default: '' },
   NOWPLAYING_CONFIG:        { type: 'string', default: '' },
@@ -1104,6 +1150,14 @@ app.on('web-contents-created', (_e, contents) => {
 app.whenReady().then(() => {
   startListener(getConfig());
   createWindow();
+  // Unpackaged (npm start), the system must start Electron with this app's folder.
+  if (app.isPackaged) app.setAsDefaultProtocolClient(URL_SCHEME);
+  else app.setAsDefaultProtocolClient(URL_SCHEME, process.execPath, [path.resolve(process.argv[1] || '.')]);
+  // A moment for the listener to reach OBS and the player before a cold start's links.
+  setTimeout(() => {
+    listenerReady = true;
+    pendingUrls.splice(0).forEach(handleUrl);
+  }, 4000);
 
   // Check for updates 5 seconds after launch (packaged builds only)
   if (app.isPackaged) {

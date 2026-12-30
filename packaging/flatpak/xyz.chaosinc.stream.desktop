@@ -8,3 +8,4 @@ Terminal=false
 Categories=AudioVideo;Utility;
 Keywords=Twitch;OBS;Streaming;Alerts;Overlay;
 StartupWMClass=Cha0s Stream
+MimeType=x-scheme-handler/fallwater-crosscurrent;

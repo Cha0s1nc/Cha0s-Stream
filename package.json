@@ -22,6 +22,14 @@
   },
   "build": {
     "appId": "xyz.chaosinc.stream",
+    "protocols": [
+      {
+        "name": "Cha0s Stream actions",
+        "schemes": [
+          "fallwater-crosscurrent"
+        ]
+      }
+    ],
     "productName": "Cha0s Stream",
     "copyright": "Copyright © 2026 Cha0s",
     "files": [
