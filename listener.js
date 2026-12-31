@@ -932,7 +932,7 @@ const { isHomeChannel, normalizeLogin } = require('./chat-channels');
 const { createGuestChannels } = require('./guest-channels');
 const { createIrcReader } = require('./irc-guest');
 const { parseIrcMessage, parseIrcModeration } = require('./irc-parse');
-const { webLink, catalogId, queueBehindWaiting, watchCider, seeked, connectError } = require('./cider');
+const { webLink, catalogId, findSong, queueBehindWaiting, watchCider, seeked, connectError } = require('./cider');
 
 let queuePlayingId = null;
 const HISTORY_MAX = 50;
@@ -2128,10 +2128,11 @@ async function jellyfinQueueNext(item) {
  *  subscription. Cider exposes no search of its own; run-v3 forwards a raw
  *  Apple Music API path. */
 async function ciderSearch(query) {
-  const storefront = process.env.CIDER_STOREFRONT || 'us';
-  const path = `/v1/catalog/${storefront}/search?term=${encodeURIComponent(query)}&types=songs&limit=1`;
-  const r = await ciderFetch('/amapi/run-v3', 'POST', { path });
-  const song = (await r.json())?.data?.results?.songs?.data?.[0];
+  const song = await findSong({
+    query, storefront: process.env.CIDER_STOREFRONT || 'us',
+    run: async path => (await ciderFetch('/amapi/run-v3', 'POST', { path })).json().catch(() => null),
+    onRetry: (term, why) => addLog('system', 'cider', `"${query}": ${why}. Searching for "${term}" instead`),
+  });
   if (!song) return null;
   const a = song.attributes || {};
   return {

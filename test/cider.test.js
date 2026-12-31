@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { webLink, catalogId, queueBehindWaiting, watchCider, seeked, connectError } = require('../cider');
+const { webLink, catalogId, searchTerms, findSong, queueBehindWaiting, watchCider, seeked, connectError } = require('../cider');
 const { trackMatchesEntry } = require('../queue-lifecycle');
 
 test('only http(s) links are kept', () => {
@@ -118,4 +118,68 @@ test('every way Connect can be refused gets a plain message', () => {
   assert.match(connectError(409), /already/);
   assert.match(connectError(429, 'AUTH_REQUEST_COOLDOWN', '5'), /in 5 seconds/);
   assert.match(connectError(429, 'AUTH_REQUEST_BANNED', '900'), /in 15 minutes/);
+});
+
+test('a search has a second form without punctuation, if anything is left', () => {
+  const second = q => searchTerms(q)[1];
+  for (const [typed, plain] of [
+    ['chinatown!', 'chinatown'], ['P!nk So What', 'Pink So What'], ['Ke$ha', 'Kesha'], ['$ave Dat Money', 'save Dat Money'],
+    ['AC/DC', 'AC DC'], ["Don't Stop Me Now", 'Dont Stop Me Now'], ['Don\u2019t Stop Me Now', 'Dont Stop Me Now'],
+    ['100% Pure Love', '100 Pure Love'], ['C.R.E.A.M.', 'CREAM'], ['Mr. Brightside', 'Mr Brightside'],
+    ['What\u2019s Up?', 'Whats Up'], ['\u591c\u306b\u99c6\u3051\u308b\uff01', '\u591c\u306b\u99c6\u3051\u308b'], ['Bj\u00f6rk: J\u00f3ga', 'Bj\u00f6rk J\u00f3ga'],
+  ]) {
+    assert.deepEqual(searchTerms(typed), [typed, plain]);
+  }
+  // Nothing to take out, or nothing left without it: one search, exactly as typed.
+  for (const q of ['chinatown', '+', '?', '!!!', '\u00f7', '\u591c\u306b\u99c6\u3051\u308b', '\u0928\u092e\u0938\u094d\u0924\u0947', '24K Magic']) {
+    assert.equal(second(q), undefined, q);
+  }
+});
+
+// A stand-in for Cider: `answer(term)` gives the songs, or a whole reply, or throws.
+async function search(query, answer) {
+  const paths = [], retries = [];
+  const run = async path => {
+    paths.push(path);
+    const r = answer(new URL(path, 'http://x').searchParams.get('term'));
+    return Array.isArray(r) ? { data: { results: r.length ? { songs: { data: r } } : {} } } : r;
+  };
+  const out = await findSong({ run, query, onRetry: (term, why) => retries.push([term, why]) })
+    .then(song => ({ song }), err => ({ err: err.message }));
+  return { ...out, paths, retries };
+}
+
+test('punctuation reaches Cider encoded and comes out the other end as typed', async () => {
+  for (const q of ['chinatown!', '+', '?', 'P!nk', 'AC/DC', "Don't Stop Me Now", '100% Pure Love', 'You & Me #1 (Live) *', '\u591c\u306b\u99c6\u3051\u308b']) {
+    const { song, paths, retries } = await search(q, term => (term === q ? [{ id: '1' }] : []));
+    assert.equal(song?.id, '1', q);
+    assert.equal(retries.length, 0, q);
+    assert.match(paths[0], /^\/v1\/catalog\/us\/search\?term=[\w.~%-]+&types=songs&limit=1$/, q);
+  }
+});
+
+test('a search that punctuation breaks is tried again without it, however it breaks', async () => {
+  const song = [{ id: '7' }];
+  const breaks = {
+    'no match': () => [],
+    'Cider returned 500': () => { throw new Error('Cider returned 500'); },
+    'Apple Music did not answer the search, error 400': () => ({ data: { errors: [{ status: '400' }] } }),
+    'Apple Music did not answer the search': () => null,
+  };
+  for (const [why, broken] of Object.entries(breaks)) {
+    const r = await search('chinatown!', term => (term === 'chinatown' ? song : broken()));
+    assert.equal(r.song?.id, '7', why);
+    assert.deepEqual(r.retries, [['chinatown', why]]);
+  }
+});
+
+test('not found and could not search stay two different answers', async () => {
+  const none = await search('qwxz!', () => []);
+  assert.equal(none.song, null);
+  assert.equal(none.paths.length, 2);
+  assert.equal((await search('qwxz', () => [])).paths.length, 1);
+  const down = () => { throw new Error('fetch failed'); };
+  assert.equal((await search('chinatown!', down)).err, 'fetch failed');
+  assert.equal((await search('+', down)).err, 'fetch failed');
+  assert.match((await search('chinatown', () => ({ data: { errors: [{ status: '401' }] } }))).err, /did not answer the search, error 401/);
 });

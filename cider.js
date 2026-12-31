@@ -21,6 +21,62 @@ function catalogId(playParams) {
 }
 
 /**
+ * What to search for, best first: the request as typed, then the same words with
+ * the punctuation taken out. A title that is only symbols ("+") has no second form.
+ */
+function searchTerms(query) {
+  const typed = String(query).trim();
+  const plain = typed
+    // Letters written as symbols: P!nk, Ke$ha, $ave Dat Money.
+    .replace(/(?<=\p{L})!(?=\p{L})/gu, 'i')
+    .replace(/(?<=\p{L})\$|\$(?=\p{L})/gu, 's')
+    // Don't is one word, and so is C.R.E.A.M.
+    .replace(/(?<=\p{L})['\u2019\u02BC](?=\p{L})/gu, '')
+    .replace(/(?<=(?<![\p{L}\p{N}])\p{L})\.(?=\p{L}(?![\p{L}\p{N}]))/gu, '')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim();
+  return plain && plain !== typed ? [typed, plain] : [typed];
+}
+
+/** encodeURIComponent, plus the punctuation it leaves alone: ! ' ( ) * */
+function encodeTerm(term) {
+  return encodeURIComponent(term).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+/**
+ * The first Apple Music song for a request, or null. Punctuation in a search can
+ * make it fail through Cider (chinatown! did, chinatown did not), so a miss or an
+ * error on the request as typed gets one more go without it.
+ *
+ * `run(path)` resolves to Cider's parsed reply, and `onRetry(term, why)` hears about
+ * the second go. Whatever the last go says stands: null means a search really ran
+ * and found nothing, anything else that went wrong throws.
+ */
+async function findSong({ run, query, storefront = 'us', onRetry = () => {} }) {
+  const terms = searchTerms(query);
+  for (const [i, term] of terms.entries()) {
+    let why = 'no match';
+    try {
+      const reply = await run(`/v1/catalog/${storefront}/search?term=${encodeTerm(term)}&types=songs&limit=1`);
+      // Apple's answer to a search always has `results`, empty when nothing matched.
+      // Without it this is an error that arrived with a 200.
+      const results = reply?.data?.results;
+      if (!results) {
+        const status = Number((reply?.data?.errors || reply?.errors)?.[0]?.status);
+        throw new Error(`Apple Music did not answer the search${status ? `, error ${status}` : ''}`);
+      }
+      const song = results.songs?.data?.[0];
+      if (song) return song;
+    } catch (err) {
+      if (i === terms.length - 1) throw err;
+      why = err.message;
+    }
+    if (i < terms.length - 1) onRetry(terms[i + 1], why);
+  }
+  return null;
+}
+
+/**
  * play-next always lands a request right after the current song, so approvals in
  * a row would play in reverse. This adds the song with `add()`, then moves it
  * behind the requests already waiting there. `waiting` is their catalog ids, and
@@ -124,4 +180,4 @@ function connectError(status, code, retryAfter) {
   return `Cider returned ${status}.`;
 }
 
-module.exports = { webLink, catalogId, queueBehindWaiting, watchCider, seeked, connectError };
+module.exports = { webLink, catalogId, searchTerms, findSong, queueBehindWaiting, watchCider, seeked, connectError };
