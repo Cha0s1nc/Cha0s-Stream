@@ -249,6 +249,10 @@ An **OBS** button in the Twitch Stream panel header adds a third column with a c
 
 Viewers request songs with `!sr <query>` or via a channel point redemption. Requests appear in the **Requests** tab, and in Cha0s Guard's Song Queue for your mods when the relay is on. The active queue and download wishlist are both visible and manageable from the dashboard.
 
+Requests and the search box on the Requests tab look in the player Stream is set to: Apple Music for Cider, Spotify for Spotify, and your Jellyfin library for Cascade and Jellyfin.
+
+With the new Cascade, turn on both switches in Cascade under **Settings → Integrations**: *Let other apps see and control playback*, and *Let Cha0s Stream use your Jellyfin sign-in*, which requests and searches need. Or put your own Jellyfin sign-in in Stream's settings instead of the second one.
+
 ---
 
 ## Plugins

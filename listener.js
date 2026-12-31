@@ -108,6 +108,7 @@ const DEV_MODE = process.env.DEV_MODE === 'true' ||
 
 const { isLocalRequest, escapeHtml } = require('./local-only');
 const { cascadeFetch } = require('./cascade-client');
+const { authHeaders, searchPath, pickSession, borrowProblem } = require('./jellyfin');
 const { overlayForUrl, overlayForSocket, deriveStates: deriveOverlayStates } = require('./overlay-usage');
 const { makeBitrateMeter, sourceKind } = require('./obs-stats');
 const obsBitrate = makeBitrateMeter();
@@ -520,18 +521,23 @@ const obsAlertTimers = new Map();
 let jellyfinToken = null;
 let jellyfinUserId = null;
 let jellyfinBaseUrl = null;
+let jellyfinBorrowed = false; // the token above is Cascade's, not Stream's own
+let jellyfinProblem = '';     // why there is no token, in words for the dashboard and chat
 
 // Cascade is already signed in to Jellyfin. Rather than make the user configure
 // the same server twice - which they simply don't, and then every !sr silently
 // lands in the wishlist - borrow Cascade's session. Only reached when Stream has
 // no working credentials of its own, so a valid explicit config always wins.
 async function jellyfinCredsFromCascade() {
+  let status = null;
   try {
     const r = await cascadeFetch('/cascade/jellyfin', { signal: AbortSignal.timeout(2000) });
-    if (!r.ok) return null;
-    const d = await r.json();
-    return d?.url && d?.token ? d : null;
-  } catch { return null; }
+    status = r.status;
+    const d = r.ok ? await r.json() : null;
+    if (d?.url && d?.token) return d;
+  } catch {}
+  jellyfinProblem = borrowProblem(status);
+  return null;
 }
 
 async function authenticateJellyfin() {
@@ -540,12 +546,14 @@ async function authenticateJellyfin() {
   const password = process.env.JELLYFIN_PASSWORD;
   const apiKey = process.env.JELLYFIN_API_KEY;
   jellyfinBaseUrl = JELLYFIN_URL || null;
+  jellyfinBorrowed = false;
+  let ownProblem = '';
 
   if (username && password) {
     try {
       const res = await fetch(`${JELLYFIN_URL}/Users/AuthenticateByName`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Emby-Authorization': 'MediaBrowser Client="Cha0s Stream", Device="Cha0s", DeviceId="cha0s_stream", Version="1.0"' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ Username: username, Pw: password })
       });
       if (res.ok) {
@@ -554,12 +562,16 @@ async function authenticateJellyfin() {
         jellyfinUserId = data.User?.Id || null;
         return;
       }
-    } catch (err) { console.log(`Jellyfin auth error: ${err.message}`); }
+      ownProblem = `Jellyfin refused the username and password in Stream's settings (${res.status})`;
+    } catch (err) {
+      ownProblem = 'the Jellyfin server in Stream\'s settings is not answering';
+      console.log(`Jellyfin auth error: ${err.message}`);
+    }
   }
   if (apiKey) {
     jellyfinToken = apiKey;
     try {
-      const res = await fetch(`${JELLYFIN_URL}/Users/Me`, { headers: { 'X-Emby-Token': apiKey } });
+      const res = await fetch(`${JELLYFIN_URL}/Users/Me`, { headers: authHeaders(apiKey) });
       if (res.ok) { const data = await res.json(); jellyfinUserId = data.Id || null; }
     } catch {}
     return;
@@ -570,24 +582,32 @@ async function authenticateJellyfin() {
     jellyfinBaseUrl = borrowed.url.replace(/\/$/, '');
     jellyfinToken   = borrowed.token;
     jellyfinUserId  = borrowed.userId || null;
-  }
+    jellyfinBorrowed = true;
+  } else if (ownProblem) jellyfinProblem = ownProblem;
+}
+
+/** Signs in if needed, and throws the reason when there is no way to. */
+async function requireJellyfin() {
+  if (!jellyfinToken) await authenticateJellyfin();
+  if (!jellyfinToken) throw new Error(jellyfinProblem);
 }
 
 async function jellyfinRequest(path, method = 'GET', body = null) {
-  if (!jellyfinToken) await authenticateJellyfin();
-  const JELLYFIN_URL = jellyfinBaseUrl || process.env.JELLYFIN_URL;
-  if (!JELLYFIN_URL) throw new Error('No Jellyfin server configured');
-  const url = `${JELLYFIN_URL}${path}`;
-  const opts = { method, headers: { 'X-Emby-Token': jellyfinToken, 'Content-Type': 'application/json' } };
-  if (body) opts.body = JSON.stringify(body);
-  const res = await fetch(url, opts);
+  await requireJellyfin();
+  const send = () => {
+    const base = jellyfinBaseUrl || process.env.JELLYFIN_URL;
+    if (!base) throw new Error('No Jellyfin server configured');
+    return fetch(base + path, {
+      method, headers: { ...authHeaders(jellyfinToken), 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  };
+  let res = await send();
   if (res.status === 401) {
-    jellyfinToken = null; await authenticateJellyfin();
-    opts.headers['X-Emby-Token'] = jellyfinToken;
-    const retry = await fetch(url, opts);
-    if (!retry.ok) throw new Error(`Jellyfin HTTP ${retry.status}`);
-    const retryText = await retry.text();
-    return retryText ? JSON.parse(retryText) : null;
+    // An expired session, or Cascade signed in to another account or server.
+    jellyfinToken = null;
+    await requireJellyfin();
+    res = await send();
   }
   if (!res.ok) throw new Error(`Jellyfin HTTP ${res.status}`);
   const text = await res.text();
@@ -595,31 +615,17 @@ async function jellyfinRequest(path, method = 'GET', body = null) {
 }
 
 /**
- * A session that can accept a queue/playback command.
- *
- * Not the same thing as getActiveSession(): that one requires NowPlayingItem
- * because !song and the transport commands read it, which meant approving a
- * request failed with "No active session" whenever the music happened to be
- * stopped - exactly when you most want to queue something up.
- *
- * The capability flag is checked permissively. Jellyfin exposes it as
- * SupportsRemoteControl on the session and SupportsMediaControl inside
- * Capabilities depending on version, so an absent flag is treated as
- * controllable: attempting the command and letting the server refuse beats
- * refusing to send it because we looked for the wrong field name.
+ * Stream's own Jellyfin username picks its user's session. It says nothing about
+ * a session borrowed from Cascade, which can be another user's.
  */
+function sessionFilter() {
+  return { deviceId: process.env.JELLYFIN_DEVICE_ID, username: jellyfinBorrowed ? '' : process.env.JELLYFIN_USERNAME };
+}
+
+/** A session that can accept a queue/playback command, playing or not. */
 async function getControllableSession() {
   const sessions = await jellyfinRequest('/Sessions');
-  const deviceId = process.env.JELLYFIN_DEVICE_ID;
-  const username = process.env.JELLYFIN_USERNAME;
-  const matches = (sessions || []).filter(s => {
-    if (!(s.SupportsRemoteControl ?? s.Capabilities?.SupportsMediaControl ?? true)) return false;
-    if (username && s.UserName?.toLowerCase() !== username.toLowerCase()) return false;
-    if (deviceId && s.DeviceId !== deviceId) return false;
-    return true;
-  });
-  // Whatever is actually playing wins when more than one client qualifies.
-  return matches.find(s => s.NowPlayingItem) || matches[0] || null;
+  return pickSession(sessions, { ...sessionFilter(), cascade: mediaMode() === 'cascade' });
 }
 
 /**
@@ -669,8 +675,7 @@ function skipQueueEntry(id, via) {
 
 async function getActiveSession() {
   const sessions = await jellyfinRequest('/Sessions');
-  const deviceId = process.env.JELLYFIN_DEVICE_ID;
-  const username = process.env.JELLYFIN_USERNAME;
+  const { deviceId, username } = sessionFilter();
   return sessions?.find(s => {
     if (!s.NowPlayingItem) return false;
     if (username && s.UserName?.toLowerCase() !== username.toLowerCase()) return false;
@@ -932,7 +937,7 @@ const { isHomeChannel, normalizeLogin } = require('./chat-channels');
 const { createGuestChannels } = require('./guest-channels');
 const { createIrcReader } = require('./irc-guest');
 const { parseIrcMessage, parseIrcModeration } = require('./irc-parse');
-const { webLink, catalogId, findSong, queueBehindWaiting, watchCider, seeked, connectError } = require('./cider');
+const { webLink, catalogId, searchTwice, findSongs, queueBehindWaiting, watchCider, seeked, connectError } = require('./cider');
 
 let queuePlayingId = null;
 const HISTORY_MAX = 50;
@@ -2091,22 +2096,16 @@ async function ciderNowPlaying() {
 }
 
 // --- Song request backends ---
-// search() resolves a query to { id, type, name, artist, album, explicit } or
-// null; queueNext() puts a resolved item next in the player. A mode without
-// both simply cannot take song requests, and says so rather than dropping every
-// request into the wishlist.
+// search(query, limit) resolves to a list of { id, type, name, artist, album,
+// explicit }, best match first; queueNext() puts one of them next in the player.
+// A mode without both simply cannot take song requests, and says so rather than
+// dropping every request into the wishlist. A search that could not run throws.
 
-async function jellyfinSearch(query) {
-  if (!jellyfinToken) await authenticateJellyfin();
-  if (!jellyfinToken) throw new Error('Jellyfin is not connected');
-  const uid = jellyfinUserId;
-  const fields = 'Id,Name,Artists,Album,AlbumArtist';
-  const path = uid
-    ? `/Users/${uid}/Items?searchTerm=${encodeURIComponent(query)}&IncludeItemTypes=Audio&Recursive=true&Limit=1&Fields=${fields}`
-    : `/Items?searchTerm=${encodeURIComponent(query)}&IncludeItemTypes=Audio&Recursive=true&Limit=1&Fields=${fields}`;
-  const item = (await jellyfinRequest(path))?.Items?.[0];
-  if (!item) return null;
-  return {
+async function jellyfinSearch(query, limit = 1) {
+  await requireJellyfin();
+  const items = await searchTwice(query, async term =>
+    (await jellyfinRequest(searchPath(term, { userId: jellyfinUserId, limit })))?.Items || []);
+  return items.map(item => ({
     id: item.Id, type: 'jellyfin',
     name: item.Name || '',
     artist: item.Artists?.[0] || item.AlbumArtist || '',
@@ -2115,35 +2114,34 @@ async function jellyfinSearch(query) {
     art: proxyArt(jellyfinArt(item)),
     // Jellyfin has no reliable explicit flag on audio, so nothing to filter on.
     explicit: false,
-  };
+  }));
 }
 
 async function jellyfinQueueNext(item) {
   const session = await getControllableSession();
-  if (!session) throw new Error('No player to send it to');
+  if (!session) throw new Error('Jellyfin sees no player to send it to');
   await jellyfinRequest(`/Sessions/${session.Id}/Playing?playCommand=PlayNext&itemIds=${item.id}`, 'POST');
 }
 
 /** Apple Music catalog search, through Cider's passthrough to the user's own
  *  subscription. Cider exposes no search of its own; run-v3 forwards a raw
  *  Apple Music API path. */
-async function ciderSearch(query) {
-  const song = await findSong({
-    query, storefront: process.env.CIDER_STOREFRONT || 'us',
+async function ciderSearch(query, limit = 1) {
+  const songs = await findSongs({
+    query, limit, storefront: process.env.CIDER_STOREFRONT || 'us',
     run: async path => (await ciderFetch('/amapi/run-v3', 'POST', { path })).json().catch(() => null),
-    onRetry: (term, why) => addLog('system', 'cider', `"${query}": ${why}. Searching for "${term}" instead`),
+    // The dashboard's box searches on every pause in typing, which would fill the log.
+    onRetry: (term, why) => { if (limit === 1) addLog('system', 'cider', `"${query}": ${why}. Searching for "${term}" instead`); },
   });
-  if (!song) return null;
-  const a = song.attributes || {};
-  return {
-    id: song.id, type: 'songs',
+  return songs.map(({ id, attributes: a = {} }) => ({
+    id, type: 'songs',
     name: a.name || '',
     artist: a.artistName || '',
     album: a.albumName || '',
     durationMs: a.durationInMillis ?? null,
     art: proxyArt(ciderArtUrl(a.artwork?.url)),
     explicit: a.contentRating === 'explicit',
-  };
+  }));
 }
 
 async function ciderQueueNext(item) {
@@ -2162,13 +2160,12 @@ async function ciderQueueNext(item) {
   if (err && err.status !== 404) addLog('system', 'cider', `Queued to play next, but could not put it behind earlier requests: ${err.message}`, false);
 }
 
-async function spotifySearch(query) {
+async function spotifySearch(query, limit = 1) {
   if (!spotifyIsConfigured()) throw new Error('Spotify is not connected');
-  const res = await spotifyApiCall(`/search?q=${encodeURIComponent(query)}&type=track&limit=1`);
+  // Spotify refuses more than 10 for apps in its development mode.
+  const res = await spotifyApiCall(`/search?q=${encodeURIComponent(query)}&type=track&limit=${Math.min(limit, 10)}`);
   if (!res.ok) throw new Error(`Spotify returned ${res.status}`);
-  const t = (await res.json())?.tracks?.items?.[0];
-  if (!t) return null;
-  return {
+  return ((await res.json())?.tracks?.items || []).map(t => ({
     id: t.uri, type: 'track',
     name: t.name || '',
     artist: t.artists?.map(a => a.name).join(', ') || '',
@@ -2176,7 +2173,7 @@ async function spotifySearch(query) {
     durationMs: t.duration_ms ?? null,
     art: proxyArt(t.album?.images?.[0]?.url),
     explicit: !!t.explicit,
-  };
+  }));
 }
 
 async function spotifyQueueNext(item) {
@@ -2599,7 +2596,7 @@ async function handleSongRequest(user, query, source) {
 
   let item = null;
   try {
-    item = await search(query);
+    [item = null] = await search(query);
   } catch (err) {
     addLog('system', '!sr', `${label}: ${err.message}`, false);
     await reply(`I couldn't search ${label} (${err.message}).`);
@@ -2889,23 +2886,16 @@ app.delete('/api/wishlist/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/jellyfin/search', async (req, res) => {
-  const q = req.query.q || '';
+// The Requests page's search box: the same search !sr uses, in whichever player
+// is selected, so a picked result is a song that player can queue.
+app.get('/api/media/search', async (req, res) => {
+  const q = String(req.query.q || '').trim();
   if (!q) return res.json({ items: [] });
+  // OS media keys have no search of their own, so the box keeps to Jellyfin there.
+  const { label, search } = mediaAdapter();
   try {
-    if (!jellyfinToken) await authenticateJellyfin();
-    const uid = jellyfinUserId;
-    const path = uid
-      ? `/Users/${uid}/Items?searchTerm=${encodeURIComponent(q)}&IncludeItemTypes=Audio&Recursive=true&Limit=20&Fields=Id,Name,Artists,Album,RunTimeTicks`
-      : `/Items?searchTerm=${encodeURIComponent(q)}&IncludeItemTypes=Audio&Recursive=true&Limit=20&Fields=Id,Name,Artists,Album,RunTimeTicks`;
-    const result = await jellyfinRequest(path);
-    const items = (result?.Items || []).map(item => ({
-      id: item.Id, name: item.Name, artist: item.Artists?.[0] || item.AlbumArtist || '',
-      album: item.Album || '', duration: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10000000) : null,
-      art: proxyArt(jellyfinArt(item))
-    }));
-    res.json({ items });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+    res.json({ items: await (search || jellyfinSearch)(q, 20) });
+  } catch (err) { res.status(502).json({ error: `Could not search ${search ? label : 'Jellyfin'}: ${err.message}` }); }
 });
 
 // A switched-off overlay has to actually go blank at its address. Hiding it from

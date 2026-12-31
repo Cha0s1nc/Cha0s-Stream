@@ -44,36 +44,40 @@ function encodeTerm(term) {
 }
 
 /**
- * The first Apple Music song for a request, or null. Punctuation in a search can
- * make it fail through Cider (chinatown! did, chinatown did not), so a miss or an
- * error on the request as typed gets one more go without it.
- *
- * `run(path)` resolves to Cider's parsed reply, and `onRetry(term, why)` hears about
- * the second go. Whatever the last go says stands: null means a search really ran
- * and found nothing, anything else that went wrong throws.
+ * Runs `search(term)`, which resolves to a list, and gives a miss or an error on
+ * the request as typed one more go without its punctuation. `onRetry(term, why)`
+ * hears about the second go. Whatever the last go says stands: an empty list means
+ * a search really ran and found nothing, anything else that went wrong throws.
  */
-async function findSong({ run, query, storefront = 'us', onRetry = () => {} }) {
-  const terms = searchTerms(query);
-  for (const [i, term] of terms.entries()) {
-    let why = 'no match';
-    try {
-      const reply = await run(`/v1/catalog/${storefront}/search?term=${encodeTerm(term)}&types=songs&limit=1`);
-      // Apple's answer to a search always has `results`, empty when nothing matched.
-      // Without it this is an error that arrived with a 200.
-      const results = reply?.data?.results;
-      if (!results) {
-        const status = Number((reply?.data?.errors || reply?.errors)?.[0]?.status);
-        throw new Error(`Apple Music did not answer the search${status ? `, error ${status}` : ''}`);
-      }
-      const song = results.songs?.data?.[0];
-      if (song) return song;
-    } catch (err) {
-      if (i === terms.length - 1) throw err;
-      why = err.message;
+async function searchTwice(query, search, onRetry = () => {}) {
+  const [typed, plain] = searchTerms(query);
+  if (!plain) return search(typed);
+  let why = 'no match';
+  try {
+    const found = await search(typed);
+    if (found.length) return found;
+  } catch (err) { why = err.message; }
+  onRetry(plain, why);
+  return search(plain);
+}
+
+/**
+ * Apple Music songs for a search, best first. Punctuation can make one fail through
+ * Cider (chinatown! did, chinatown did not), hence searchTwice.
+ * `run(path)` resolves to Cider's parsed reply.
+ */
+function findSongs({ run, query, storefront = 'us', limit = 1, onRetry }) {
+  return searchTwice(query, async term => {
+    const reply = await run(`/v1/catalog/${storefront}/search?term=${encodeTerm(term)}&types=songs&limit=${limit}`);
+    // Apple's answer to a search always has `results`, empty when nothing matched.
+    // Without it this is an error that arrived with a 200.
+    const results = reply?.data?.results;
+    if (!results) {
+      const status = Number((reply?.data?.errors || reply?.errors)?.[0]?.status);
+      throw new Error(`Apple Music did not answer the search${status ? `, error ${status}` : ''}`);
     }
-    if (i < terms.length - 1) onRetry(terms[i + 1], why);
-  }
-  return null;
+    return results.songs?.data || [];
+  }, onRetry);
 }
 
 /**
@@ -180,4 +184,4 @@ function connectError(status, code, retryAfter) {
   return `Cider returned ${status}.`;
 }
 
-module.exports = { webLink, catalogId, searchTerms, findSong, queueBehindWaiting, watchCider, seeked, connectError };
+module.exports = { webLink, catalogId, searchTerms, searchTwice, findSongs, queueBehindWaiting, watchCider, seeked, connectError };

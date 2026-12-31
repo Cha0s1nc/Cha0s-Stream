@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { webLink, catalogId, searchTerms, findSong, queueBehindWaiting, watchCider, seeked, connectError } = require('../cider');
+const { webLink, catalogId, searchTerms, findSongs, queueBehindWaiting, watchCider, seeked, connectError } = require('../cider');
 const { trackMatchesEntry } = require('../queue-lifecycle');
 
 test('only http(s) links are kept', () => {
@@ -144,8 +144,8 @@ async function search(query, answer) {
     const r = answer(new URL(path, 'http://x').searchParams.get('term'));
     return Array.isArray(r) ? { data: { results: r.length ? { songs: { data: r } } : {} } } : r;
   };
-  const out = await findSong({ run, query, onRetry: (term, why) => retries.push([term, why]) })
-    .then(song => ({ song }), err => ({ err: err.message }));
+  const out = await findSongs({ run, query, onRetry: (term, why) => retries.push([term, why]) })
+    .then(songs => ({ song: songs[0] ?? null }), err => ({ err: err.message }));
   return { ...out, paths, retries };
 }
 

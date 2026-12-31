@@ -846,7 +846,7 @@
             <div class="req-col">
               <section class="card req-grow" aria-labelledby="req-next-title">
                 <div class="card-head"><h2 class="caps" id="req-next-title">Up next</h2><span class="card-sub" id="req-total"></span><button class="link-btn" id="btn-clear-queue">Clear all</button></div>
-                <div class="search-wrap"><input class="setting-input" id="jf-search" type="search" placeholder="Search Jellyfin library..." aria-label="Search Jellyfin library" autocomplete="off" /><div class="search-results" id="search-results"></div></div>
+                <div class="search-wrap"><input class="setting-input" id="song-search" type="search" placeholder="Search Jellyfin..." aria-label="Search Jellyfin" autocomplete="off" /><div class="search-results" id="search-results"></div></div>
                 <div class="requests-list" id="queue-list"><div class="empty-state">No requests yet</div></div>
               </section>
               <section class="card" aria-labelledby="req-wish-title">
@@ -2213,6 +2213,11 @@
       const modeVal = document.getElementById('mode-val');
       const MODE_LABELS = { cascade: 'Cascade', cider: 'Cider', os: 'OS Media Keys', spotify: 'Spotify', jellyfin: 'Jellyfin' };
       if (modeVal) modeVal.textContent = MODE_LABELS[mode] || 'Jellyfin';
+      // Results on screen belong to the player they came from.
+      closeSearch();
+      const box = document.getElementById('song-search');
+      box.placeholder = `Search ${mode === 'os' ? 'Jellyfin' : MODE_LABELS[mode] || 'Jellyfin'}...`;
+      box.setAttribute('aria-label', box.placeholder.slice(0, -3));
     }
 
     document.querySelectorAll('.seg-btn[data-mode]').forEach(btn => {
@@ -3224,36 +3229,48 @@
       renderRedeemList();
     });
 
-    // --- Jellyfin search ---
-    document.getElementById('jf-search').addEventListener('input', (e) => {
+    // --- Song search, in whichever player is selected ---
+    let searchRun = 0; // a slower, older answer must not replace a newer one
+
+    function closeSearch() {
+      searchRun++;
       clearTimeout(searchDebounce);
+      document.getElementById('search-results').classList.remove('visible');
+    }
+
+    document.getElementById('song-search').addEventListener('input', (e) => {
+      closeSearch();
       const q = e.target.value.trim();
-      if (!q) { document.getElementById('search-results').classList.remove('visible'); return; }
-      searchDebounce = setTimeout(() => doSearch(q), 350);
+      if (q) searchDebounce = setTimeout(() => doSearch(q), 350);
     });
 
     async function doSearch(q) {
+      const run = ++searchRun;
+      let items = [], error = '';
       try {
-        const res = await fetch(`/api/jellyfin/search?q=${encodeURIComponent(q)}`);
+        const res = await fetch(`/api/media/search?q=${encodeURIComponent(q)}`);
         const data = await res.json();
-        renderSearchResults(data.items || []);
-      } catch {}
+        if (res.ok) items = data.items;
+        else error = data.error;
+      } catch { error = 'Could not search. Cha0s Stream is not answering.'; }
+      if (run === searchRun) renderSearchResults(items, error);
     }
 
     // The Queue buttons index into this instead of inlining JSON in onclick, which
     // broke on any title, artist or album containing an apostrophe.
     let lastSearchResults = [];
 
-    function renderSearchResults(items) {
+    function renderSearchResults(items, error) {
       lastSearchResults = items;
       const el = document.getElementById('search-results');
       if (items.length === 0) {
-        el.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:var(--text3)">No results found</div>';
+        el.innerHTML = `<div style="padding:10px 12px;font-size:12px;color:var(--text3)"${error ? ' role="alert"' : ''}>${escHtml(error || 'No results found')}</div>`;
         el.classList.add('visible');
         return;
       }
       el.innerHTML = items.map((item, i) => {
-        const dur = item.duration ? `${Math.floor(item.duration/60)}:${String(item.duration%60).padStart(2,'0')}` : '';
+        const secs = Math.round((item.durationMs || 0) / 1000);
+        const dur = secs ? `${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}` : '';
         return `<div class="search-result-item">
           <div class="search-result-info">
             <div class="search-result-name">${escHtml(item.name)}</div>
@@ -3266,15 +3283,13 @@
     }
 
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('#jf-search') && !e.target.closest('#search-results')) {
-        document.getElementById('search-results').classList.remove('visible');
-      }
+      if (!e.target.closest('#song-search') && !e.target.closest('#search-results')) closeSearch();
     });
 
     async function addToQueue(item) {
-      document.getElementById('search-results').classList.remove('visible');
-      document.getElementById('jf-search').value = '';
-      await requestWrite('/api/queue/add', 'Could not add that song', 'POST', { user: 'streamer', query: item.name, itemId: item.id, itemName: item.name, itemArtist: item.artist, itemAlbum: item.album, itemDurationMs: item.duration ? item.duration * 1000 : null, itemArt: item.art });
+      closeSearch();
+      document.getElementById('song-search').value = '';
+      await requestWrite('/api/queue/add', 'Could not add that song', 'POST', { user: 'streamer', query: item.name, itemId: item.id, itemName: item.name, itemArtist: item.artist, itemAlbum: item.album, itemDurationMs: item.durationMs, itemArt: item.art });
     }
 
     // --- Now playing card and request settings ---
