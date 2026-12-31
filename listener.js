@@ -315,6 +315,27 @@ function loadAllPlugins() {
 // Load plugins after server is ready (so addLog etc. are available)
 process.nextTick(loadAllPlugins);
 
+// --- Song requests on disk ---
+// Saving settings restarts this process, which used to empty the queue in the middle
+// of a stream, names and all. Old ones are dropped: yesterday's requests are not
+// waiting for anything.
+const REQUESTS_PATH = process.env.REQUESTS_PATH || require('path').join(__dirname, 'requests.json');
+const REQUESTS_KEEP_MS = 6 * 60 * 60 * 1000;
+function saveRequests() {
+  try {
+    // Written beside it first, so being stopped halfway leaves the old file whole.
+    fs.writeFileSync(`${REQUESTS_PATH}.tmp`, JSON.stringify({ queue: state.queue, history: state.history, wishlist: state.wishlist }));
+    fs.renameSync(`${REQUESTS_PATH}.tmp`, REQUESTS_PATH);
+  } catch (err) { console.error('Could not save the song requests:', err.message); }
+}
+try {
+  const saved = JSON.parse(fs.readFileSync(REQUESTS_PATH, 'utf8'));
+  for (const list of ['queue', 'history', 'wishlist']) {
+    state[list] = (saved[list] || []).filter(e => e?.id && Date.now() - Date.parse(e.addedAt) < REQUESTS_KEEP_MS);
+  }
+  for (const e of state.queue) delete e.during; // songs may have changed meanwhile
+} catch { /* none saved yet */ }
+
 // --- Broadcast / log ---
 function broadcast(data) {
   const msg = JSON.stringify(data);
@@ -324,6 +345,7 @@ function broadcast(data) {
   // ponytail: fire on every queue/wishlist mutation, no coalescing - these are
   // user-paced. Add a debounce if a bulk import ever spams it.
   if (data && typeof data.event === 'string' && /^(queue|wishlist)_/.test(data.event)) {
+    saveRequests();
     relayClient.pushSnapshot();
   }
 }
@@ -629,16 +651,76 @@ async function getControllableSession() {
 }
 
 /**
- * Approve a pending request: hand it to the player as "play next".
- *
- * Shared by the dashboard route and the relay client, so the two cannot drift.
- * One at a time: each approval has to see where the one before it landed.
+ * A new request, stamped with when it was asked for, which is what the order goes
+ * by. Never the same moment twice, since the ids are made from it too.
  */
-let approving = Promise.resolve();
-function approveQueueEntry(id, via) {
-  const run = approving.then(() => approveNow(id, via));
-  approving = run.catch(() => {});
+let lastStamp = 0;
+function requestStamp() {
+  lastStamp = Math.max(Date.now(), lastStamp + 1);
+  return { id: `req_${lastStamp}`, addedAt: new Date(lastStamp).toISOString() };
+}
+
+/** What the player can take next: see nextToSend in queue-lifecycle.js. */
+function requestToSend() {
+  const { songType, takes } = mediaAdapter();
+  if (!songType) return null;
+  // Not following the player (Media is off): nothing would say when the next is due.
+  return nextToSend(state.queue, queuePlayingId, { type: songType, mode: nowPlayingTimer ? takes() : 'any' });
+}
+
+/** Give the player what it can take. Returns { entry, err } for the one it refused, or null. */
+async function sendRequests() {
+  for (let entry; (entry = requestToSend());) {
+    try {
+      await mediaAdapter().queueNext(entry.resolvedItem, state.queue.slice(0, state.queue.indexOf(entry)));
+      entry.sent = Date.now();
+      saveRequests();
+    } catch (err) { return { entry, err }; }
+  }
+  return null;
+}
+
+// One at a time: each song has to see where the one before it landed.
+let sending = Promise.resolve();
+function inTurn(job) {
+  const run = sending.then(job);
+  sending = run.catch(() => {});
   return run;
+}
+
+let sendProblem = null;
+function noteSendProblem(failed) {
+  const problem = failed && `${failed.entry.id} ${failed.err.message}`;
+  // Tried again on every look at the player, so say it once.
+  if (failed && problem !== sendProblem) addLog('jellyfin', 'queue', `Could not send ${failed.entry.user}'s request yet: ${failed.err.message}`, false);
+  sendProblem = problem;
+}
+
+/** Approve a request that is in the queue. Throws, and leaves it pending, if the player refuses it. */
+async function placeRequest(entry) {
+  const { label, queueNext, songType } = mediaAdapter();
+  if (!queueNext) throw Object.assign(new Error(`${label} cannot queue song requests`), { status: 400 });
+  if (entry.resolvedItem.type !== songType) throw Object.assign(new Error(`That song was found in another player, not ${label}`), { status: 400 });
+  entry.status = 'approved';
+  const failed = await sendRequests();
+  if (failed?.entry === entry) { entry.status = 'pending'; throw failed.err; }
+  noteSendProblem(failed);
+}
+
+/** After every look at the player: a request may have started, so the next one is due. */
+let sendDue = false;
+function sendNextRequests() {
+  if (sendDue || !requestToSend()) return;
+  sendDue = true;
+  inTurn(async () => { sendDue = false; noteSendProblem(await sendRequests()); });
+}
+
+/**
+ * Approve a pending request. Shared by the dashboard route and the relay client, so
+ * the two cannot drift.
+ */
+function approveQueueEntry(id, via) {
+  return inTurn(() => approveNow(id, via));
 }
 
 async function approveNow(id, via) {
@@ -647,16 +729,13 @@ async function approveNow(id, via) {
   if (entry.status === 'approved') return { status: 200, body: { ok: true } }; // a double click must not queue it twice
   if (!entry.resolvedItem) return { status: 400, body: { error: 'No resolved item' } };
   try {
-    const { label, queueNext } = mediaAdapter();
-    if (!queueNext) return { status: 400, body: { error: `${label} cannot queue song requests` } };
-    await queueNext(entry.resolvedItem);
-    entry.status = 'approved';
+    await placeRequest(entry);
     broadcast({ event: 'queue_update', entry });
     addLog('jellyfin', 'queue', `Approved${via ? ` (${via})` : ''}: ${entry.resolvedItem.artist} — ${entry.resolvedItem.name}`);
     return { status: 200, body: { ok: true } };
   } catch (err) {
     addLog('jellyfin', 'queue', `Approve failed: ${err.message}`, false);
-    return { status: 500, body: { error: err.message } };
+    return { status: err.status === 400 ? 400 : 500, body: { error: err.message } };
   }
 }
 
@@ -907,6 +986,7 @@ function nowPlayingStartPolling() {
       // rather than the previous one's.
       reconcileQueueWithTrack(track);
       if (changed) broadcast(nowPlayingPayload(track));
+      sendNextRequests();
     } while (again);
     busy = false;
   };
@@ -931,7 +1011,7 @@ function nowPlayingStartPolling() {
 // --- Request lifecycle ---------------------------------------------------
 // The matching rules live in queue-lifecycle.js so they can be tested; this
 // half is the bit with the side effects.
-const { reconcile: reconcileQueue } = require('./queue-lifecycle');
+const { reconcile: reconcileQueue, addInOrder, nextToSend, notePassed } = require('./queue-lifecycle');
 const { parseAllowlist, hostAllowed, pathAllowed } = require('./script-allowlist');
 const { isHomeChannel, normalizeLogin } = require('./chat-channels');
 const { createGuestChannels } = require('./guest-channels');
@@ -942,17 +1022,29 @@ const { webLink, catalogId, searchTwice, findSongs, queueBehindWaiting, watchCid
 let queuePlayingId = null;
 const HISTORY_MAX = 50;
 
+let quietSince = 0;               // when the player last went quiet, 0 while it plays
+
 function reconcileQueueWithTrack(track) {
+  const justWentQuiet = !track && !quietSince;
+  if (track) quietSince = 0; else quietSince ||= Date.now();
+  // One look that came back empty is as likely a hiccup as the end of the song, and
+  // taking it at its word dropped the requester's name in the middle of it.
+  if (justWentQuiet && queuePlayingId) return;
   const { playingId, retiredId } = reconcileQueue(state.queue, track, queuePlayingId);
   queuePlayingId = playingId;
-  if (!retiredId) return;
-  const idx = state.queue.findIndex(e => e.id === retiredId);
+  retireRequest(retiredId);
+  for (const e of notePassed(state.queue, track, playingId, quietSince)) retireRequest(e.id);
+}
+
+/** Move a request that has played to the history. */
+function retireRequest(id) {
+  const idx = state.queue.findIndex(e => e.id === id);
   if (idx === -1) return;
   const [entry] = state.queue.splice(idx, 1);
   entry.playedAt = new Date().toISOString();
   state.history.unshift(entry);
   state.history.length = Math.min(state.history.length, HISTORY_MAX);
-  broadcast({ event: 'queue_remove', id: entry.id });
+  broadcast({ event: 'queue_remove', id: entry.id }); // saves the history too
   broadcast({ event: 'history_add', entry });
   addLog('jellyfin', 'queue', `Played: ${entry.resolvedItem.artist} \u2014 ${entry.resolvedItem.name}`);
 }
@@ -2097,7 +2189,9 @@ async function ciderNowPlaying() {
 
 // --- Song request backends ---
 // search(query, limit) resolves to a list of { id, type, name, artist, album,
-// explicit }, best match first; queueNext() puts one of them next in the player.
+// explicit }, best match first; queueNext(item, ahead) puts one of them next in the
+// player, behind the requests in `ahead` if the player can do that. songType is the
+// `type` of its songs, and takes() how it queues them: see nextToSend.
 // A mode without both simply cannot take song requests, and says so rather than
 // dropping every request into the wishlist. A search that could not run throws.
 
@@ -2144,10 +2238,11 @@ async function ciderSearch(query, limit = 1) {
   }));
 }
 
-async function ciderQueueNext(item) {
+let ciderHasQueueApi = true;
+async function ciderQueueNext(item, ahead) {
   const err = await queueBehindWaiting({
     id: item.id,
-    waiting: state.queue.filter(e => e.status === 'approved' && e.id !== queuePlayingId).map(e => e.resolvedItem.id),
+    waiting: ahead.filter(e => e.sent && e.id !== queuePlayingId).map(e => e.resolvedItem.id),
     // Schema is { type, id } - both required strings, per the endpoint's own
     // validation error.
     add: () => ciderFetch('/playback/play-next', 'POST', { type: item.type || 'songs', id: item.id }),
@@ -2156,8 +2251,9 @@ async function ciderQueueNext(item) {
       return method === 'POST' ? null : r.json();
     },
   });
-  // 404 is a Cider from before /api/v2: it keeps play-next order, as always.
-  if (err && err.status !== 404) addLog('system', 'cider', `Queued to play next, but could not put it behind earlier requests: ${err.message}`, false);
+  // 404 is a Cider from before /api/v2. From here on it gets one request at a time.
+  if (err?.status === 404) ciderHasQueueApi = false;
+  else if (err) addLog('system', 'cider', `Queued to play next, but could not put it behind earlier requests: ${err.message}`, false);
 }
 
 async function spotifySearch(query, limit = 1) {
@@ -2187,20 +2283,20 @@ async function spotifyQueueNext(item) {
 // Media dot, so it has to be cheap: it runs every 30 seconds.
 const MEDIA_MODES = {
   cascade:  { label: 'Cascade',        nowPlaying: cascadeGetNowPlaying,  control: cascadeControl,
-              search: jellyfinSearch, queueNext: jellyfinQueueNext,
+              search: jellyfinSearch, queueNext: jellyfinQueueNext, songType: 'jellyfin', takes: () => 'next',
               probe: cascadeProbe },
   spotify:  { label: 'Spotify',        nowPlaying: spotifyGetCurrentTrack, control: spotifyControl, available: spotifyIsConfigured,
-              search: spotifySearch,  queueNext: spotifyQueueNext,
+              search: spotifySearch,  queueNext: spotifyQueueNext, songType: 'track', takes: () => 'last',
               probe: async () => {
                 if (!spotifyIsConfigured()) throw new Error('Spotify is not connected');
                 const r = await spotifyApiCall('/me');
                 if (!r.ok) throw new Error(`Spotify returned ${r.status}`);
               } },
   jellyfin: { label: 'Jellyfin',       nowPlaying: jellyfinNowPlaying,    control: jellyfinControl,
-              search: jellyfinSearch, queueNext: jellyfinQueueNext,
+              search: jellyfinSearch, queueNext: jellyfinQueueNext, songType: 'jellyfin', takes: () => 'next',
               probe: () => jellyfinRequest('/System/Info/Public') },
   cider:    { label: 'Cider',          nowPlaying: ciderNowPlaying,       control: ciderControl,   available: ciderIsConfigured,
-              search: ciderSearch,    queueNext: ciderQueueNext,
+              search: ciderSearch,    queueNext: ciderQueueNext, songType: 'songs', takes: () => ciderHasQueueApi ? 'any' : 'next',
               probe: () => ciderFetch('/playback/active') },
   // ponytail: no probe, OS keys have nothing to connect to so they always read as connected.
   // A missing playerctl/xdotool on Linux only shows up when a command runs.
@@ -2581,6 +2677,7 @@ function songRequestMode() {
 
 async function handleSongRequest(user, query, source) {
   if (!query || process.env.SONG_REQUEST_ENABLED === 'false') return;
+  const asked = requestStamp(); // before the search, so a slow one does not cost anybody their place
   const { label, search, queueNext } = mediaAdapter();
   const tmpl = state.commands.sr?.response;
   const reply = async (result) => { if (tmpl) await sendChatMessage(fillTemplate(tmpl, { user, query, result })); };
@@ -2604,7 +2701,7 @@ async function handleSongRequest(user, query, source) {
   }
 
   if (!item) {
-    const entry = { id: `wish_${Date.now()}`, user, query, addedAt: new Date().toISOString() };
+    const entry = { ...asked, id: asked.id.replace('req', 'wish'), user, query };
     state.wishlist.unshift(entry);
     if (state.wishlist.length > 200) state.wishlist.pop();
     broadcast({ event: 'wishlist_add', entry });
@@ -2623,23 +2720,23 @@ async function handleSongRequest(user, query, source) {
   }
 
   const track = `${item.artist} — ${item.name}`;
+  const entry = { ...asked, user, query, source, resolvedItem: item, status: 'pending' };
+  addInOrder(state.queue, entry);
   if (songRequestMode() === 'open') {
     try {
-      await queueNext(item);
-      const entry = { id: `req_${Date.now()}`, user, query, source, resolvedItem: item, status: 'approved', addedAt: new Date().toISOString() };
-      state.queue.push(entry);
+      await inTurn(() => placeRequest(entry));
       broadcast({ event: 'queue_add', entry });
       addLog('system', '!sr', `Queued (open): ${track}`);
       await reply(`"${track}" added to the queue!`);
     } catch (err) {
+      state.queue = state.queue.filter(e => e !== entry);
+      saveRequests();
       addLog('system', '!sr', `Queue failed: ${err.message}`, false);
       await reply(`I found "${track}" but couldn't queue it (${err.message}).`);
     }
     return;
   }
 
-  const entry = { id: `req_${Date.now()}`, user, query, source, resolvedItem: item, status: 'pending', addedAt: new Date().toISOString() };
-  state.queue.push(entry);
   broadcast({ event: 'queue_add', entry });
   addLog('system', '!sr', `Pending approval: ${track}`);
   await reply(`"${track}" is waiting for a mod to approve it.`);
@@ -2861,8 +2958,10 @@ app.post('/api/queue/add', async (req, res) => {
     // Only our own proxy path: this lands in an <img> on the dashboard.
     art: typeof itemArt === 'string' && itemArt.startsWith('/api/art?u=') ? itemArt : null,
   };
-  const entry = { id: `req_${Date.now()}`, user: user || 'streamer', query: query || itemName, source: 'manual', resolvedItem: itemId ? { id: itemId, name: itemName, artist: itemArtist, album: itemAlbum, ...extra } : null, status: 'pending', addedAt: new Date().toISOString() };
-  state.queue.push(entry);
+  // The search box looks in the selected player, or in Jellyfin with OS media keys.
+  const type = mediaAdapter().songType || 'jellyfin';
+  const entry = { ...requestStamp(), user: user || 'streamer', query: query || itemName, source: 'manual', resolvedItem: itemId ? { id: itemId, type, name: itemName, artist: itemArtist, album: itemAlbum, ...extra } : null, status: 'pending' };
+  addInOrder(state.queue, entry);
   broadcast({ event: 'queue_add', entry });
   addLog('jellyfin', 'queue', `Manually queued: ${itemArtist} — ${itemName}`);
   res.json({ ok: true, entry });

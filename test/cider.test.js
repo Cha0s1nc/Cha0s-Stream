@@ -47,7 +47,7 @@ function fakeQueue() {
   return { q, moves, request };
 }
 
-test('requests play in the order they were approved', async () => {
+test('requests play behind the ones before them', async () => {
   const c = fakeQueue(); const waiting = [];
   c.q.splice(2, 0, '10'); waiting.push('10'); // the first has nothing to wait behind
   for (const id of ['10', '11', '10', '12']) {
@@ -55,6 +55,13 @@ test('requests play in the order they were approved', async () => {
     waiting.push(id);
   }
   assert.deepEqual(c.q, ['1', '2', '10', '10', '11', '10', '12', '3', '4']);
+});
+
+test('a request lands behind the ones before it and ahead of the ones after, whatever is in between', async () => {
+  const c = fakeQueue();
+  c.q.splice(2, 0, '10', '77', '11', '13'); // 77: a song picked in Cider, or a request removed in Stream
+  await c.request('12', ['10', '11']);       // 13 was asked for after 12, and approved before it
+  assert.deepEqual(c.q, ['1', '2', '10', '77', '11', '12', '13', '3', '4']);
 });
 
 test('requests no longer right after the current song are not counted', async () => {

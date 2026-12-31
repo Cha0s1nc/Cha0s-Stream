@@ -14,6 +14,8 @@ Everything below stays **on your machine** unless a heading says otherwise:
 
 - **Twitch chat** it reads and sends, including song requests (the requesting
   viewer's name and the track), the command/queue state, and your activity log.
+  Requests, who made them and which ones played are kept in a local file so a
+  restart does not lose them, and are dropped at the first start after 6 hours.
 - **Your credentials** — Twitch and Spotify OAuth tokens, OBS/Jellyfin/Cider
   connection details — stored locally (electron-store under Electron, or `.env`
   in standalone mode).

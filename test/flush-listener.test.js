@@ -22,7 +22,7 @@ test('the listener answers a flush after everything it was told to save', { time
     env: {
       PATH: process.env.PATH, HOME: dir, ELECTRON_MODE: 'true', LISTENER_PORT: String(port), OBS_PORT: '1',
       DOTENV_CONFIG_PATH: path.join(dir, '.env'), SOUNDS_DIR: path.join(dir, 'sounds'), PLUGINS_DIR: path.join(dir, 'plugins'),
-      PLUGIN_STORE_PATH: path.join(dir, 'plugin-store.json'), SEVENTV_CACHE_FILE: path.join(dir, 'emotes.json'),
+      PLUGIN_STORE_PATH: path.join(dir, 'plugin-store.json'), REQUESTS_PATH: path.join(dir, 'requests.json'), SEVENTV_CACHE_FILE: path.join(dir, 'emotes.json'),
     },
   });
   t.after(() => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); });

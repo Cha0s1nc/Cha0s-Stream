@@ -41,7 +41,8 @@ uses PKCE + a dedicated auth port (3773), settings persist to `.env`.
   one of `everyone|subscriber|vip|moderator|lead_moderator|broadcaster`. `run` and
   `killswitch` ship disabled + broadcaster-only, and `floorPermission` keeps
   both at moderator or above on every write into `state.commands`.
-- `152-164` - `state`: the single in-memory store. `queue`, `wishlist`, `log`,
+- `152-164` - `state`: the single in-memory store. `queue`, `history` and
+  `wishlist` are also saved to `requests.json` (`saveRequests()`). `log`,
   `commands`, `customCommands`, connection status per service.
 
 ### Plugin host
@@ -60,7 +61,8 @@ uses PKCE + a dedicated auth port (3773), settings persist to `.env`.
 
 ### Media / song requests
 - `481-503` - `approveQueueEntry(id, via)`: the shared approve path. Resolves
-  the entry, calls `mediaAdapter().queueNext()`, marks `approved`, logs
+  the entry, marks it `approved`, gives the player what it can take
+  (`sendRequests()`; the order is decided in `queue-lifecycle.js`), logs
   `Approved (via)`. Called by both the dashboard route and the relay client.
 - `730-795` - now-playing polling loop + `nowPlayingPayload()`.
 - `1938-2039` - song request intake, filters (`SONG_REQUEST_FILTERS`),

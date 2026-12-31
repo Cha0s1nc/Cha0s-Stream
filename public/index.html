@@ -536,6 +536,13 @@
     .requests-list { display: flex; flex-direction: column; overflow-y: auto; max-height: 420px; }
     .requests-list > .empty-state { padding: 24px 20px; }
     #history-list { max-height: 360px; }
+    /* At the window's normal size a row has no room for the name and time columns, and
+       the song title was squeezed to nothing. The name goes under the title instead. */
+    #queue-list { container-type: inline-size; }
+    @container (max-width: 560px) {
+      #queue-list .req-user, #queue-list .req-time { display: none; }
+      #queue-list .req-narrow { display: inline; }
+    }
     #wishlist-list { max-height: 260px; }
     .req-settings { margin: 0; padding: 4px 20px; }
     .req-settings div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
@@ -3379,6 +3386,7 @@
 
     function addQueueItem(entry) {
       const list = document.getElementById('queue-list');
+      if (document.getElementById(`qi-${entry.id}`)) return;
       const empty = list.querySelector('.empty-state');
       if (empty) empty.remove();
       const item = entry.resolvedItem;
@@ -3406,7 +3414,8 @@
         </div>`;
       el.querySelector('.btn-approve')?.addEventListener('click', () => approveRequest(entry.id));
       el.querySelector('.req-deny').addEventListener('click', () => skipRequest(entry.id));
-      list.appendChild(el);
+      // First asked, first listed: a request whose search took longer still gets its place.
+      list.insertBefore(el, [...list.querySelectorAll('.queue-item')].find(r => r.dataset.at > el.dataset.at) || null);
       updateSidebarCounts();
     }
 

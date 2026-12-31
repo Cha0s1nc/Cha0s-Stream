@@ -81,9 +81,9 @@ function findSongs({ run, query, storefront = 'us', limit = 1, onRetry }) {
 }
 
 /**
- * play-next always lands a request right after the current song, so approvals in
- * a row would play in reverse. This adds the song with `add()`, then moves it
- * behind the requests already waiting there. `waiting` is their catalog ids, and
+ * play-next always lands a request right after the current song, so requests in a
+ * row would play in reverse. This adds the song with `add()`, then moves it behind
+ * the requests that were made before it. `waiting` is their catalog ids, and
  * `api(path, method, body)` resolves to Cider's parsed reply.
  *
  * Only `add()` can throw. Once the song is queued the worst case is play-next
@@ -101,16 +101,18 @@ async function queueBehindWaiting({ api, add, id, waiting, pause = 50 }) {
     // wait for the queue to grow. Position is read fresh: the song may change.
     for (let tries = 0; tries < 40; tries++) {
       const at = (await api('/api/v2/queue/position')).data.position + 1;
-      const { data: { items }, meta } = await api(`/api/v2/queue?offset=${at}&limit=${waiting.length + 1}`);
+      const { data: { items }, meta } = await api(`/api/v2/queue?offset=${at}&limit=${waiting.length + 11}`);
       if (meta.total > size && idAt(items[0]) === String(id)) {
         const left = waiting.map(String); // one entry each, so a song asked for twice counts twice
+        // Behind the last of them, past anything in between: a later request, one
+        // removed in Stream, or a song picked in Cider.
         let n = 0;
-        for (const item of items.slice(1)) {
+        items.slice(1).forEach((item, i) => {
           const k = left.indexOf(idAt(item));
-          if (k === -1) break;
+          if (k === -1) return;
           left.splice(k, 1);
-          n++;
-        }
+          n = i + 1;
+        });
         if (n) await api('/api/v2/queue/move', 'POST', { from: at, to: at + n });
         return;
       }

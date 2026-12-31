@@ -4,6 +4,8 @@ dist/
 .DS_Store
 /plugins
 plugin-store.json
+requests.json
+requests.json.tmp
 .debug
 /sounds
 seventv-cache.json

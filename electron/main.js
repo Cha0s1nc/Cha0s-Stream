@@ -663,6 +663,7 @@ function startListener(config) {
       SOUNDS_DIR:          path.join(userData, 'sounds'),
       PLUGINS_DIR:         path.join(userData, 'plugins'),
       PLUGIN_STORE_PATH:   path.join(userData, 'plugin-store.json'),
+      REQUESTS_PATH:       path.join(userData, 'requests.json'),
       DOTENV_CONFIG_PATH:  path.join(userData, '.env'),
       SEVENTV_CACHE_FILE:  path.join(userData, 'emote-cache.json'),
     };
