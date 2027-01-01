@@ -1,5 +1,5 @@
 Crosscurrent
-Copyright (C) 2026 Fallwater Software
+Copyright (C) 2026 Cha0s
 
 Crosscurrent is free software under the GNU General Public License,
 version 3. You can use, study, share, and modify it under those terms. The

@@ -51,7 +51,7 @@ function borrowProblem(status) {
   if (status === null) return 'Cascade is not answering. Open it, and check Settings > Integrations there';
   if (status === 401) return 'Cascade refused Crosscurrent. Turn "Let other apps see and control playback" off and on in Cascade';
   // Signed out and Local mode answer the same way as the switch being off.
-  if (status === 404) return 'Cascade is not sharing its Jellyfin sign-in. Turn on "Let Cha0s Stream use your Jellyfin sign-in" in Cascade, under Settings > Integrations';
+  if (status === 404) return 'Cascade is not sharing its Jellyfin sign-in. In Cascade, under Settings > Integrations, turn on the switch that lets this app use your Jellyfin sign-in';
   return `Cascade returned ${status}`;
 }
 

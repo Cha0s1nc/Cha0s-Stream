@@ -38,6 +38,6 @@ test('in Cascade mode a request goes to Cascade, not to whatever else is playing
 test('each way Cascade can keep its sign-in to itself gets its own words', () => {
   assert.match(borrowProblem(null), /not answering/);
   assert.match(borrowProblem(401), /refused/);
-  assert.match(borrowProblem(404), /Let Cha0s Stream use your Jellyfin sign-in/);
+  assert.match(borrowProblem(404), /turn on the switch that lets this app use your Jellyfin sign-in/);
   assert.match(borrowProblem(500), /500/);
 });

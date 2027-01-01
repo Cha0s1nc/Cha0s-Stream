@@ -267,7 +267,7 @@ Requests and names survive a restart of Crosscurrent, for up to 6 hours.
 
 Requests and the search box on the Requests tab look in the player Crosscurrent is set to: Apple Music for Cider, Spotify for Spotify, and your Jellyfin library for Cascade and Jellyfin.
 
-With the new Cascade, turn on both switches in Cascade under **Settings → Integrations**: *Let other apps see and control playback*, and *Let Cha0s Stream use your Jellyfin sign-in* (Cascade still has the old name there), which requests and searches need. Or put your own Jellyfin sign-in in Crosscurrent's settings instead of the second one.
+With the new Cascade, turn on both switches in Cascade under **Settings → Integrations**: *Let other apps see and control playback*, and the one that lets Crosscurrent (still called Cha0s Stream in Cascade) use your Jellyfin sign-in, which requests and searches need. Or put your own Jellyfin sign-in in Crosscurrent's settings instead of the second one.
 
 ---
 
