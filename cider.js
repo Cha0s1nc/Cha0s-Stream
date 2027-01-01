@@ -105,7 +105,7 @@ async function queueBehindWaiting({ api, add, id, waiting, pause = 50 }) {
       if (meta.total > size && idAt(items[0]) === String(id)) {
         const left = waiting.map(String); // one entry each, so a song asked for twice counts twice
         // Behind the last of them, past anything in between: a later request, one
-        // removed in Stream, or a song picked in Cider.
+        // removed in Crosscurrent, or a song picked in Cider.
         let n = 0;
         items.slice(1).forEach((item, i) => {
           const k = left.indexOf(idAt(item));

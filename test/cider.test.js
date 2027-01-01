@@ -59,7 +59,7 @@ test('requests play behind the ones before them', async () => {
 
 test('a request lands behind the ones before it and ahead of the ones after, whatever is in between', async () => {
   const c = fakeQueue();
-  c.q.splice(2, 0, '10', '77', '11', '13'); // 77: a song picked in Cider, or a request removed in Stream
+  c.q.splice(2, 0, '10', '77', '11', '13'); // 77: a song picked in Cider, or a request removed in Crosscurrent
   await c.request('12', ['10', '11']);       // 13 was asked for after 12, and approved before it
   assert.deepEqual(c.q, ['1', '2', '10', '77', '11', '12', '13', '3', '4']);
 });

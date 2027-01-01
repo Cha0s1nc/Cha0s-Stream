@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts Cha0s Stream. Chromium needs user namespaces for its sandbox, or a
+# Starts Crosscurrent. Chromium needs user namespaces for its sandbox, or a
 # chrome-sandbox owned by root, and quits at once without either. Ubuntu 23.10
 # and up block user namespaces for apps that have no AppArmor profile, and a
 # folder unpacked from a tarball has neither, so start without the sandbox
@@ -15,4 +15,4 @@ sandbox_works() {
 }
 
 sandbox_works || set -- --no-sandbox "$@"
-exec "$app/cha0s-stream-bin" "$@"
+exec "$app/crosscurrent-bin" "$@"

@@ -94,7 +94,7 @@ async function readMixer(obs, { savedMic, overlayNames = new Set() } = {}) {
   all.inputs.forEach(({ inputName: name, inputKind: kind }, n) => {
     const [volume, mute, tracks, monitor, active] = facts.slice(n * 5, n * 5 + 5);
     if (!volume) return; // no audio
-    const words = overlayNames.has(name) ? 'Stream overlay' : sourceKind({ inputKind: kind });
+    const words = overlayNames.has(name) ? 'Crosscurrent overlay' : sourceKind({ inputKind: kind });
     inputs.push({
       name, rawKind: kind,
       kind: words === 'Other' ? 'Audio' : words,

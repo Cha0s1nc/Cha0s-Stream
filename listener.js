@@ -543,12 +543,12 @@ const obsAlertTimers = new Map();
 let jellyfinToken = null;
 let jellyfinUserId = null;
 let jellyfinBaseUrl = null;
-let jellyfinBorrowed = false; // the token above is Cascade's, not Stream's own
+let jellyfinBorrowed = false; // the token above is Cascade's, not Crosscurrent's own
 let jellyfinProblem = '';     // why there is no token, in words for the dashboard and chat
 
 // Cascade is already signed in to Jellyfin. Rather than make the user configure
 // the same server twice - which they simply don't, and then every !sr silently
-// lands in the wishlist - borrow Cascade's session. Only reached when Stream has
+// lands in the wishlist - borrow Cascade's session. Only reached when Crosscurrent has
 // no working credentials of its own, so a valid explicit config always wins.
 async function jellyfinCredsFromCascade() {
   let status = null;
@@ -584,9 +584,9 @@ async function authenticateJellyfin() {
         jellyfinUserId = data.User?.Id || null;
         return;
       }
-      ownProblem = `Jellyfin refused the username and password in Stream's settings (${res.status})`;
+      ownProblem = `Jellyfin refused the username and password in Crosscurrent's settings (${res.status})`;
     } catch (err) {
-      ownProblem = 'the Jellyfin server in Stream\'s settings is not answering';
+      ownProblem = 'the Jellyfin server in Crosscurrent\'s settings is not answering';
       console.log(`Jellyfin auth error: ${err.message}`);
     }
   }
@@ -896,8 +896,8 @@ async function cascadeProbe() {
   if (!r.ok) throw new Error(`Cascade returned ${r.status}`);
 }
 
-// Cascade mode builds art URLs from Stream's Jellyfin address, and with no
-// Jellyfin configured in Stream that address is borrowed from Cascade. The borrow
+// Cascade mode builds art URLs from Crosscurrent's Jellyfin address, and with no
+// Jellyfin configured in Crosscurrent that address is borrowed from Cascade. The borrow
 // only ever happened inside a Jellyfin request (a !sr search, say), which the
 // now-playing poll never makes, so on a machine relying on Cascade's Jellyfin the
 // overlay showed no art until the first song request happened to wake it up.
@@ -2099,7 +2099,7 @@ function ciderConfigPaths() {
  *
  * The fallback scrapes the first token out of Cider's YAML rather than pulling
  * in a YAML parser for one field. Re-read each call so generating a token in
- * Cider does not need a Stream restart.
+ * Cider does not need a Crosscurrent restart.
  */
 let ciderTokenCache = { path: '', mtimeMs: 0, token: '' };
 
@@ -2107,7 +2107,7 @@ function ciderToken() {
   if (process.env.CIDER_TOKEN) return process.env.CIDER_TOKEN;
   for (const file of ciderConfigPaths()) {
     try {
-      // Keyed on mtime so a token generated in Cider is picked up without a Stream
+      // Keyed on mtime so a token generated in Cider is picked up without a Crosscurrent
       // restart, the original reason this was re-read every call, without actually
       // re-reading another application's config on every now-playing poll.
       const { mtimeMs } = fs.statSync(file);
@@ -2516,7 +2516,7 @@ async function cmdRun(user, scriptUrl) {
     const scriptContent = await fetchRes.text();
     const ext = scriptUrl.split('?')[0].split('.').pop().toLowerCase();
     const platform = require('os').platform();
-    const tmpFile = require('path').join(require('os').tmpdir(), `cha0s_script_${Date.now()}.${ext}`);
+    const tmpFile = require('path').join(require('os').tmpdir(), `crosscurrent_script_${Date.now()}.${ext}`);
     require('fs').writeFileSync(tmpFile, scriptContent);
     const { exec } = require('child_process');
     let command;
@@ -2561,7 +2561,7 @@ async function cmdInfo() {
   infoReadyAt = now + INFO_COOLDOWN_MS;
 
   const { version } = require('./package.json');
-  await sendChatMessage(`Cha0s Stream v${version} | https://github.com/Cha0s1nc/cha0s-stream`);
+  await sendChatMessage(`Crosscurrent v${version} | https://github.com/Cha0s1nc/cha0s-stream`);
   addLog('system', '!info', `Sent app info (v${version})`);
 }
 
@@ -2848,7 +2848,7 @@ app.post('/api/cider/connect', async (req, res) => {
   try {
     r = await fetch(`${CIDER_HOST}/api/v2/auth/request`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ app_name: 'Cha0s Stream', scopes: CIDER_SCOPES }),
+      body: JSON.stringify({ app_name: 'Crosscurrent', scopes: CIDER_SCOPES }),
       signal: AbortSignal.timeout(110_000),
     });
     body = await r.json().catch(() => null);
@@ -3175,7 +3175,7 @@ app.get('/api/chat/history', async (req, res) => {
   try {
     const r = await fetch(
       `https://recent-messages.robotty.de/api/v2/recent-messages/${encodeURIComponent(login)}?limit=200&hide_moderated_messages=true`,
-      { headers: { 'User-Agent': 'Cha0sStream/1.0' }, signal: AbortSignal.timeout(6000) });
+      { headers: { 'User-Agent': 'Crosscurrent/1.0' }, signal: AbortSignal.timeout(6000) });
     if (!r.ok) return res.json({ messages: [] });
     const body = await r.json();
     const lines = body?.messages || [];
@@ -3321,7 +3321,7 @@ const sevenTvUserBadge = new Map();  // twitchUserId -> badgeId | null (null = h
 async function sevenTvGql(query) {
   const r = await fetch(SEVENTV_GQL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'Cha0sStream/1.0' },
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'Crosscurrent/1.0' },
     body: JSON.stringify({ query }),
     signal: AbortSignal.timeout(8000),
   });
@@ -3498,7 +3498,7 @@ function buildEmoteUrl(emote) {
   return `${base}/${file.name}`;
 }
 
-const EMOTE_HEADERS = { 'User-Agent': 'Cha0sStream/1.0' };
+const EMOTE_HEADERS = { 'User-Agent': 'Crosscurrent/1.0' };
 
 // FFZ nests emotes under sets[*].emoticons for both the global and room endpoints,
 // so walking every set handles both without special-casing default_sets vs room.set.
@@ -3658,7 +3658,7 @@ app.get('/api/chat/emotes', async (req, res) => {
 
 // Manual emote refresh — busts the in-memory cache for the requested provider(s)
 app.post('/api/tts/test', (req, res) => {
-  const text = (req.body?.text || 'Cha0s Stream TTS is working.').slice(0, 200);
+  const text = (req.body?.text || 'Crosscurrent TTS is working.').slice(0, 200);
   enqueueTTS(text); // bypasses TTS_ENABLED so you can test before enabling
   addLog('system', 'tts', `Test: "${text}"`);
   res.json({ ok: true });
@@ -3946,7 +3946,7 @@ app.get('/api/obs/sources', async (req, res) => {
       scene: scene.sceneName,
       sources: sceneItems.map(i => {
         const overlay = overlayNames.has(i.sourceName);
-        return { id: i.sceneItemId, name: i.sourceName, enabled: i.sceneItemEnabled, kind: overlay ? 'Stream overlay' : sourceKind(i), overlay };
+        return { id: i.sceneItemId, name: i.sourceName, enabled: i.sceneItemEnabled, kind: overlay ? 'Crosscurrent overlay' : sourceKind(i), overlay };
       })
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -4462,7 +4462,7 @@ async function handleOAuthCallback(req, res) {
   </style>`;
 
   function page(icon, title, msg) {
-    return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cha0s Stream</title>${pageStyle}</head>
+    return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Crosscurrent</title>${pageStyle}</head>
       <body><div class="card"><div>${icon}</div><h2>${title}</h2><p>${msg}</p></div></body></html>`;
   }
 
@@ -4686,7 +4686,7 @@ server.on('error', (err) => {
     // exit, so throwing here produced an unhandled 'error', a stack trace, and
     // a re-fork every 3 seconds forever - against a port that was never going
     // to free up. The usual cause is a second copy of the app already running.
-    console.error(`Port ${PORT} is already in use. Another copy of Cha0s Stream is probably running - close it, or change the listener port in Settings.`);
+    console.error(`Port ${PORT} is already in use. Another copy of Crosscurrent is probably running - close it, or change the listener port in Settings.`);
     process.exit(0);
   }
   console.error(`Listener server error: ${err.message}`);
@@ -4780,7 +4780,7 @@ async function runUrlAction(action) {
       return;
     }
     default:
-      addLog('system', 'url', 'A link Stream does not know', false);
+      addLog('system', 'url', 'A link Crosscurrent does not know', false);
   }
 }
 process.on('message', (msg) => {

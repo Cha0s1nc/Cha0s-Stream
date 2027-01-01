@@ -1,4 +1,4 @@
-# Cha0s Listener — Plugin Development Guide
+# Crosscurrent plugin development guide
 
 Plugins are plain Node.js modules that live in the `plugins/` folder. Drop a `.js` file in there, restart the listener, and it's loaded automatically. Plugins can register chat commands, react to stream events, persist data, send messages to chat, and render a live panel in the Plugins tab.
 

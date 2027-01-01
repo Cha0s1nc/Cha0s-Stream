@@ -1,6 +1,6 @@
 # Overlay editing today: what exists, for the Overlay editor redesign
 
-Pulled from the code at `cd3e31c` on `dev` (Stream) and `Cha0sSite` `public/project/stream/overlay-editor.html`. Companion to `REDESIGN-INVENTORY.md`.
+Pulled from the code at `cd3e31c` on `dev` (Crosscurrent, then Cha0s Stream) and `Cha0sSite` `public/project/stream/overlay-editor.html`. Companion to `REDESIGN-INVENTORY.md`.
 
 ## 1. Where editing happens
 

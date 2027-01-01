@@ -1,10 +1,10 @@
 # Data & Privacy
 
-Cha0s Stream is a desktop app that runs **on your own computer**. It is not a
+Crosscurrent is a desktop app that runs **on your own computer**. It is not a
 hosted service. The author does not run it for you and, with the single opt-in
 exception below, never receives your data or your viewers' data.
 
-If you run Cha0s Stream, **you are the operator** of your own instance. You
+If you run Crosscurrent, **you are the operator** of your own instance. You
 decide what it connects to and what it does with what it sees, and any privacy
 obligations you have to your viewers or moderators are yours, not the author's.
 
@@ -35,7 +35,7 @@ The author does not sit in the middle of any of these.
 ## The one exception: the Cha0s Guard relay (opt-in)
 
 If **you** enable the Cha0s Guard integration, the app dials out to the
-Cha0s Stream relay (`stapi.chaosinc.xyz`, operated by the author) so that
+Crosscurrent relay (`stapi.chaosinc.xyz`, operated by the author) so that
 [Cha0s Guard](https://guard.chaosinc.xyz) can be the single chat-command
 front door. While enabled:
 
@@ -66,9 +66,9 @@ Cha0s Guard Privacy Policy linked above to your own instance.
 
 ## No warranty
 
-Cha0s Stream is free software under the GNU GPL v3. It is provided without
+Crosscurrent is free software under the GNU GPL v3. It is provided without
 warranty of any kind. See [LICENSE](./LICENSE).
 
 ## Contact
 
-Questions about the app: cha0s@chaosinc.xyz.
+Questions about the app: contact@fallwater.dev.

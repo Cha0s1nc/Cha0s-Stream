@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Cha0s Stream
+Name=Crosscurrent
 Comment=Stream companion for Twitch: OBS, music, alerts, song requests and chat
-Exec=cha0s-stream %U
-Icon=xyz.chaosinc.stream
+Exec=crosscurrent %U
+Icon=dev.fallwater.crosscurrent
 Terminal=false
 Categories=AudioVideo;Utility;
 Keywords=Twitch;OBS;Streaming;Alerts;Overlay;
-StartupWMClass=Cha0s Stream
+StartupWMClass=Crosscurrent
 MimeType=x-scheme-handler/fallwater-crosscurrent;

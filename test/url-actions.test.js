@@ -1,12 +1,12 @@
 // Links like fallwater-crosscurrent://music/next (url-actions.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { URL_SCHEME, parseStreamUrl: p, urlsInArgv, oldestPending } = require('../url-actions');
+const { URL_SCHEME, parseAppUrl: p, urlsInArgv, oldestPending } = require('../url-actions');
 
 test('the scheme is the one package.json and the Flatpak register', () => {
   const pkg = require('../package.json');
   assert.deepEqual(pkg.build.protocols[0].schemes, [URL_SCHEME]);
-  const desktop = require('fs').readFileSync(require('path').join(__dirname, '../packaging/flatpak/xyz.chaosinc.stream.desktop'), 'utf8');
+  const desktop = require('fs').readFileSync(require('path').join(__dirname, '../packaging/flatpak/dev.fallwater.crosscurrent.desktop'), 'utf8');
   assert.match(desktop, new RegExp(`^MimeType=x-scheme-handler/${URL_SCHEME};$`, 'm'));
 });
 
@@ -49,7 +49,7 @@ test('nothing that stops the stream, sends chat or runs a command', () => {
   for (const a of ['killswitch', 'run?script=x', 'stream/stop', 'stream/start', 'recording/stop', 'chat/send?text=hi', 'command?cmd=run']) {
     assert.equal(p(`fallwater-crosscurrent://${a}`), null, a);
   }
-  assert.equal(p('cha0s-stream://music/next'), null);
+  assert.equal(p('crosscurrent://music/next'), null);
   assert.equal(p('https://example.com/music/next'), null);
   assert.equal(p(`fallwater-crosscurrent://music/next?${'x'.repeat(600)}`), null);
   assert.equal(p(42), null);

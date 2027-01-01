@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw Stream's installer artwork and Linux icon sizes, the same set of files
+"""Draw Crosscurrent's installer artwork and Linux icon sizes, the same set of files
 Cascade ships (shared/assets in Cascade-Project), in the Cha0s Calm palette.
 
   python3 scripts/gen-installer-art.py
@@ -11,8 +11,8 @@ Needs Pillow (pip install pillow). Writes into assets/:
   installer-header.bmp                       NSIS page header, 150x57
   linux-icons/<n>x<n>.png                    hicolor sizes from assets/icon.png
 
-The Stream mark (shield and two broadcast arcs) is the one on chaosinc.xyz's
-Stream page (public/images/projects/stream.svg in Cha0sWeb), redrawn here
+The mark (shield and two broadcast arcs) is the one on the site's
+Crosscurrent page (public/images/projects/stream.svg in Cha0sWeb), redrawn here
 because Pillow cannot read SVG. Everything is drawn at 4x and scaled down so
 the curves stay smooth.
 
@@ -30,7 +30,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 OUT = os.path.join(ROOT, 'assets')
 SS = 4  # supersampling
 
-# Cha0s Calm, as the site's Stream page uses it.
+# Cha0s Calm, as the site's Crosscurrent page uses it.
 INK = (0x15, 0x12, 0x1F)
 NIGHT = (0x07, 0x0A, 0x1A)
 SHIELD = (0xE3, 0xDD, 0xFA)
@@ -91,7 +91,7 @@ def cubic(p0, p1, p2, p3, n=24):
 
 
 def draw_mark(size, background=True):
-    """The Stream mark on a 64-unit grid, as an RGBA image `size` px square."""
+    """The Crosscurrent mark on a 64-unit grid, as an RGBA image `size` px square."""
     k = size * SS / 64
     img = Image.new('RGBA', (size * SS, size * SS), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -182,7 +182,7 @@ def linux_icons():
 
 
 if __name__ == '__main__':
-    print('Writing Stream installer art into assets/')
+    print('Writing Crosscurrent installer art into assets/')
     dmg_background(1)
     dmg_background(2)
     installer_sidebar()

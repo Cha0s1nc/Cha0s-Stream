@@ -15,7 +15,7 @@ const path = require('path');
 //
 // The new app's file goes first, and a 401 means the other app has the port, so
 // the next token is tried. Both are re-read on every call since they are tiny
-// local files and either can change while Stream runs.
+// local files and either can change while Crosscurrent runs.
 //
 // The new app's folder is named after its ID, which goes from xyz.chaosinc to
 // dev.fallwater after Cascade 2.5. Either can be the one that's installed.

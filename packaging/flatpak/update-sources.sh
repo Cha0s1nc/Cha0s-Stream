@@ -17,7 +17,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 # Pinned, so a regeneration only changes when we move it.
 FBT_COMMIT=9d86d336a39b9af38b86f114b6ce5820fe260f91
-VENV=${XDG_CACHE_HOME:-$HOME/.cache}/cha0s-stream-flatpak-node-generator
+VENV=${XDG_CACHE_HOME:-$HOME/.cache}/crosscurrent-flatpak-node-generator
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 

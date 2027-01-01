@@ -8,7 +8,7 @@ const { authHeaders, searchPath, pickSession, borrowProblem } = require('../jell
 
 test('requests use the one header Jellyfin 12 still takes', () => {
   assert.deepEqual(authHeaders('abc'), { Authorization: 'MediaBrowser Token="abc"' });
-  assert.match(authHeaders().Authorization, /^MediaBrowser Client="Cha0s Stream", .*DeviceId="cha0s_stream"/);
+  assert.match(authHeaders().Authorization, /^MediaBrowser Client="Crosscurrent", .*DeviceId="crosscurrent"/);
 });
 
 test('a search asks for the typed words as the signed-in user', () => {

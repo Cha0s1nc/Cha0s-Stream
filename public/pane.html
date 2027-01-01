@@ -57,7 +57,7 @@
   const systemLight = window.matchMedia('(prefers-color-scheme: light)');
   function applyTheme() {
     let mode = 'dark';
-    try { mode = JSON.parse(localStorage.getItem('cha0s_theme') || '{}').mode || 'dark'; } catch {}
+    try { mode = JSON.parse(localStorage.getItem('crosscurrent_theme') || localStorage.getItem('cha0s_theme') || '{}').mode || 'dark'; } catch {}
     if (mode === 'system') mode = systemLight.matches ? 'light' : 'dark';
     document.documentElement.dataset.theme = mode;
   }

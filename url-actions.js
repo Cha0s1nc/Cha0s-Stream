@@ -1,6 +1,6 @@
 // URL actions: fallwater-crosscurrent://music/next and the like, so
 // BetterTouchTool, Shortcuts, Raycast, a Stream Deck or a desktop shortcut can
-// drive Stream by opening a link. This file only reads a link; electron/main.js
+// drive Crosscurrent by opening a link. This file only reads a link; electron/main.js
 // receives links from the system and listener.js runs them, and only while
 // "URL actions" is on in Settings (off by default).
 //
@@ -43,7 +43,7 @@ function plainName(v) {
  *   | {kind: 'queue', action: 'approve-next'|'skip-next'}
  *   | {kind: 'show'} | {kind: 'chat'}}
  */
-function parseStreamUrl(text) {
+function parseAppUrl(text) {
   if (typeof text !== 'string' || text.length > 512) return null;
   let url;
   try { url = new URL(text.trim()); } catch { return null; }
@@ -93,4 +93,4 @@ function oldestPending(queue) {
     .sort((a, b) => String(a.addedAt).localeCompare(String(b.addedAt)))[0] || null;
 }
 
-module.exports = { URL_SCHEME, parseStreamUrl, urlsInArgv, oldestPending };
+module.exports = { URL_SCHEME, parseAppUrl, urlsInArgv, oldestPending };

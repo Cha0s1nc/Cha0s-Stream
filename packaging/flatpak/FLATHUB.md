@@ -9,9 +9,9 @@ folder was written by Claude, so none of it is the manifest to submit. The
 manifest that goes to Flathub has to be written by hand, without basing it on
 these files.
 
-What this folder does instead is build Stream the way Flathub would (from a git
+What this folder does instead is build Crosscurrent the way Flathub would (from a git
 commit, offline, every npm package pinned), so CI catches packaging problems and
-each release carries a `.flatpak` bundle people can install before Stream is on
+each release carries a `.flatpak` bundle people can install before Crosscurrent is on
 Flathub. A bundle gets no updates.
 
 - `flatpak-template.yml`: the test-build manifest. Its app source says `@COMMIT@`.
@@ -20,7 +20,7 @@ Flathub. A bundle gets no updates.
   `test-build.yml` and `generated-sources.json` here (gitignored).
 - `build-local.sh [bundle]`: builds `test-build.yml` offline (`--sandbox`) and
   installs it; with an argument it also writes a single-file bundle.
-- `xyz.chaosinc.stream.desktop`, `xyz.chaosinc.stream.metainfo.xml`: the desktop
+- `dev.fallwater.crosscurrent.desktop`, `dev.fallwater.crosscurrent.metainfo.xml`: the desktop
   entry and the listing the test build installs. Also Claude-written.
 - `flathub.json`: x86_64 only.
 
@@ -53,4 +53,4 @@ From the same policy:
 - A settled app icon: it's still the pre-redesign one, and its artist's terms
   aren't written down here.
 - App id verification: a token at
-  `https://chaosinc.xyz/.well-known/org.flathub.VerifiedApps.txt`.
+  `https://fallwater.dev/.well-known/org.flathub.VerifiedApps.txt`.

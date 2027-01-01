@@ -1,6 +1,6 @@
 # CODEMAP
 
-Orientation for the Cha0s Stream codebase. Line numbers are as of `0497eee` (the mod-page removal and the localhost bind are described, but their line numbers are not refreshed)
+Orientation for the Crosscurrent codebase. Line numbers are as of `0497eee` (the mod-page removal and the localhost bind are described, but their line numbers are not refreshed)
 (branch `dev`). If they've drifted, grep the symbol names.
 
 ## Shape of the thing
@@ -114,6 +114,10 @@ uses PKCE + a dedicated auth port (3773), settings persist to `.env`.
   `/recording`, `/killswitch`, `/run`, `/api/queue/*`. **Also unauthenticated,
   also on 0.0.0.0.**
 
+`electron/moved.js` copies the settings folder from when the app was Cha0s
+Stream, before the single-instance lock and the store. CI runs it in the packaged
+app (`scripts/check-settings-move.sh`).
+
 ## electron/main.js map
 - `web-contents-created` (app lifecycle) - every window's `window.open` and
   off-origin navigation goes to the default browser via `electron/nav-guard.js`.
@@ -139,18 +143,18 @@ uses PKCE + a dedicated auth port (3773), settings persist to `.env`.
   beside the old, checks signature, bundle id and exact version (betas keep
   their `-bN` in `CFBundleShortVersionString`), swaps after quit, relaunches,
   and falls back to opening the DMG when a swap is unsafe. Log:
-  `$TMPDIR/cha0s-stream-update.log`.
+  `$TMPDIR/crosscurrent-update.log`.
 
 ## public/
 Single-file pages, no build. `index.html` (3504 lines) is the whole dashboard
 SPA (vanilla JS). `nowplaying/overlay/alerts/chat.html` are browser sources.
-The frame is a sidebar (`.sidenav`: pages, now playing, connections, settings) plus one `.main` panel; each `.nav-item[data-panel=x]` shows `#tab-x`. The dashboard's look comes from `calm-tokens.css` (a copy of the shared Cha0s Calm tokens; edit it in `~/Cha0s Design/Cha0s Calm/` and copy it back) and the bundled fonts in `public/fonts/`. `index.html`'s `:root` maps Stream's own variable names onto the `--calm-` ones. The overlay pages do not use Calm: they are the on-stream look.
+The frame is a sidebar (`.sidenav`: pages, now playing, connections, settings) plus one `.main` panel; each `.nav-item[data-panel=x]` shows `#tab-x`. The dashboard's look comes from `calm-tokens.css` (a copy of the shared Cha0s Calm tokens; edit it in `~/Cha0s Design/Cha0s Calm/` and copy it back) and the bundled fonts in `public/fonts/`. `index.html`'s `:root` maps the app's own variable names onto the `--calm-` ones. The overlay pages do not use Calm: they are the on-stream look.
 
 ## Guard relay (`relay-client.js`)
 
-Outbound client to the Cha0s Stream Relay (separate repo `Cha0s-Stream-Server`,
+Outbound client to the Crosscurrent Relay (separate repo `Cha0s-Stream-Server`,
 deployed beside Cha0s Guard on OCI). Lets Guard be the single chat-command front
-door so Guard and Stream stop double-answering `!` commands.
+door so Guard and Crosscurrent stop double-answering `!` commands.
 
 - `relay-client.js` - dial + jittered backoff, handshake with the broadcaster
   Twitch token + advertised command list, serial `command.run` execution,

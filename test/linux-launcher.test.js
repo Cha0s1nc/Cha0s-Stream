@@ -22,17 +22,17 @@ async function pack(targets) {
   const bin = path.join(root, 'bin');
   fs.mkdirSync(app);
   fs.mkdirSync(bin);
-  script(path.join(app, 'cha0s-stream'), 'echo real; for a in "$@"; do echo "$a"; done');
+  script(path.join(app, 'crosscurrent'), 'echo real; for a in "$@"; do echo "$a"; done');
   await afterPack({ electronPlatformName: 'linux', appOutDir: app, targets: targets.map(name => ({ name })) });
   return { root, app, bin };
 }
 
-function launch({ root, app, bin }, { userns, restricted }, args = [], exe = path.join(app, 'cha0s-stream')) {
+function launch({ root, app, bin }, { userns, restricted }, args = [], exe = path.join(app, 'crosscurrent')) {
   // Stand-ins for the two things the launcher asks the system about.
   script(path.join(bin, 'unshare'), `exit ${userns ? 0 : 1}`);
   const flag = path.join(root, 'restrict');
   fs.writeFileSync(flag, restricted ? '1\n' : '0\n');
-  const launcher = path.join(app, 'cha0s-stream');
+  const launcher = path.join(app, 'crosscurrent');
   fs.writeFileSync(launcher, fs.readFileSync(launcher, 'utf8')
     .replace('/proc/sys/kernel/apparmor_restrict_unprivileged_userns', `"${flag}"`));
   return execFileSync(exe, args, { encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}` } }).trim().split('\n');
@@ -54,11 +54,11 @@ test('the sandbox is off where user namespaces are blocked', posix, async () => 
 test('it starts through a symlink', posix, async () => {
   const app = await pack(['tar.gz']);
   const link = path.join(app.root, 'stream');
-  fs.symlinkSync(path.join(app.app, 'cha0s-stream'), link);
+  fs.symlinkSync(path.join(app.app, 'crosscurrent'), link);
   assert.deepEqual(launch(app, { userns: true }, [], link), ['real']);
 });
 
 test('the Flatpak keeps the plain executable', posix, async () => {
   const { app } = await pack([]);
-  assert.deepEqual(fs.readdirSync(app), ['cha0s-stream']);
+  assert.deepEqual(fs.readdirSync(app), ['crosscurrent']);
 });

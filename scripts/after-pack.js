@@ -9,10 +9,13 @@ const adhocSign = require('./adhoc-sign').default;
 // --dir, and Zypak runs the executable itself there.
 function addLinuxLauncher({ electronPlatformName, appOutDir, targets }) {
   if (electronPlatformName !== 'linux' || !targets.some(t => t.name === 'tar.gz')) return;
-  const exe = path.join(appOutDir, 'cha0s-stream');
+  const exe = path.join(appOutDir, 'crosscurrent');
   fs.renameSync(exe, `${exe}-bin`);
   fs.copyFileSync(path.join(__dirname, 'linux-launcher.sh'), exe);
   fs.chmodSync(exe, 0o755);
+  // What it was called as Cha0s Stream. Menu entries people made point at it,
+  // and the older app's updater looks for it in a tarball.
+  fs.symlinkSync('crosscurrent', path.join(appOutDir, 'cha0s-stream'));
 }
 
 exports.default = async function afterPack(context) {

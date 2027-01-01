@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { oldFolder, bringAlong } = require('./moved');
 const { installInPlace } = require('./mac-update');
 const { flushListener } = require('./flush-listener');
 const { selfUpdateBlocker, installTarball, installAppImage } = require('./linux-update');
@@ -11,7 +12,7 @@ const crypto = require('crypto');
 const { fork, spawn } = require('child_process');
 const Store  = require('electron-store');
 const { escapeHtml } = require('../local-only');
-const { URL_SCHEME, parseStreamUrl, urlsInArgv } = require('../url-actions');
+const { URL_SCHEME, parseAppUrl, urlsInArgv } = require('../url-actions');
 
 const GITHUB_REPO = 'Cha0s1nc/cha0s-stream';
 
@@ -30,8 +31,36 @@ if (process.platform === 'linux' && process.env.DISPLAY
   return;
 }
 
-// --- One Stream at a time, and links like fallwater-crosscurrent://music/next ---
-// A second Stream would fight the first for its ports, so a second launch hands
+// --- Settings from when this was Cha0s Stream (moved.js) ---
+// Before the lock and the store below, which both live in the settings folder.
+const oldData = oldFolder(app);
+if (oldData) {
+  const ownData = app.getPath('userData');
+  // Holding the old app's own lock for a moment is how to tell it isn't open.
+  // Both would want the same ports. A Flatpak sees the old folder read-only.
+  app.setPath('userData', oldData);
+  const oldIsOpen = !process.env.FLATPAK_ID && !app.requestSingleInstanceLock();
+  if (oldIsOpen) {
+    app.whenReady().then(() => {
+      dialog.showErrorBox('Cha0s Stream is still open', 'This app is Cha0s Stream under its new name. Quit Cha0s Stream, then open Crosscurrent again. Your settings come along.');
+      app.exit(0);
+    });
+    return;
+  }
+  app.releaseSingleInstanceLock();
+  try {
+    // Run from the source, it shares the old app's settings as it always did, until
+    // an installed Crosscurrent has its own. Copying here would freeze them early.
+    if (app.isPackaged && bringAlong(oldData, ownData)) console.log(`[moved] settings copied from ${oldData}`);
+    if (fs.existsSync(path.join(ownData, 'config.json'))) app.setPath('userData', ownData);
+  } catch (err) {
+    // Still pointed at the old folder, so nothing looks lost. The next start tries again.
+    console.error('[moved] could not copy the settings, using the old folder:', err.message);
+  }
+}
+
+// --- One copy at a time, and links like fallwater-crosscurrent://music/next ---
+// A second copy would fight the first for its ports, so a second launch hands
 // what it was started with to the first and quits. That is also how Windows and
 // Linux pass a link: they start the app with it as an argument. macOS sends it
 // to the running app as open-url instead.
@@ -60,8 +89,8 @@ function focusMainWindow() {
 /** Runs a link (url-actions.js). Show and chat are this process's; the rest
  *  are the listener's, which checks that URL actions are on in Settings. */
 function handleUrl(url) {
-  const action = parseStreamUrl(url);
-  if (!action) { console.warn('url action: not one Stream knows'); return; }
+  const action = parseAppUrl(url);
+  if (!action) { console.warn('url action: not one Crosscurrent knows'); return; }
   if (action.kind === 'show') return focusMainWindow();
   if (action.kind === 'chat') {
     // Your own channel's chat, in a window of its own; before Twitch is set up there is none.
@@ -330,14 +359,14 @@ async function checkForUpdates() {
     let release;
     if (betaUpdates) {
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=10`, {
-        headers: { 'User-Agent': 'cha0s-stream-updater' }
+        headers: { 'User-Agent': 'crosscurrent-updater' }
       });
       if (!res.ok) throw new Error(`GitHub API returned ${res.status}`);
       const releases = await res.json();
       release = releases.find(r => !r.draft);
     } else {
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
-        headers: { 'User-Agent': 'cha0s-stream-updater' }
+        headers: { 'User-Agent': 'crosscurrent-updater' }
       });
       if (!res.ok) throw new Error(`GitHub API returned ${res.status}`);
       release = await res.json();
@@ -393,7 +422,7 @@ function downloadFile(url, destPath, onProgress) {
     function request(url, redirects) {
       if (redirects > 10) { reject(new Error('Too many redirects')); return; }
       const lib = url.startsWith('https') ? https : http;
-      lib.get(url, { headers: { 'User-Agent': 'cha0s-stream-updater' } }, (res) => {
+      lib.get(url, { headers: { 'User-Agent': 'crosscurrent-updater' } }, (res) => {
         // Follow redirects (GitHub assets redirect to S3)
         if ([301, 302, 307, 308].includes(res.statusCode)) {
           res.resume();
@@ -862,7 +891,7 @@ function createWindow() {
     height: 720,
     minWidth: 800,
     minHeight: 500,
-    title: 'Cha0s Stream',
+    title: 'Crosscurrent',
     backgroundColor: '#0C1116', // Calm root
     autoHideMenuBar: true,
     webPreferences: {
@@ -1003,7 +1032,7 @@ function startTwitchOAuth(flowType) {
       h2{margin:0 0 8px;font-size:18px}p{margin:0;font-size:13px;color:#aeaeb2}
     </style>`;
     const page = (icon, title, msg) =>
-      `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cha0s Stream</title>${pageStyle}</head>
+      `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Crosscurrent</title>${pageStyle}</head>
        <body><div class="card"><div style="font-size:32px">${icon}</div>
        <h2>${title}</h2><p>${msg}</p></div></body></html>`;
 
@@ -1023,7 +1052,7 @@ function startTwitchOAuth(flowType) {
         }
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end(`<!DOCTYPE html><html><head><meta charset="UTF-8">
-          <title>Cha0s Stream — Connecting…</title>${pageStyle}</head><body>
+          <title>Crosscurrent — Connecting…</title>${pageStyle}</head><body>
           <div class="card"><h2>Connecting…</h2><p>Please wait.</p></div>
           <script>
             const h = window.location.hash.substring(1);

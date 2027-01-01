@@ -1,9 +1,9 @@
-// Relay client: the outbound half of the Guard <-> Stream integration.
+// Relay client: the outbound half of the Guard <-> Crosscurrent integration.
 //
-// When RELAY_ENABLED is set, this dials the Cha0s Stream Relay (see the
+// When RELAY_ENABLED is set, this dials the Crosscurrent Relay (see the
 // Cha0s-Stream-Server repo), authenticates with the broadcaster's Twitch token,
 // advertises the chat command list, and executes commands the relay forwards
-// from Guard. Guard becomes the single chat-command front door; Stream stops
+// from Guard. Guard becomes the single chat-command front door; Crosscurrent stops
 // answering `!` commands itself (RELAY_DEFER_COMMANDS) so the two bots no longer
 // talk over each other.
 //
@@ -30,7 +30,7 @@ let warnedNoToken = false;
 // song-request data doesn't stream to the relay for a screen nobody has open.
 let watching = false;
 
-// Set when the relay closes us with 4009: another copy of Cha0s Stream connected
+// Set when the relay closes us with 4009: another copy of Crosscurrent connected
 // with the same Twitch account and the relay kept the newer one. Reconnecting
 // would displace that copy, which would reconnect and displace this one, round
 // and round for as long as both are open. So stop, say why, and wait for the
@@ -113,7 +113,7 @@ function connect() {
     ws = null;
     if (code === DISPLACED) {
       displaced = true;
-      log('another copy of Cha0s Stream connected with this Twitch account; not reconnecting');
+      log('another copy of Crosscurrent connected with this Twitch account; not reconnecting');
       broadcastStatus();
       return;
     }

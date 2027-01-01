@@ -13,7 +13,7 @@ Written against `ea184eb`, updated for the Mixer page on `feature/obs-mixer`. Th
 - OBS connection 346 to 389: `obs`, `connectOBS()`, `state.obs.connected`. Events to the dashboard 391 to 403. `obs-websocket-js` is v5 and has `reidentify({ eventSubscriptions })`.
 - OBS routes 3761 to 3860, `/api/obs/*`. All answer 503 `{ error: 'OBS not connected' }` when OBS is off. Follow that shape.
 - `broadcast()` goes to every socket, overlays included. The socket handler is `wss.on('connection')` 4043, with a `switch (msg.action)` for messages from clients.
-- `sourceKind()` in `obs-stats.js` turns an input kind into plain words. `overlayObsSources` holds which browser sources are Stream's own overlays.
+- `sourceKind()` in `obs-stats.js` turns an input kind into plain words. `overlayObsSources` holds which browser sources are Crosscurrent's own overlays.
 - Settings that survive a restart are in `PERSIST_KEYS` (6). `persistSettings()` saves.
 - `addLog(type, command, detail, ok)` writes to the activity log.
 

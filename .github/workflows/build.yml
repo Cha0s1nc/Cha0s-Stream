@@ -193,7 +193,7 @@ jobs:
   # ── Linux (AppImage + tarball) ─────────────────────────────────────────────
   build-linux:
     needs: [setup, test]
-    # Pinned as in Cascade. The reason there was rpm, which Stream no longer
+    # Pinned as in Cascade. The reason there was rpm, which the app no longer
     # builds, so this can move to ubuntu-latest once a build there has been
     # checked.
     runs-on: ubuntu-24.04
@@ -219,6 +219,10 @@ jobs:
       - name: Build (Linux)
         run: npm run build:linux
 
+      - name: Check that Cha0s Stream's settings come along
+        timeout-minutes: 5
+        run: scripts/check-settings-move.sh dist/*.tar.gz
+
       - name: Upload AppImage
         uses: actions/upload-artifact@v7
         with:
@@ -236,7 +240,7 @@ jobs:
   # ── Flatpak ────────────────────────────────────────────────────────────────
   # Builds packaging/flatpak's manifest exactly as Flathub would (from this
   # commit on GitHub, offline, every npm package pinned) and ships it as a
-  # single-file bundle until Stream is on Flathub. A bundle gets no updates.
+  # single-file bundle until Crosscurrent is on Flathub. A bundle gets no updates.
   # Everything that can fail is in one step allowed to fail, as in Cascade: a
   # Flatpak problem must not hold back the other installers.
   build-flatpak:
@@ -263,7 +267,7 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           packaging/flatpak/update-sources.sh "$GITHUB_SHA"
           mkdir -p dist
-          packaging/flatpak/build-local.sh "dist/Cha0s.Stream-${VERSION}-x86_64.flatpak"
+          packaging/flatpak/build-local.sh "dist/Crosscurrent-${VERSION}-x86_64.flatpak"
 
       - if: steps.build.outcome != 'success'
         run: echo "::warning::The Flatpak did not build; the release goes out without it."

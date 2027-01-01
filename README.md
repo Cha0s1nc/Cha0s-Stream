@@ -1,4 +1,4 @@
-# Cha0s Stream
+# Crosscurrent
 
 A stream management app that bridges Twitch events to OBS, Jellyfin, Spotify, alerts, and more!
 
@@ -42,11 +42,23 @@ Download the latest release for your platform from the [Releases](https://github
 
 - **Mac** — open the `.dmg` and drag the app to your Applications folder. Apple Silicon only, macOS 13 or newer. The app is ad-hoc signed rather than notarised, so the first launch needs right-click then Open
 - **Windows** — run the `.exe` installer
-- **Linux** — run the `.AppImage` directly, extract the `.tar.gz` anywhere and run `cha0s-stream` (where the system blocks Chromium's sandbox for unpacked apps, as Ubuntu 23.10 and up does, both start without it), or install the `.flatpak` with `flatpak install --user <file>` (the Flatpak bundle doesn't update itself; download each new one)
+- **Linux** — run the `.AppImage` directly, extract the `.tar.gz` anywhere and run `crosscurrent` (where the system blocks Chromium's sandbox for unpacked apps, as Ubuntu 23.10 and up does, both start without it), or install the `.flatpak` with `flatpak install --user <file>` (the Flatpak bundle doesn't update itself; download each new one)
 
 On first launch, open the **Settings** tab and connect your services. The app connects automatically on startup and checks for updates.
 
 > **Mac note:** Releases are not notarized with Apple. You may need to go to **System Settings → Privacy & Security** to allow the app to open after the first launch attempt.
+
+---
+
+## If you had Cha0s Stream
+
+Crosscurrent is Cha0s Stream under a new name. The first start copies your settings, sign-ins, sounds, plugins and song requests from the old app's folder and leaves that folder alone as a backup. Quit Cha0s Stream first: while it is open, Crosscurrent asks you to close it and stops there.
+
+- **Updating inside the app** works from the last Cha0s Stream release on. It puts Crosscurrent where Cha0s Stream was, except that an AppImage keeps its old file name. From an older version, install Crosscurrent by hand and delete Cha0s Stream
+- **Mac** asks again whether the app may control Spotify or Music, because permissions belong to the old app's ID
+- **Windows** needs Crosscurrent pinned to the taskbar again
+- **Flatpak** has a new ID, so it installs beside the old one. Remove the old one after the first start with `flatpak uninstall xyz.chaosinc.stream`
+- **OBS**: overlay addresses stay the same
 
 ---
 
@@ -251,11 +263,11 @@ Viewers request songs with `!sr <query>` or via a channel point redemption. Requ
 
 Requests play first come, first served, by when they were asked for and not by when they were approved. A request that is still waiting for an OK does not hold up the ones behind it. In Cider every approved request goes into the player's own queue, in that order. Cascade, Jellyfin and Spotify can't be told where a song goes, so Stream hands them one request at a time and sends the next when that one starts: keep Stream open, and don't worry when the player's own queue doesn't show them all. In Spotify, a song it already has can't be overtaken. **Remove** takes a request off Stream's list, but a song the player already has still plays.
 
-Requests and names survive a restart of Stream, for up to 6 hours.
+Requests and names survive a restart of Crosscurrent, for up to 6 hours.
 
-Requests and the search box on the Requests tab look in the player Stream is set to: Apple Music for Cider, Spotify for Spotify, and your Jellyfin library for Cascade and Jellyfin.
+Requests and the search box on the Requests tab look in the player Crosscurrent is set to: Apple Music for Cider, Spotify for Spotify, and your Jellyfin library for Cascade and Jellyfin.
 
-With the new Cascade, turn on both switches in Cascade under **Settings → Integrations**: *Let other apps see and control playback*, and *Let Cha0s Stream use your Jellyfin sign-in*, which requests and searches need. Or put your own Jellyfin sign-in in Stream's settings instead of the second one.
+With the new Cascade, turn on both switches in Cascade under **Settings → Integrations**: *Let other apps see and control playback*, and *Let Cha0s Stream use your Jellyfin sign-in* (Cascade still has the old name there), which requests and searches need. Or put your own Jellyfin sign-in in Crosscurrent's settings instead of the second one.
 
 ---
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cha0s Stream</title>
+  <title>Crosscurrent</title>
   <link rel="stylesheet" href="/calm-tokens.css" />
   <link rel="stylesheet" href="/chat-pane.css" />
   <link rel="stylesheet" href="/overlay-editor.css" />
@@ -16,7 +16,7 @@
     @font-face { font-family: 'Hanken Grotesk'; src: url('/fonts/HankenGrotesk-500.ttf') format('truetype'); font-weight: 500; font-display: swap; }
     @font-face { font-family: 'Hanken Grotesk'; src: url('/fonts/HankenGrotesk-600.ttf') format('truetype'); font-weight: 600; font-display: swap; }
 
-    /* Stream's own names, pointed at Cha0s Calm (calm-tokens.css) so the rest of
+    /* The app's own names, pointed at Cha0s Calm (calm-tokens.css) so the rest of
        the sheet did not have to be renamed. Light mode comes from the tokens
        file, keyed off the same html[data-theme] this page already sets. */
     :root {
@@ -41,7 +41,7 @@
       --hover: var(--calm-hover);
       --accent: var(--calm-accent); --accent-glow: var(--calm-accent-tint);
       --accent-edge: rgba(var(--calm-accent-rgb), 0.4);
-      /* Text on an accent fill. Stream's dark accent is pale, so white on it fails. */
+      /* Text on an accent fill. The app's dark accent is pale, so white on it fails. */
       --on-accent: var(--calm-ink);
       --green: var(--calm-success); --red: var(--calm-error); --yellow: var(--calm-warning); --blue: var(--calm-info);
       /* Status tints for pills, banners and log rows. Calm only ships status hex,
@@ -686,7 +686,7 @@
   </div>
   <div class="body-wrap">
     <nav class="sidenav" id="sidenav" aria-label="Main">
-      <div class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#15121F"/><path transform="translate(12.40 21.52) scale(0.8)" d="M12 2L3 7v6c0 5.25 3.75 10.15 9 11.25C17.25 23.15 21 18.25 21 13V7L12 2z" fill="#E3DDFA"/><path d="M34 20.5A15 15 0 0 1 34 43.5" fill="none" stroke="#B9A9F2" stroke-width="5.5" stroke-linecap="round"/><path d="M42 13A25 25 0 0 1 42 51" fill="none" stroke="#86D3C3" stroke-width="5.5" stroke-linecap="round"/></svg><span>Cha0s Stream</span></div>
+      <div class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#15121F"/><path transform="translate(12.40 21.52) scale(0.8)" d="M12 2L3 7v6c0 5.25 3.75 10.15 9 11.25C17.25 23.15 21 18.25 21 13V7L12 2z" fill="#E3DDFA"/><path d="M34 20.5A15 15 0 0 1 34 43.5" fill="none" stroke="#B9A9F2" stroke-width="5.5" stroke-linecap="round"/><path d="M42 13A25 25 0 0 1 42 51" fill="none" stroke="#86D3C3" stroke-width="5.5" stroke-linecap="round"/></svg><span>Crosscurrent</span></div>
       <div class="nav-sep"></div>
       <div class="nav-list">
         <button type="button" class="nav-item active" id="nav-item-activity" data-panel="activity" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-6c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zm0-8v2h14V5H7z"/></svg><span class="nav-label">Activity</span></button>
@@ -973,8 +973,8 @@
 <div class="set-group" data-cat="requests"><div class="setting-row"><div class="setting-label"><div class="setting-name">Request handling</div><div class="setting-desc">Approve first: you or a mod OKs each request. Open: requests go straight into the queue.</div></div><div class="seg-control" role="group" aria-label="Request handling"><button type="button" class="seg-btn active" data-srapproval="approve" aria-pressed="true">Approve first</button><button type="button" class="seg-btn" data-srapproval="open" aria-pressed="false">Open</button></div></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Request mode</div><div class="setting-desc">Chat uses !sr and a song name. Channel Points uses a reward.</div></div><div class="seg-control" role="group" aria-label="Request mode"><button type="button" class="seg-btn active" data-srmode="chat" id="srmode-chat" aria-pressed="true">Chat (!sr)</button><button type="button" class="seg-btn" data-srmode="channel_points" id="srmode-redeem" aria-pressed="false">Channel Points</button></div></div><div class="setting-row set-sub" id="sr-redeem-name-row"><div class="setting-label"><label class="setting-name" for="cfg-sr-redeem-name">Redeem name</label><div class="setting-desc">The reward's exact name on Twitch. Needs affiliate or partner.</div></div><input class="setting-input" id="cfg-sr-redeem-name" type="text" placeholder="Song Request" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-sr-allow-explicit">Allow explicit</label><div class="setting-desc">Apple Music and Spotify mark explicit tracks. Jellyfin does not, so this does nothing in Jellyfin mode.</div></div><label class="toggle"><input type="checkbox" id="cfg-sr-allow-explicit" checked /><span class="toggle-track"></span></label></div><h2 class="set-sect caps">Request filters</h2><p class="set-hint">Checked against the track a request resolves to, not what was typed. Matching ignores case and is partial, so a short entry can catch more than you meant: "war" would also block "Warpaint".</p><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-sr-blocked-artists">Blocked artists</label><div class="setting-desc">One per line.</div></div><textarea class="setting-input set-area" id="cfg-sr-blocked-artists" placeholder="Rick Astley"></textarea></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-sr-blocked-songs">Blocked songs</label><div class="setting-desc">One per line.</div></div><textarea class="setting-input set-area" id="cfg-sr-blocked-songs" placeholder="Baby Shark"></textarea></div></div>
 <div class="set-group" data-cat="connections"><h2 class="set-sect caps">Twitch</h2><div class="setting-row"><div class="setting-label"><div class="setting-name">Broadcaster account</div><div class="setting-desc" id="oauth-status-text" role="status">Not connected. Connect to authorize.</div></div><div class="set-ctl"><button type="button" id="btn-twitch-disconnect" class="btn btn-secondary btn-sm" style="display:none" onclick="twitchDisconnect('broadcaster')">Disconnect</button><button type="button" id="btn-get-token" class="btn btn-primary" onclick="startOAuth()">Connect Twitch</button></div></div><div class="setting-row"><div class="setting-label"><div class="setting-name">Bot account (optional)</div><div class="setting-desc" id="oauth-bot-status-text" role="status">A separate account for chat responses.</div></div><div class="set-ctl"><button type="button" id="btn-bot-disconnect" class="btn btn-secondary btn-sm" style="display:none" onclick="twitchDisconnect('bot')">Disconnect</button><button type="button" id="btn-get-bot-token" class="btn btn-secondary" onclick="startBotOAuth()">Connect Bot</button></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-seventv-enabled">7TV emotes</label><div class="setting-desc">7TV global and channel emotes in chat.</div></div><div class="set-ctl"><button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-seventv" onclick="refreshEmotes('seventv')" aria-label="Refresh 7TV emotes">Refresh</button><label class="toggle"><input type="checkbox" id="cfg-seventv-enabled" /><span class="toggle-track"></span></label></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-bttv-enabled">BTTV emotes</label><div class="setting-desc">BetterTTV global and channel emotes in chat.</div></div><div class="set-ctl"><button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-bttv" onclick="refreshEmotes('bttv')" aria-label="Refresh BTTV emotes">Refresh</button><label class="toggle"><input type="checkbox" id="cfg-bttv-enabled" /><span class="toggle-track"></span></label></div></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-ffz-enabled">FFZ emotes</label><div class="setting-desc">FrankerFaceZ global and channel emotes in chat.</div></div><div class="set-ctl"><button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-ffz" onclick="refreshEmotes('ffz')" aria-label="Refresh FFZ emotes">Refresh</button><label class="toggle"><input type="checkbox" id="cfg-ffz-enabled" /><span class="toggle-track"></span></label></div></div><details class="set-more" id="twitch-advanced"><summary>Advanced: channel, tokens, client ID and redirect URI</summary><div class="set-grid"><div><label for="cfg-twitch-channel">Channel</label><input class="setting-input" id="cfg-twitch-channel" type="text" placeholder="yourchannel" /><span class="setting-desc">Filled in on connect.</span></div><div><label for="cfg-twitch-bot-username">Bot username</label><input class="setting-input" id="cfg-twitch-bot-username" type="text" placeholder="mybotaccount" /><span class="setting-desc">Filled in on bot connect.</span></div><div><label for="cfg-twitch-oauth">Broadcaster token</label><div class="input-wrap"><input class="setting-input" id="cfg-twitch-oauth" type="password" placeholder="oauth:••••••••" /><button type="button" class="eye-btn" data-target="cfg-twitch-oauth" aria-label="Show broadcaster token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div><span class="setting-desc">Filled in on connect.</span></div><div><label for="cfg-twitch-bot-oauth">Bot token</label><div class="input-wrap"><input class="setting-input" id="cfg-twitch-bot-oauth" type="password" placeholder="oauth:••••••••" /><button type="button" class="eye-btn" data-target="cfg-twitch-bot-oauth" aria-label="Show bot token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div><span class="setting-desc">Filled in on bot connect.</span></div><div><label for="cfg-twitch-client-id">Client ID</label><div class="input-wrap"><input class="setting-input" id="cfg-twitch-client-id" type="password" placeholder="built-in" /><button type="button" class="eye-btn" data-target="cfg-twitch-client-id" aria-label="Show client ID" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div><span class="setting-desc">Only to override the built-in one.</span></div><div><label for="cfg-twitch-client-secret">Client secret</label><div class="input-wrap"><input class="setting-input" id="cfg-twitch-client-secret" type="password" placeholder="not required" /><button type="button" class="eye-btn" data-target="cfg-twitch-client-secret" aria-label="Show client secret" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div><span class="setting-desc">Only for your own confidential app.</span></div><div class="set-wide"><span>Redirect URI for your own Twitch app</span><div class="set-copy"><code id="redirect-uri-display">loading...</code><button type="button" class="btn btn-secondary btn-sm" onclick="copyRedirectUri()">Copy</button></div></div></div></details></div>
 <div class="set-group" data-cat="connections"><h2 class="set-sect caps">OBS WebSocket</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-obs-host">Host</label><div class="setting-desc">Usually localhost.</div></div><input class="setting-input" id="cfg-obs-host" type="text" placeholder="localhost" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-obs-port">Port</label><div class="setting-desc">Default is 4455.</div></div><input class="setting-input" id="cfg-obs-port" type="text" placeholder="4455" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-obs-password">Password</label><div class="setting-desc">In OBS: Tools, then WebSocket Server Settings.</div></div><div class="input-wrap"><input class="setting-input" id="cfg-obs-password" type="password" placeholder="••••••••" /><button type="button" class="eye-btn" data-target="cfg-obs-password" aria-label="Show OBS password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></button></div></div></div>
-<div class="set-group" data-cat="connections"><h2 class="set-sect caps">Cha0s Guard relay</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-relay-enabled">Connect to Guard</label><div class="setting-desc">Dial the Cha0s Stream Relay (stapi.chaosinc.xyz, run by this app's author) so Cha0s Guard can forward chat commands here and your mods can manage song requests from Guard. Your Twitch token and those commands pass through it, held in memory only; see PRIVACY.md. The app connects outward, so there is no port to open. <span id="relay-status-text" role="status">disabled</span></div></div><label class="toggle"><input type="checkbox" id="cfg-relay-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-relay-url">Relay URL</label><div class="setting-desc">Leave blank for the default (wss://stapi.chaosinc.xyz/agent).</div></div><input class="setting-input" id="cfg-relay-url" type="text" placeholder="wss://stapi.chaosinc.xyz/agent" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-relay-defer">Let Guard answer chat commands</label><div class="setting-desc">While connected, this app stops replying to <code>!</code> commands in chat so the two bots don't talk over each other. Keyword commands, chat overlay and TTS still run here. Guard needs its own switch on too (Dashboard → Twitch → Cha0s Stream), or nothing will answer <code>!</code> commands. If the relay drops, this app takes them back automatically.</div></div><label class="toggle"><input type="checkbox" id="cfg-relay-defer" /><span class="toggle-track"></span></label></div></div>
-<div class="set-group" data-cat="connections"><h2 class="set-sect caps">URL actions</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-url-actions">Let links control Stream</label><div class="setting-desc">Links that start with <code>fallwater-crosscurrent://</code> switch scenes, show or hide sources, play sounds, control the music and approve or skip the next song request, so BetterTouchTool, Shortcuts, Raycast or a Stream Deck can drive Stream. Any web page can open a link too, so leave this off if you don't use it. Links can never start or stop the stream or a recording, send chat or run commands. <code>fallwater-crosscurrent://show</code> and <code>fallwater-crosscurrent://chat</code> work either way.</div></div><label class="toggle"><input type="checkbox" id="cfg-url-actions" /><span class="toggle-track"></span></label></div></div>
+<div class="set-group" data-cat="connections"><h2 class="set-sect caps">Cha0s Guard relay</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-relay-enabled">Connect to Guard</label><div class="setting-desc">Dial the Crosscurrent Relay (stapi.chaosinc.xyz, run by this app's author) so Cha0s Guard can forward chat commands here and your mods can manage song requests from Guard. Your Twitch token and those commands pass through it, held in memory only; see PRIVACY.md. The app connects outward, so there is no port to open. <span id="relay-status-text" role="status">disabled</span></div></div><label class="toggle"><input type="checkbox" id="cfg-relay-enabled" /><span class="toggle-track"></span></label></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-relay-url">Relay URL</label><div class="setting-desc">Leave blank for the default (wss://stapi.chaosinc.xyz/agent).</div></div><input class="setting-input" id="cfg-relay-url" type="text" placeholder="wss://stapi.chaosinc.xyz/agent" /></div><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-relay-defer">Let Guard answer chat commands</label><div class="setting-desc">While connected, this app stops replying to <code>!</code> commands in chat so the two bots don't talk over each other. Keyword commands, chat overlay and TTS still run here. Guard needs its own switch on too (Relay, in Guard's dashboard), or nothing will answer <code>!</code> commands. If the relay drops, this app takes them back automatically.</div></div><label class="toggle"><input type="checkbox" id="cfg-relay-defer" /><span class="toggle-track"></span></label></div></div>
+<div class="set-group" data-cat="connections"><h2 class="set-sect caps">URL actions</h2><div class="setting-row"><div class="setting-label"><label class="setting-name" for="cfg-url-actions">Let links control Crosscurrent</label><div class="setting-desc">Links that start with <code>fallwater-crosscurrent://</code> switch scenes, show or hide sources, play sounds, control the music and approve or skip the next song request, so BetterTouchTool, Shortcuts, Raycast or a Stream Deck can drive Crosscurrent. Any web page can open a link too, so leave this off if you don't use it. Links can never start or stop the stream or a recording, send chat or run commands. <code>fallwater-crosscurrent://show</code> and <code>fallwater-crosscurrent://chat</code> work either way.</div></div><label class="toggle"><input type="checkbox" id="cfg-url-actions" /><span class="toggle-track"></span></label></div></div>
 <div class="set-group" data-cat="overlays">
 <p class="set-hint">Each overlay is its own browser source. Copy its URL into OBS, and select one to style it. The switches on these cards apply right away.</p>
 <div class="ov-grid">
@@ -1225,7 +1225,7 @@
         el.textContent = relay.deferring ? 'connected, Guard is answering commands' : 'connected to Guard';
         el.style.color = 'var(--green)';
       } else if (relay.displaced) {
-        el.textContent = 'another copy of Cha0s Stream took over with this Twitch account. Close it, or switch this off and on to take it back.';
+        el.textContent = 'another copy of Crosscurrent took over with this Twitch account. Close it, or switch this off and on to take it back.';
         el.style.color = 'var(--yellow)';
       } else {
         el.textContent = 'enabled, trying to reach the relay…';
@@ -1333,7 +1333,7 @@
         const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         if (r.ok) return true;
         show(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
-      } catch { show(`${failed}. Cha0s Stream is not answering.`); }
+      } catch { show(`${failed}. Crosscurrent is not answering.`); }
       return false;
     }
 
@@ -1732,7 +1732,7 @@
       const btn = document.getElementById('btn-tts-test');
       if (btn) { btn.disabled = true; btn.textContent = '…'; }
       try {
-        await fetch('/api/tts/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Cha0s Stream TTS is working.' }) });
+        await fetch('/api/tts/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Crosscurrent TTS is working.' }) });
         if (btn) btn.textContent = '✓ Sent';
       } catch {
         if (btn) btn.textContent = '✗ Error';
@@ -1780,7 +1780,7 @@
       // While Connect waits on the popup, the line under it says so.
       if (status && !document.getElementById('btn-cider-connect').disabled) {
         status.textContent = running && !authorized
-          ? "Cider is running, but Cha0s Stream has no token it accepts. Press Connect, or paste one below."
+          ? "Cider is running, but Crosscurrent has no token it accepts. Press Connect, or paste one below."
           : hasOverride
             ? '\u2713 Using a saved token.'
             : running
@@ -1797,7 +1797,7 @@
       status.textContent = 'Approve it in Cider.';
       let d;
       try { d = await (await fetch('/api/cider/connect', { method: 'POST' })).json(); }
-      catch { d = { error: 'Cha0s Stream is not answering.' }; }
+      catch { d = { error: 'Crosscurrent is not answering.' }; }
       btn.disabled = false;
       btn.textContent = 'Connect';
       if (!d.ok) { status.textContent = d.error || 'Could not connect to Cider.'; return; }
@@ -2785,7 +2785,7 @@
         const r = await fetch(path, init);
         if (r.ok) return true;
         showPluginError(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
-      } catch { showPluginError(`${failed}. Cha0s Stream is not answering.`); }
+      } catch { showPluginError(`${failed}. Crosscurrent is not answering.`); }
       return false;
     }
 
@@ -3136,8 +3136,6 @@
         const empty = {};
         Object.values(fields).forEach(k => empty[k] = '');
         await window.electronAPI.saveSettings(empty);
-      } else {
-        localStorage.removeItem('cha0s_settings');
       }
       Object.keys(fields).forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     });
@@ -3259,7 +3257,7 @@
         const data = await res.json();
         if (res.ok) items = data.items;
         else error = data.error;
-      } catch { error = 'Could not search. Cha0s Stream is not answering.'; }
+      } catch { error = 'Could not search. Crosscurrent is not answering.'; }
       if (run === searchRun) renderSearchResults(items, error);
     }
 
@@ -3355,7 +3353,7 @@
         const r = await fetch(path, { method, headers: body && { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
         if (r.ok) return true;
         showRequestError(`${failed}. ${(await r.json().catch(() => ({}))).error || ''}`);
-      } catch { showRequestError(`${failed}. Cha0s Stream is not answering.`); }
+      } catch { showRequestError(`${failed}. Crosscurrent is not answering.`); }
       return false;
     }
 
@@ -4213,7 +4211,8 @@
     }
 
     // --- Theme ---
-    // cha0s_theme also held the old gradient colors. Only the mode is read now.
+    // cha0s_theme is its name from when the app was Cha0s Stream. It also held the
+    // old gradient colors; only the mode is read.
     const systemLight = window.matchMedia('(prefers-color-scheme: light)');
     let themeMode = 'dark';
 
@@ -4229,11 +4228,11 @@
     function setThemeMode(mode) {
       themeMode = mode;
       applyTheme();
-      localStorage.setItem('cha0s_theme', JSON.stringify({ mode }));
+      localStorage.setItem('crosscurrent_theme', JSON.stringify({ mode }));
     }
 
     try {
-      const saved = JSON.parse(localStorage.getItem('cha0s_theme') || '{}');
+      const saved = JSON.parse(localStorage.getItem('crosscurrent_theme') || localStorage.getItem('cha0s_theme') || '{}');
       if (['dark', 'light', 'system'].includes(saved.mode)) themeMode = saved.mode;
     } catch {}
     systemLight.addEventListener('change', applyTheme);

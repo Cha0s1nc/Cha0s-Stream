@@ -1,4 +1,4 @@
-# Stream redesign inventory: settings, log, WebSocket
+# Crosscurrent redesign inventory: settings, log, WebSocket
 
 Pulled from the code at `35b7aee` on `dev` plus the uncommitted Spotify PKCE fix. Sources: `public/index.html` (settings markup and field map), `listener.js` (`PERSIST_KEYS`, defaults, `addLog`, `broadcast`), `electron/main.js` (`STORE_SCHEMA`). Every setting is stored as a string; "type" below is the control the current dashboard uses.
 

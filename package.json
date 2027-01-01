@@ -1,10 +1,10 @@
 {
-  "name": "cha0s-stream",
+  "name": "crosscurrent",
   "version": "2.5.1",
-  "description": "Cha0s_1nc's stream management tool - OBS, Jellyfin, Twitch alerts, song requests, and more.",
+  "description": "Stream management tool - OBS, Jellyfin, Twitch alerts, song requests, and more.",
   "author": {
-    "name": "Cha0s1nc",
-    "email": "cha0s@chaosinc.xyz"
+    "name": "Fallwater Software",
+    "email": "contact@fallwater.dev"
   },
   "main": "electron/main.js",
   "bin": "electron/main.js",
@@ -21,17 +21,17 @@
     "build:all": "electron-builder --mac --win --linux --publish never"
   },
   "build": {
-    "appId": "xyz.chaosinc.stream",
+    "appId": "dev.fallwater.crosscurrent",
     "protocols": [
       {
-        "name": "Cha0s Stream actions",
+        "name": "Crosscurrent actions",
         "schemes": [
           "fallwater-crosscurrent"
         ]
       }
     ],
-    "productName": "Cha0s Stream",
-    "copyright": "Copyright © 2026 Cha0s",
+    "productName": "Crosscurrent",
+    "copyright": "Copyright © 2026 Fallwater Software",
     "files": [
       "electron/**/*",
       "*.js",
@@ -61,12 +61,12 @@
       "icon": "assets/icon.icns",
       "category": "public.app-category.utilities",
       "extendInfo": {
-        "NSAppleEventsUsageDescription": "Cha0s Stream reads and controls what Spotify or Music is playing when the media mode is OS."
+        "NSAppleEventsUsageDescription": "Crosscurrent reads and controls what Spotify or Music is playing when the media mode is OS."
       },
       "darkModeSupport": true
     },
     "dmg": {
-      "title": "Cha0s Stream",
+      "title": "Crosscurrent",
       "background": "assets/dmg-background.png",
       "iconSize": 96,
       "window": {
@@ -105,7 +105,7 @@
       "installerSidebar": "assets/installer-sidebar.bmp",
       "installerHeader": "assets/installer-header.bmp",
       "license": "assets/installer-license.txt",
-      "shortcutName": "Cha0s Stream",
+      "shortcutName": "Crosscurrent",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "runAfterFinish": true,

@@ -10,7 +10,7 @@
  * another app or device beside it would rename Cascade in Jellyfin's list.
  */
 function authHeaders(token) {
-  const fields = token ? `Token="${token}"` : 'Client="Cha0s Stream", Device="Cha0s", DeviceId="cha0s_stream", Version="1.0"';
+  const fields = token ? `Token="${token}"` : 'Client="Crosscurrent", Device="Crosscurrent", DeviceId="crosscurrent", Version="1.0"';
   return { Authorization: `MediaBrowser ${fields}` };
 }
 
@@ -49,7 +49,7 @@ function pickSession(sessions, { deviceId, username, cascade } = {}) {
 /** Why Cascade's Jellyfin sign-in could not be borrowed. `status` is null when nothing answered. */
 function borrowProblem(status) {
   if (status === null) return 'Cascade is not answering. Open it, and check Settings > Integrations there';
-  if (status === 401) return 'Cascade refused Stream. Turn "Let other apps see and control playback" off and on in Cascade';
+  if (status === 401) return 'Cascade refused Crosscurrent. Turn "Let other apps see and control playback" off and on in Cascade';
   // Signed out and Local mode answer the same way as the switch being off.
   if (status === 404) return 'Cascade is not sharing its Jellyfin sign-in. Turn on "Let Cha0s Stream use your Jellyfin sign-in" in Cascade, under Settings > Integrations';
   return `Cascade returned ${status}`;

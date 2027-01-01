@@ -5,7 +5,7 @@
 # offline) so CI catches packaging problems and ships a test bundle.
 # update-sources.sh fills in the commit (@COMMIT@) and writes test-build.yml
 # plus generated-sources.json beside this file.
-id: xyz.chaosinc.stream
+id: dev.fallwater.crosscurrent
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
@@ -14,7 +14,7 @@ base: org.electronjs.Electron2.BaseApp
 base-version: '26.08'
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.node22
-command: cha0s-stream
+command: crosscurrent
 separate-locales: false
 finish-args:
   - --share=ipc
@@ -26,6 +26,8 @@ finish-args:
   - --device=dri
   # OS media mode reads and controls the playing app over MPRIS (playerctl).
   - --talk-name=org.mpris.MediaPlayer2.*
+  # The settings of the Flatpak this was before it was renamed (electron/moved.js).
+  - --filesystem=~/.var/app/xyz.chaosinc.stream:ro
 modules:
   # OS media mode on Linux shells out to playerctl, which no runtime ships.
   - name: playerctl
@@ -44,25 +46,25 @@ modules:
         tag: v2.4.1
         commit: e5304e9dc9a0c0c32b3689c3f141cf266d27f59c
 
-  - name: cha0s-stream
+  - name: crosscurrent
     buildsystem: simple
     build-options:
       append-path: /usr/lib/sdk/node22/bin
       env:
         # Where generated-sources.json puts the npm packages and the Electron
         # zip, so nothing is downloaded during the (offline) build.
-        XDG_CACHE_HOME: /run/build/cha0s-stream/flatpak-node/cache
-        npm_config_cache: /run/build/cha0s-stream/flatpak-node/npm-cache
+        XDG_CACHE_HOME: /run/build/crosscurrent/flatpak-node/cache
+        npm_config_cache: /run/build/crosscurrent/flatpak-node/npm-cache
         npm_config_offline: 'true'
     build-commands:
       - npm ci --offline
       - . flatpak-node/electron-builder-arch-args.sh; node_modules/.bin/electron-builder --linux --dir --publish never $ELECTRON_BUILDER_ARCH_ARGS
-      - cp -a dist/linux*-unpacked /app/cha0s-stream
-      - install -Dm755 cha0s-stream.sh /app/bin/cha0s-stream
-      - install -Dm644 packaging/flatpak/xyz.chaosinc.stream.desktop /app/share/applications/xyz.chaosinc.stream.desktop
-      - install -Dm644 packaging/flatpak/xyz.chaosinc.stream.metainfo.xml /app/share/metainfo/xyz.chaosinc.stream.metainfo.xml
-      - for s in 128 256 512; do install -Dm644 assets/linux-icons/${s}x${s}.png /app/share/icons/hicolor/${s}x${s}/apps/xyz.chaosinc.stream.png; done
-      - install -Dm644 LICENSE /app/share/licenses/xyz.chaosinc.stream/LICENSE
+      - cp -a dist/linux*-unpacked /app/crosscurrent
+      - install -Dm755 crosscurrent.sh /app/bin/crosscurrent
+      - install -Dm644 packaging/flatpak/dev.fallwater.crosscurrent.desktop /app/share/applications/dev.fallwater.crosscurrent.desktop
+      - install -Dm644 packaging/flatpak/dev.fallwater.crosscurrent.metainfo.xml /app/share/metainfo/dev.fallwater.crosscurrent.metainfo.xml
+      - for s in 128 256 512; do install -Dm644 assets/linux-icons/${s}x${s}.png /app/share/icons/hicolor/${s}x${s}/apps/dev.fallwater.crosscurrent.png; done
+      - install -Dm644 LICENSE /app/share/licenses/dev.fallwater.crosscurrent/LICENSE
     sources:
       - type: git
         url: https://github.com/Cha0s1nc/Cha0s-Stream.git
@@ -72,7 +74,7 @@ modules:
           tag-pattern: ^v([0-9]+\.[0-9]+\.[0-9]+)$
       - generated-sources.json
       - type: script
-        dest-filename: cha0s-stream.sh
+        dest-filename: crosscurrent.sh
         commands:
           # Zypak lets Chromium's sandbox run inside the Flatpak's.
-          - exec zypak-wrapper /app/cha0s-stream/cha0s-stream "$@"
+          - exec zypak-wrapper /app/crosscurrent/crosscurrent "$@"

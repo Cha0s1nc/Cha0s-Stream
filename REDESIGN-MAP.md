@@ -5,7 +5,7 @@ Written against `0737d13` on `redesign/calm`. Line numbers are for `public/index
 ## The setup
 
 - The whole dashboard is one file, `public/index.html`: CSS, then markup, then plain JS. No build step, no framework, no dependencies to add. `listener.js` serves it and holds the API. `electron/main.js` is the window.
-- Colors, type and spacing come from `public/calm-tokens.css` through Stream's own names in `:root` (20). Use those names, never a raw color. Never put `--accent` on something that means a status; use `--green`, `--yellow`, `--red`.
+- Colors, type and spacing come from `public/calm-tokens.css` through The app's own names in `:root` (20). Use those names, never a raw color. Never put `--accent` on something that means a status; use `--green`, `--yellow`, `--red`.
 - Designs: `~/Cha0s Design/Cha0s Calm/exports/stream/*.png`, 1440x900, dark. Notes: `~/Cha0s Design/Cha0s Calm/README.md`, "Stream concept" to "Code port". Every setting, its key, default and when it shows: `REDESIGN-INVENTORY.md`. Overlays: `REDESIGN-OVERLAY-EDITING.md`.
 - The board shows the look. The code decides what exists. If a board shows something with no data behind it, leave it out and say so; never fake a value.
 

@@ -2,16 +2,16 @@
 <!-- The app's listing for Flathub and software centers. Before submitting,
      see FLATHUB.md (screenshots are still missing). -->
 <component type="desktop-application">
-  <id>xyz.chaosinc.stream</id>
+  <id>dev.fallwater.crosscurrent</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
-  <name>Cha0s Stream</name>
+  <name>Crosscurrent</name>
   <summary>Run your Twitch stream from one place</summary>
-  <developer id="xyz.chaosinc">
-    <name>cha0s_1nc</name>
+  <developer id="dev.fallwater">
+    <name>Fallwater Software</name>
   </developer>
   <description>
-    <p>Cha0s Stream sits between Twitch and everything else you use while live: OBS, your music player, your overlays and your chat commands. It runs on your own machine.</p>
+    <p>Crosscurrent sits between Twitch and everything else you use while live: OBS, your music player, your overlays and your chat commands. It runs on your own machine.</p>
     <ul>
       <li>Alerts for follows, subs, cheers and raids, as OBS browser sources</li>
       <li>Song requests and now playing from Jellyfin, Spotify, Cider or any MPRIS player</li>
@@ -19,8 +19,8 @@
       <li>Chat overlay, custom commands and a moderation queue</li>
     </ul>
   </description>
-  <launchable type="desktop-id">xyz.chaosinc.stream.desktop</launchable>
-  <url type="homepage">https://chaosinc.xyz/project/stream</url>
+  <launchable type="desktop-id">dev.fallwater.crosscurrent.desktop</launchable>
+  <url type="homepage">https://fallwater.dev/crosscurrent</url>
   <url type="bugtracker">https://github.com/Cha0s1nc/Cha0s-Stream/issues</url>
   <url type="vcs-browser">https://github.com/Cha0s1nc/Cha0s-Stream</url>
   <content_rating type="oars-1.1"/>

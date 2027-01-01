@@ -35,7 +35,7 @@ function reconcile(queue, track, prevPlayingId) {
 // The queue is kept in that order. Cider can be told where a song goes, so it gets
 // every approved request at once. The others only know "play this next" (Cascade and
 // Jellyfin, where the newest would play first) or "add this" (Spotify, where nothing
-// can overtake later), so they get one request at a time and Stream keeps the rest.
+// can overtake later), so they get one request at a time and Crosscurrent keeps the rest.
 
 /** Put a request in its place. Usually the end, but a slow search can finish late. */
 function addInOrder(queue, entry) {
