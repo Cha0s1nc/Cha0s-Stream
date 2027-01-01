@@ -16,14 +16,17 @@ const path = require('path');
 // The new app's file goes first, and a 401 means the other app has the port, so
 // the next token is tried. Both are re-read on every call since they are tiny
 // local files and either can change while Stream runs.
+//
+// The new app's folder is named after its ID, which goes from xyz.chaosinc to
+// dev.fallwater after Cascade 2.5. Either can be the one that's installed.
 function cascadeTokenFiles() {
   const home = os.homedir();
   // Where Flutter's getApplicationSupportDirectory() points on each platform.
   const appData = {
-    darwin: () => path.join(home, 'Library', 'Application Support', 'xyz.chaosinc.cascade'),
-    win32: () => path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'xyz.chaosinc', 'cascade'),
-  }[process.platform] || (() => path.join(process.env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'xyz.chaosinc.cascade'));
-  return [path.join(appData(), 'control-token'), path.join(home, '.cascade-control-token')];
+    darwin: (by) => path.join(home, 'Library', 'Application Support', `${by}.cascade`),
+    win32: (by) => path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), by, 'cascade'),
+  }[process.platform] || ((by) => path.join(process.env.XDG_DATA_HOME || path.join(home, '.local', 'share'), `${by}.cascade`));
+  return [...['dev.fallwater', 'xyz.chaosinc'].map(by => path.join(appData(by), 'control-token')), path.join(home, '.cascade-control-token')];
 }
 
 function readToken(file) {

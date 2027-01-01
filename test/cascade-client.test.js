@@ -33,12 +33,13 @@ test('cascadeFetch uses whichever Cascade token the server accepts', async (t) =
     for (const [k, v] of Object.entries(env)) if (v !== undefined) process.env[k] = v;
   });
 
-  const [newFile, oldFile] = cascadeTokenFiles();
-  assert.ok(newFile.startsWith(home) && oldFile.startsWith(home));
-  fs.mkdirSync(path.dirname(newFile), { recursive: true });
+  const [nextFile, newFile, oldFile] = cascadeTokenFiles();
+  assert.ok([nextFile, newFile, oldFile].every(f => f.startsWith(home)));
+  assert.ok(nextFile.includes('dev.fallwater') && newFile.includes('xyz.chaosinc'));
+  for (const f of [nextFile, newFile]) fs.mkdirSync(path.dirname(f), { recursive: true });
 
   const run = async (files, accepted) => {
-    for (const [file, token] of [[newFile, files.new], [oldFile, files.old]]) {
+    for (const [file, token] of [[nextFile, files.next], [newFile, files.new], [oldFile, files.old]]) {
       fs.rmSync(file, { force: true });
       if (token) fs.writeFileSync(file, `${token}\n`);
     }
@@ -56,5 +57,7 @@ test('cascadeFetch uses whichever Cascade token the server accepts', async (t) =
   assert.deepEqual(await run({ old: 'o' }, 'o'), [200, ['o']], 'old file only');
   assert.deepEqual(await run({ new: 'n', old: 'o' }, 'n'), [200, ['n']], 'both, first accepted');
   assert.deepEqual(await run({ new: 'n', old: 'o' }, 'o'), [200, ['n', 'o']], 'both, first refused');
+  assert.deepEqual(await run({ next: 'x' }, 'x'), [200, ['x']], 'a Cascade with its next ID');
+  assert.deepEqual(await run({ next: 'x', new: 'n' }, 'n'), [200, ['x', 'n']], 'what it left behind is refused');
   assert.deepEqual(await run({}, 'n'), [401, [undefined]], 'neither');
 });

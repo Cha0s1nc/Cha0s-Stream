@@ -102,6 +102,24 @@ test('the new version replaces the folder once the app quits, and relaunches', l
   assert.deepEqual(fs.readdirSync(path.dirname(installDir)), ['Cha0s Stream']);
 });
 
+test('a version whose program has the next name goes in too, and that one is started', linuxOnly, async () => {
+  const root = tmp();
+  const marker = path.join(root, 'launched');
+  const installDir = path.join(root, 'install', 'Cha0s Stream');
+  fakeApp(installDir, '2.6.0', marker);
+  const src = path.join(root, 'src', 'crosscurrent-3.0.0');
+  fakeApp(src, '3.0.0', marker);
+  fs.renameSync(path.join(src, 'cha0s-stream'), path.join(src, 'crosscurrent'));
+  const tarPath = path.join(root, 'new.tar.gz');
+  execFileSync('tar', ['-czf', tarPath, '-C', path.join(root, 'src'), 'crosscurrent-3.0.0']);
+
+  const app = spawn('sleep', ['0.5']);
+  await installTarball({ tarPath, execPath: path.join(installDir, 'cha0s-stream-bin'), expectedVersion: '3.0.0', pid: app.pid, readVersion });
+  for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await new Promise(r => setTimeout(r, 100));
+  assert.equal(fs.readFileSync(marker, 'utf8').trim(), '3.0.0');
+  assert.deepEqual(fs.readdirSync(installDir).sort(), ['VERSION', 'crosscurrent']);
+});
+
 test('the new AppImage takes the old one\'s place, can run, and starts once the app quits', { skip: process.platform === 'win32' && 'needs a POSIX shell' }, async () => {
   const root = tmp();
   const marker = path.join(root, 'launched');

@@ -88,13 +88,19 @@ function selfUpdateBlocker(installDir, env = process.env, platform = process.pla
   return null;
 }
 
+// What the program is called once the app is Crosscurrent. This release has to
+// take that one too, or a tarball install could never move on.
+const NEXT_EXE = { 'cha0s-stream': 'crosscurrent' };
+const isProgram = p => { try { return fs.statSync(p).isFile(); } catch { return false; } };
+/** Which of the two a copy has, its own name first. */
+const exeIn = (dir, exeName) => [exeName, NEXT_EXE[exeName]].find(name => name && isProgram(path.join(dir, name)));
+
 /** The folder inside an unpacked tarball that holds `exeName`: the top level
  *  itself, or its single subfolder (electron-builder wraps the app in one). */
 function findAppRoot(dir, exeName) {
-  const isExe = p => { try { return fs.statSync(p).isFile(); } catch { return false; } };
-  if (isExe(path.join(dir, exeName))) return dir;
+  if (exeIn(dir, exeName)) return dir;
   const subdirs = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory());
-  if (subdirs.length === 1 && isExe(path.join(dir, subdirs[0].name, exeName))) {
+  if (subdirs.length === 1 && exeIn(path.join(dir, subdirs[0].name), exeName)) {
     return path.join(dir, subdirs[0].name);
   }
   throw new Error(`the update has no ${exeName} in it`);
@@ -159,7 +165,7 @@ async function installTarball({ tarPath, execPath, expectedVersion, pid, log = (
   const scriptPath = path.join(os.tmpdir(), `${exeName}-update-${process.pid}.sh`);
   const logPath = path.join(os.tmpdir(), `${exeName}-update.log`);
   fs.writeFileSync(scriptPath, SWAP_SCRIPT, { mode: 0o755 });
-  const child = spawn('/bin/sh', [scriptPath, String(pid), installDir, staged, backup, logPath, exeName], {
+  const child = spawn('/bin/sh', [scriptPath, String(pid), installDir, staged, backup, logPath, exeIn(staged, exeName)], {
     detached: true,
     stdio: 'ignore',
   });

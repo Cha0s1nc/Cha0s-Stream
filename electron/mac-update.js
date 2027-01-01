@@ -2,8 +2,8 @@
 // one and relaunches, instead of leaving a DMG open to drag.
 //
 // Shared verbatim by Cascade and Cha0s Stream (electron/mac-update.js there).
-// Nothing in it names either app, so keep the two copies byte-identical: change
-// one, copy it to the other.
+// Keep the two copies byte-identical: change one, copy it to the other. Only
+// NEXT_ID names the apps.
 //
 // Apple's own updater (Squirrel.Mac) refuses to apply updates to an app that is
 // not signed with a Developer ID, and both apps are ad-hoc signed on purpose, so
@@ -13,7 +13,8 @@
 //      beside the installed one. Same directory, so the final swap is a
 //      rename on one volume, not a copy that a quit could interrupt halfway.
 //   2. Check the staged copy before touching anything: its signature verifies,
-//      its bundle id is the app's own, and its version is the one being installed.
+//      its bundle id is the app's own or the one it moves to next (NEXT_ID), and
+//      its version is the one being installed.
 //   3. Hand off to a small shell script and quit. The script waits for this
 //      process to exit, moves the old app aside, moves the new one into place,
 //      deletes the old one and relaunches. If moving the new one in fails, it
@@ -44,12 +45,29 @@ const run = (cmd, args) => new Promise((resolve, reject) => {
   })
 })
 
+// Both apps move from xyz.chaosinc to dev.fallwater IDs, in two releases. The
+// first keeps its ID and has this list, so that it can install the second, which
+// carries the new one. Any other ID is still refused.
+const NEXT_ID = {
+  'xyz.chaosinc.cascade': 'dev.fallwater.cascade',
+  'xyz.chaosinc.stream': 'dev.fallwater.crosscurrent',
+}
+const acceptsId = (running, got) => got === running || (got !== undefined && got === NEXT_ID[running])
+
+// Where the new app goes. It takes the old one's place, name included, because
+// someone may have renamed it. Only the release with the new ID brings its own
+// name, and not when another app already sits there.
+function targetFor(appBundle, newName, newId, exists = fs.existsSync) {
+  const own = path.join(path.dirname(appBundle), newName)
+  return newId && !exists(own) ? own : appBundle
+}
+
 // The script that performs the swap once the app has quit. Kept to POSIX sh and
 // stock macOS tools. It gives up after a minute if the app never exits, leaving
 // the installed app untouched. Once the app has quit it deletes the DMG and
 // itself, so updates stop piling up in TMPDIR.
 const SWAP_SCRIPT = `#!/bin/sh
-PID="$1"; TARGET="$2"; STAGED="$3"; BACKUP="$4"; LOG="$5"; DMG="$6"
+PID="$1"; TARGET="$2"; STAGED="$3"; BACKUP="$4"; LOG="$5"; DMG="$6"; NEW="\${7:-$TARGET}"
 exec >>"$LOG" 2>&1
 echo "$(date) waiting for pid $PID to quit"
 tries=0
@@ -64,8 +82,9 @@ while kill -0 "$PID" 2>/dev/null; do
 done
 rm -rf "$BACKUP"
 if mv "$TARGET" "$BACKUP"; then
-  if mv "$STAGED" "$TARGET"; then
+  if mv "$STAGED" "$NEW"; then
     rm -rf "$BACKUP"
+    TARGET="$NEW"
     echo "installed $TARGET"
   else
     echo "could not move the new app into place; restoring the old one"
@@ -107,8 +126,8 @@ async function installInPlace({ dmgPath, appBundle, expectedVersion, pid, log = 
     throw new Error(`this account cannot write to ${parent}`)
   }
 
-  // The update must carry the running app's own bundle id, read from the app
-  // itself. It used to come from package.json's build.appId, but
+  // The update must carry the running app's own bundle id, or the one it moves
+  // to next. Its own is read from the app itself. It used to come from package.json's build.appId, but
   // electron-builder strips the build section from the packaged package.json,
   // so that threw before anything ran and every Mac update sat on
   // "Installing…" for good.
@@ -118,13 +137,16 @@ async function installInPlace({ dmgPath, appBundle, expectedVersion, pid, log = 
   const backup = path.join(parent, `.${name}-previous.app`)
   const mount = fs.mkdtempSync(path.join(os.tmpdir(), `${slug}-update-mount-`))
 
+  let target = appBundle
   fs.rmSync(staged, { recursive: true, force: true })
   try {
+    let newName
     log('Opening the downloaded update…')
     await run('/usr/bin/hdiutil', ['attach', dmgPath, '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mount])
     try {
       const found = fs.readdirSync(mount).filter(f => f.endsWith('.app'))
       if (found.length !== 1) throw new Error(`expected one app in the update, found ${found.length}`)
+      newName = found[0]
       log('Copying the new version…')
       // ditto keeps permissions, symlinks and extended attributes, all of which
       // a signed bundle depends on.
@@ -139,8 +161,9 @@ async function installInPlace({ dmgPath, appBundle, expectedVersion, pid, log = 
     const plist = path.join(staged, 'Contents', 'Info.plist')
     const gotId = await run('/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', plist])
     const gotVersion = await run('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-', plist])
-    if (gotId !== bundleId) throw new Error(`update has bundle id ${gotId}, expected ${bundleId}`)
+    if (!acceptsId(bundleId, gotId)) throw new Error(`update has bundle id ${gotId}, expected ${bundleId}`)
     if (gotVersion !== expectedVersion) throw new Error(`update contains version ${gotVersion}, expected ${expectedVersion}`)
+    target = targetFor(appBundle, newName, gotId !== bundleId)
   } catch (err) {
     fs.rmSync(staged, { recursive: true, force: true })
     throw err
@@ -149,7 +172,7 @@ async function installInPlace({ dmgPath, appBundle, expectedVersion, pid, log = 
   const scriptPath = path.join(os.tmpdir(), `${slug}-update-${process.pid}.sh`)
   const logPath = path.join(os.tmpdir(), `${slug}-update.log`)
   fs.writeFileSync(scriptPath, SWAP_SCRIPT, { mode: 0o755 })
-  const child = spawn('/bin/sh', [scriptPath, String(pid), appBundle, staged, backup, logPath, dmgPath], {
+  const child = spawn('/bin/sh', [scriptPath, String(pid), appBundle, staged, backup, logPath, dmgPath, target], {
     detached: true,
     stdio: 'ignore',
   })
@@ -158,4 +181,4 @@ async function installInPlace({ dmgPath, appBundle, expectedVersion, pid, log = 
   return { logPath }
 }
 
-module.exports = { installInPlace }
+module.exports = { installInPlace, acceptsId, targetFor, SWAP_SCRIPT }

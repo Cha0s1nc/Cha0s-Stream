@@ -99,6 +99,7 @@
       "icon": "assets/icon.ico"
     },
     "nsis": {
+      "guid": "2fbf68a7-7c44-5d0b-b26b-be083504a720",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "installerSidebar": "assets/installer-sidebar.bmp",
