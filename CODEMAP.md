@@ -10,9 +10,11 @@ Electron desktop app. Two processes:
 - **`electron/main.js`** (783 lines) - the shell. Owns the window, the
   `electron-store` settings file, auto-update, and the Twitch OAuth flow
   (implicit/token grant, its own callback server on a fixed port). Forks the
-  listener as a child and restarts it on non-zero exit. Settings are pushed to
-  the child as env vars; the child sends `{type:'persist', patch}` back up when
-  it changes one.
+  listener as a child and restarts it on non-zero exit. Settings reach the child
+  as env vars at start and as `{type:'settings', patch}` after a save, which it
+  takes while running (`applySettings()`); the child sends `{type:'persist',
+  patch}` back up when it changes one. Only a new port or another Twitch channel
+  starts a new child (`needsRestart()` in `electron/flush-listener.js`).
 - **`listener.js`** (3889 lines) - everything else. HTTP + WebSocket servers,
   Twitch EventSub client, OBS control, Jellyfin/Cider/Spotify now-playing,
   chat command dispatch, song requests, alerts/overlays, plugin host. This is
@@ -171,7 +173,7 @@ door so Guard and Crosscurrent stop double-answering `!` commands.
   - `skipQueueEntry(id, via)` - extracted next to `approveQueueEntry`, shared by
     the dashboard skip route and the relay.
   - command POST handlers call `relayClient.commandsChanged()`.
-  - `/settings` POST calls `relayClient.reload()` on any `RELAY_*` change.
+  - `applySettings()` calls `relayClient.reload()` on any `RELAY_*` change and on a new Twitch token.
 - Settings: `RELAY_ENABLED`, `RELAY_URL`, `RELAY_DEFER_COMMANDS` (in
   `PERSIST_KEYS`, `SETTINGS_KEYS`, `electron/main.js` `STORE_SCHEMA`, and the
   "Guard Relay" group in `public/index.html`).
@@ -179,9 +181,11 @@ door so Guard and Crosscurrent stop double-answering `!` commands.
 
 ## Conventions
 - No build step anywhere. HTML is served as inline strings or static files.
-- Settings are env vars end to end. New setting = add to `PERSIST_KEYS`
-  (listener) + `STORE_SCHEMA` (main) + the `/settings` POST handler + the
-  settings page HTML.
+- Settings are env vars end to end. New setting = add to `PERSIST_KEYS` and
+  `SETTINGS_KEYS` (listener) + `STORE_SCHEMA` (main) + the settings page HTML.
+  Read it from `process.env` where it is used, not into a constant at the top: a
+  save does not restart the listener. If something has to reconnect or be told,
+  do that in `applySettings()`.
 - `addLog()` for anything you want visible in the dashboard log.
 - `broadcast()` reaches every dashboard client; there's no per-client
   targeting.

@@ -82,10 +82,16 @@ function persistSettings() {
   persistEnv();
 }
 
-// The main process asks for this before it saves settings and restarts us: the
-// answer goes out after every persist sent so far (restartListenerWith in main.js).
+// The main process asks for this before it saves settings: the answer goes out
+// after every persist sent so far (changeSettings in main.js). Then it sends what
+// was saved, which is taken here without a restart.
 process.on('message', (msg) => {
   if (msg?.type === 'flush') process.send({ type: 'flushed' });
+  if (msg?.type === 'settings') {
+    let ok = true;
+    try { applySettings(msg.patch); } catch (err) { ok = false; console.error('Could not apply the settings:', err); }
+    process.send({ type: 'settings-applied', id: msg.id, ok });
+  }
 });
 const express = require('express');
 const http = require('http');
@@ -144,9 +150,6 @@ const { handleCompose, isCommandText, runCommand, commandList, buttonProblem, pr
 const { modButtonConfig, MOD_BUTTONS_MAX } = require('./public/chat-mod');
 const { createTwitchAccount } = require('./twitch-account');
 const { BROADCASTER_SCOPES } = require('./twitch-scopes');
-const OBS_HOST = process.env.OBS_HOST || 'localhost';
-const OBS_PORT = process.env.OBS_PORT || 4455;
-const OBS_PASSWORD = process.env.OBS_PASSWORD;
 
 // --- Default command config ---
 // permission: one of PERMISSION_LEVELS, lowest to highest
@@ -316,8 +319,8 @@ function loadAllPlugins() {
 process.nextTick(loadAllPlugins);
 
 // --- Song requests on disk ---
-// Saving settings restarts this process, which used to empty the queue in the middle
-// of a stream, names and all. Old ones are dropped: yesterday's requests are not
+// A restart (a crash, a new port) used to empty the queue in the middle of a stream,
+// names and all. Old ones are dropped: yesterday's requests are not
 // waiting for anything.
 const REQUESTS_PATH = process.env.REQUESTS_PATH || require('path').join(__dirname, 'requests.json');
 const REQUESTS_KEEP_MS = 6 * 60 * 60 * 1000;
@@ -377,12 +380,32 @@ function checkPermission(chatEvent, required) {
 
 // --- OBS ---
 const obs = new OBSWebSocket();
+let obsRetryTimer = null;
+let obsAttempt = 0;   // bumped when the settings change, so an older try is ignored
+
+function retryOBS(ms) {
+  clearTimeout(obsRetryTimer);
+  obsRetryTimer = setTimeout(connectOBS, ms);
+}
+
+/** Drops whatever is there and connects with the current settings. */
+async function reconnectOBS() {
+  const attempt = ++obsAttempt;
+  clearTimeout(obsRetryTimer);
+  Object.assign(state.obs, { connected: false, reconnecting: false, paused: false, failCount: 0 });
+  metersOn = false;
+  broadcast({ event: 'status', service: 'obs', connected: false, paused: false });
+  await obs.disconnect().catch(() => {});
+  if (attempt === obsAttempt) connectOBS();
+}
 
 async function connectOBS() {
   if (state.obs.connected || state.obs.reconnecting || state.obs.paused) return;
   state.obs.reconnecting = true;
+  const attempt = obsAttempt;
   try {
-    await obs.connect(`ws://${OBS_HOST}:${OBS_PORT}`, OBS_PASSWORD);
+    await obs.connect(`ws://${process.env.OBS_HOST || 'localhost'}:${process.env.OBS_PORT || 4455}`, process.env.OBS_PASSWORD);
+    if (attempt !== obsAttempt) return;
     state.obs.connected = true;
     state.obs.reconnecting = false;
     state.obs.failCount = 0;
@@ -392,6 +415,7 @@ async function connectOBS() {
     syncMeters();
     refreshOverlaySources();
   } catch (err) {
+    if (attempt !== obsAttempt) return;
     state.obs.reconnecting = false;
     state.obs.connected = false;
     state.obs.failCount++;
@@ -402,7 +426,7 @@ async function connectOBS() {
       return;
     }
     broadcast({ event: 'status', service: 'obs', connected: false, paused: false });
-    setTimeout(connectOBS, 10000);
+    retryOBS(10000);
   }
 }
 
@@ -417,7 +441,7 @@ obs.on('ConnectionClosed', () => {
   broadcast({ event: 'status', service: 'obs', connected: false, paused: false });
   addLog('obs', 'disconnect', 'OBS connection lost — reconnecting...', false);
   refreshOverlaySources(); // OBS gone: nothing is live, only connected pages remain
-  setTimeout(connectOBS, 10000);
+  retryOBS(10000);
 });
 
 connectOBS();
@@ -4197,59 +4221,74 @@ app.get('/settings', (req, res) => {
   res.json(settings);
 });
 
-app.post('/settings', (req, res) => {
-  const allowed = SETTINGS_KEYS;
+// What the init message carries: when one of these changes, every page gets a new one.
+const INIT_KEYS = ['MEDIA_CONTROL_MODE','SONG_REQUEST_MODE','SONG_REQUEST_REDEEM_NAME',
+  'ALERT_MODE','ALERT_OBS_SOURCE','ALERT_OBS_DURATION','TWITCH_BOT_USERNAME'];
+
+/**
+ * Takes changed settings while running, and reconnects only what they touch.
+ * Anything not named here is read from process.env each time it is used.
+ *
+ * LISTENER_PORT is the exception: the server keeps the port it opened with. In the
+ * app, main.js starts a new listener for that one.
+ */
+function applySettings(patch) {
   const updated = []; // keys whose value actually changed
-  for (const [key, value] of Object.entries(req.body)) {
-    if (!allowed.includes(key)) continue;
+  for (const [key, value] of Object.entries(patch)) {
+    if (!SETTINGS_KEYS.includes(key)) continue;
     const current = process.env[key] ?? '';
     if (current !== value) {
       process.env[key] = value;
       updated.push(key);
     }
   }
+  const changed = (...keys) => updated.some(k => keys.includes(k));
   if (updated.length) addLog('system', 'settings', `Changed: ${updated.join(', ')}`);
-  if (updated.some(k => k.startsWith('OBS_'))) {
-    state.obs.connected = false; state.obs.reconnecting = false;
-    obs.disconnect().catch(() => {}); setTimeout(connectOBS, 500);
+  // Saving the connection settings also gives a paused service another go.
+  if (changed('OBS_HOST', 'OBS_PORT', 'OBS_PASSWORD') || (state.obs.paused && 'OBS_HOST' in patch)) reconnectOBS();
+  if (changed('TWITCH_OAUTH', 'TWITCH_CHANNEL', 'TWITCH_CLIENT_ID') || (state.twitch.paused && 'TWITCH_OAUTH' in patch)) {
+    twitchAuthFailed = false;  // clear auth-failure latch so reconnect is allowed with new credentials
+    twitchReconnectAttempts = 0;
+    state.twitch.paused = false;
+    dropTwitchSocket();
+    connectTwitchEventSub();
   }
   if (updated.some(k => k.startsWith('JELLYFIN_'))) {
     jellyfinToken = null; jellyfinUserId = null; jellyfinBaseUrl = null;
+    jellyfinBorrowed = false; jellyfinProblem = ''; jellyfinBorrowTriedAt = 0;
   }
-  if (updated.some(k => k.startsWith('JELLYFIN_') || k === 'MEDIA_CONTROL_MODE' || k === 'CIDER_TOKEN')) checkMediaConnection();
-  if (updated.some(k => k.startsWith('TWITCH_'))) {
-    twitchAuthFailed = false;  // clear auth-failure latch so reconnect is allowed with new credentials
-    dropTwitchSocket();
-    if (process.env.TWITCH_OAUTH) setTimeout(connectTwitchEventSub, 500);
+  if (updated.some(k => k.startsWith('JELLYFIN_')) || changed('MEDIA_CONTROL_MODE', 'CIDER_TOKEN')) checkMediaConnection();
+  if (changed('MEDIA_CONTROL_MODE', 'CIDER_TOKEN', 'MEDIA_ENABLED')) {
+    ciderHasQueueApi = true;
+    for (const e of state.queue) delete e.during; // that was the other player's song
+    nowPlayingStartPolling();
+    // The poller only speaks up about a song, so a silent player would leave the
+    // last one's on the overlay.
+    broadcast(nowPlayingPayload(null));
   }
-  if (updated.some(k => ['SEVENTV_ENABLED','BTTV_ENABLED','FFZ_ENABLED'].includes(k))) {
-    // Bust the emote cache so the next overlay fetch picks up the new setting
+  if (changed('SEVENTV_ENABLED', 'BTTV_ENABLED', 'FFZ_ENABLED')) {
+    // Bust the emote cache, and have the open pages fetch again
     invalidateEmoteCache();
+    broadcast({ event: 'seventv_ready' });
   }
-  if (updated.some(k => k === 'MEDIA_CONTROL_MODE' || k === 'CIDER_TOKEN' || k === 'MEDIA_ENABLED')) nowPlayingStartPolling();
-  if (updated.some(k => k.startsWith('RELAY_'))) relayClient.reload();
+  // The relay signs in with the Twitch token.
+  if (updated.some(k => k.startsWith('RELAY_')) || changed('TWITCH_OAUTH')) relayClient.reload();
   // Turning the Commands category off changes what this app can run, so the relay
   // has to hear about it. Without this Guard keeps forwarding triggers and gets
   // ok with no reply, which reads as a working command that answered nothing.
-  if (updated.includes('COMMANDS_ENABLED')) relayClient.commandsChanged();
+  if (changed('COMMANDS_ENABLED')) relayClient.commandsChanged();
   if (updated.length) persistSettings();
   // An overlay switched off while OBS has it on air reads differently.
-  if (updated.some(k => k === 'OVERLAYS_ENABLED' || k === 'OVERLAYS_MASTER_ENABLED')) broadcastOverlayStates();
-  res.json({ ok: true, updated });
-});
+  if (changed('OVERLAYS_ENABLED', 'OVERLAYS_MASTER_ENABLED')) broadcastOverlayStates();
+  if (changed(...INIT_KEYS)) broadcast(initPayload());
+  return updated;
+}
 
-wss.on('connection', (ws, req) => {
-  const overlay = overlayForSocket(req.url);
-  if (overlay) {
-    overlaySockets.set(ws, overlay);
-    ws.on('close', () => { overlaySockets.delete(ws); broadcastOverlayStates(); });
-    broadcastOverlayStates();
-  }
-  ws.on('close', () => { if (mixerSockets.delete(ws)) syncMeters(); });
-  // Whatever is playing right now, so a source that connected mid-song is not
-  // blank until the next track change.
-  ws.send(JSON.stringify(nowPlayingPayload(nowPlayingCurrent)));
-  ws.send(JSON.stringify({
+app.post('/settings', (req, res) => res.json({ ok: true, updated: applySettings(req.body) }));
+
+// Everything a page needs to start from. Pages take it again at any time.
+function initPayload() {
+  return {
     event: 'init',
     obs: state.obs, media: state.media, twitch: state.twitch, log: state.log,
     mediaMode: process.env.MEDIA_CONTROL_MODE || 'os',
@@ -4274,7 +4313,21 @@ wss.on('connection', (ws, req) => {
     overlayUsage: overlayStates(),
     chatMod: chatModInfo(),
     holds: holds.list(),
-  }));
+  };
+}
+
+wss.on('connection', (ws, req) => {
+  const overlay = overlayForSocket(req.url);
+  if (overlay) {
+    overlaySockets.set(ws, overlay);
+    ws.on('close', () => { overlaySockets.delete(ws); broadcastOverlayStates(); });
+    broadcastOverlayStates();
+  }
+  ws.on('close', () => { if (mixerSockets.delete(ws)) syncMeters(); });
+  // Whatever is playing right now, so a source that connected mid-song is not
+  // blank until the next track change.
+  ws.send(JSON.stringify(nowPlayingPayload(nowPlayingCurrent)));
+  ws.send(JSON.stringify(initPayload()));
 
   // Handle incoming commands from WebSocket clients (e.g. Macro Deck plugin)
   ws.on('message', async (raw) => {

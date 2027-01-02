@@ -2,8 +2,8 @@
 
 // Run: npm test
 //
-// Saving settings restarts the listener. Everything the old one reported before
-// that has to be in before the save is written, or it puts old values back.
+// Everything the listener reported before a save has to be in before that save is
+// written, or it puts old values back.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

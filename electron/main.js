@@ -1,7 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const { oldFolder, bringAlong } = require('./moved');
 const { installInPlace } = require('./mac-update');
-const { flushListener } = require('./flush-listener');
+const { flushListener, applyToListener, needsRestart } = require('./flush-listener');
 const { selfUpdateBlocker, installTarball, installAppImage } = require('./linux-update');
 const path   = require('path');
 const fs     = require('fs');
@@ -225,8 +225,10 @@ let pendingDownload    = null; // { version, downloadUrl, assetName, releaseUrl,
  * not stick. The schema is the single source of truth now.
  */
 function getConfig() {
+  // One read: every store.get opens and parses the whole file again.
+  const saved = store.store;
   const config = {};
-  for (const key of Object.keys(STORE_SCHEMA)) config[key] = store.get(key);
+  for (const [key, { default: fallback }] of Object.entries(STORE_SCHEMA)) config[key] = saved[key] ?? fallback;
   return config;
 }
 
@@ -722,13 +724,11 @@ function startListener(config) {
     // the settings from before the save that replaced it.
     if (child !== listenerProcess) return;
     if (!msg || msg.type !== 'persist' || !msg.patch) return;
-    let n = 0;
-    for (const [key, value] of Object.entries(msg.patch)) {
-      if (!(key in STORE_SCHEMA)) continue;          // schema is the allowlist
-      if (store.get(key) === value) continue;
-      store.set(key, value);
-      n++;
-    }
+    const current = getConfig();
+    const changed = Object.entries(msg.patch)
+      .filter(([key, value]) => key in STORE_SCHEMA && current[key] !== value); // schema is the allowlist
+    const n = changed.length;
+    if (n) store.set(Object.fromEntries(changed));
     if (n) console.log(`[stream] persisted ${n} setting(s) from the listener`);
   });
 
@@ -756,23 +756,28 @@ function startListener(config) {
       return;
     }
     console.log('Listener crashed - restarting in 3s');
-    setTimeout(() => startListener(getConfig()), 3000);
+    // Unless a save has already started the next one.
+    setTimeout(() => { if (child === listenerProcess) startListener(getConfig()); }, 3000);
   });
 }
 
 /**
- * Changes stored settings and restarts the listener on them.
+ * Saves settings and has the running listener take them, so OBS, Twitch and every
+ * page stay connected. It is only started again for what needsRestart() names, or
+ * when it did not answer.
  *
  * Every persist message carries all of the listener's settings, so one that is
  * still on its way when a save writes the store would put the old values back.
  * Dropping it is no better: it can hold an alert or command edit that is stored
  * nowhere else. So the listener answers a flush first. Messages arrive in order,
- * so once the answer is here everything before it is stored, and `change` wins.
+ * so once the answer is here everything before it is stored, and `patch` wins.
  */
-async function restartListenerWith(change) {
+async function changeSettings(patch) {
   await flushListener(listenerProcess);
-  change();
-  startListener(getConfig());
+  const before = getConfig();
+  store.set(patch); // one write for the lot, not one per key
+  const after = getConfig();
+  if (needsRestart(before, after) || !await applyToListener(listenerProcess, patch)) startListener(getConfig());
 }
 
 // ── Main window ────────────────────────────────────────────────────────────────
@@ -983,7 +988,7 @@ ipcMain.handle('get-dev-mode', () => isDevMode());
 // Runs entirely in main.js so it survives listener restarts.
 // Spins up a one-time HTTP server on port 3773 per-auth-attempt, reads the token
 // out of the URL fragment (see the note at response_type below), fetches the
-// username, saves to the store, restarts the listener, and sends the result
+// username, saves to the store, hands it to the listener, and sends the result
 // straight to the renderer via webContents.send.
 // The standalone listener uses PKCE instead; this path does not.
 
@@ -1118,15 +1123,9 @@ function startTwitchOAuth(flowType) {
 ipcMain.handle('twitch-auth-start', async (event, { flowType = 'broadcaster' } = {}) => {
   try {
     const { token, username } = await startTwitchOAuth(flowType);
-    await restartListenerWith(() => {
-      if (flowType === 'bot') {
-        store.set('TWITCH_BOT_OAUTH', token);
-        if (username) store.set('TWITCH_BOT_USERNAME', username);
-      } else {
-        store.set('TWITCH_OAUTH', token);
-        if (username) store.set('TWITCH_CHANNEL', username);
-      }
-    });
+    await changeSettings(flowType === 'bot'
+      ? { TWITCH_BOT_OAUTH: token, ...(username && { TWITCH_BOT_USERNAME: username }) }
+      : { TWITCH_OAUTH: token, ...(username && { TWITCH_CHANNEL: username }) });
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('oauth-result', { flowType, token, username, ok: true });
     }
@@ -1148,14 +1147,14 @@ ipcMain.handle('get-settings', () => {
 });
 
 ipcMain.handle('wipe-settings', async () => {
-  await restartListenerWith(() => store.clear());
+  await flushListener(listenerProcess);
+  store.clear();
+  startListener(getConfig());
   return { ok: true };
 });
 
 ipcMain.handle('save-settings', async (event, settings) => {
-  await restartListenerWith(() => {
-    for (const [key, value] of Object.entries(settings)) store.set(key, value);
-  });
+  await changeSettings(settings);
   return { ok: true };
 });
 

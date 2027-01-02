@@ -3082,9 +3082,8 @@
       // and the section looked like it had reset itself. If the button says All,
       // it has to mean all.
       //
-      // Every one of these is awaited BEFORE the bulk save below, because that
-      // restarts the listener and these post to it. saveRedeems() used to run
-      // after, so it was posting into a server that was on its way down.
+      // Every one of these is awaited BEFORE the bulk save below, because a new
+      // port or Twitch channel restarts the listener and these post to it.
       await saveAlertConfig();
       await saveChatConfig();
       await saveCommands();
